@@ -5,7 +5,7 @@ the data, fonts and other third-party material listed here**, which are distribu
 their own terms. This file records what is used, where it comes from, under which terms, and
 which sources were investigated but are *not* used.
 
-Last reviewed: 2026-12-18.
+Last reviewed: 2026-12-19.
 
 ## Material included in the repository and the published site
 
@@ -16,6 +16,7 @@ Last reviewed: 2026-12-18.
 | HF propagation engine | `src/propagation/voacap/` | DVOACAP by Alex Shovkoplyas, VE3NEA — <https://github.com/VE3NEA/DVOACAP> (commit `5acb7cea9a316a46f4576ec12516918afe900de5`) | MIT |
 | Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
 | VOACAP reference values for tests | `tests/fixtures/voacap-sampleio.json` | DVOACAP `SampleIO` | MIT |
+| VOACAP reference values for tests | `tests/fixtures/voacapl-reference.json` | Output of voacapl 0.7.5 (the VOACAP Fortran program for Linux/macOS, J. A. Watson — <https://github.com/jawatson/voacapl>, commit `c12a98b348c39f36f2659b8b3aa97b86284c8a1d`) for circuits defined in `scripts/voacapl-reference.ts`. The program itself is not included. | VOACAP: U.S. Government work, not subject to copyright in the U.S. (NTIA/ITS disclaimer below); voacapl changes: CC0 |
 | Place names for the location search | `public/geo/cities-*.json`, `public/geo/index.json`, `src/data/codes/country-centers.json` (processed) | GeoNames — <https://www.geonames.org/> (`cities1000`, `admin1CodesASCII`) | CC BY 4.0 |
 | World land outlines | `public/geo/world.json` (processed) | Natural Earth 1:50m land, via the `world-atlas` package | Natural Earth: public domain; `world-atlas`: ISC |
 | Time-zone boundaries | bundled from `@photostructure/tz-lookup` | tz-lookup, data from timezone-boundary-builder | Package: CC0-1.0; boundary data derived from OpenStreetMap (ODbL) |

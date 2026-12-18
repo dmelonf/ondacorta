@@ -4,14 +4,17 @@ The app predicts HF propagation with a TypeScript port of
 [DVOACAP](https://github.com/VE3NEA/DVOACAP) by Alex Shovkoplyas, VE3NEA (MIT License).
 DVOACAP is a re-implementation of the VOACAP prediction algorithms (method 30) in Delphi;
 its author validated it against the original VOACAP Fortran program. This port keeps
-DVOACAP's numerical behaviour and reproduces its sample outputs to the printed precision
+DVOACAP's numerical behaviour and reproduces its sample outputs to the printed precision. On
+16 further circuits it reproduces VOACAP 16.1207 itself, with four documented exceptions
 (see [Validation](#validation)).
 
 - Engine: `src/propagation/voacap/` (no runtime dependencies, no DOM or Node APIs; runs in a
   Web Worker, in the browser main thread and in Node).
 - Coefficient data: `public/iono/month01.bin` … `month12.bin` (+ `manifest.json`), built by
   `npm run data:iono` (`scripts/build-iono-data.ts`).
-- Tests: `tests/propagation/voacap.test.ts`, fixture `tests/fixtures/voacap-sampleio.json`.
+- Tests: `tests/propagation/voacap.test.ts` (fixture `tests/fixtures/voacap-sampleio.json`) and
+  `tests/propagation/voacapl.test.ts` (fixture `tests/fixtures/voacapl-reference.json`, made by
+  `scripts/voacapl-reference.ts`).
 
 ## What was ported
 
@@ -160,7 +163,8 @@ For one circuit, month, SSN and hour (method 30):
    height, adds absorption per km along the path and an antipodal focusing (convergence)
    term, and is combined with the short model: below 7000 km the short model only; 7000–10000 km a power-sum blend
    (VOA memo, January 1991); above 10000 km the long model, unless the short model's lower
-   decile power is higher (DVOACAP's rule, kept).
+   decile power is higher (DVOACAP's rule, kept; VOACAP 16.1207 uses the long model alone, see
+   [Differences from VOACAP 16.1207](#differences-from-voacap-161207)).
 7. **Noise.** Atmospheric noise (CCIR 322 maps by local-time block, frequency dependence and
    deciles), galactic noise (blocked below the F2 critical frequency), man-made noise; combined
    with its decile distribution.
@@ -210,6 +214,110 @@ finite results everywhere), a 100 km NVIS path (high take-off angles), long-path
 (MUFday and reliability < 0.01), stronger daytime loss increase at low frequencies
 (D-layer absorption), man-made noise level, `utcHour` 0 ≡ 24, input validation, and the data
 files (all months parse, round trip, corrupt files rejected).
+
+### Validation against VOACAP (voacapl)
+
+`tests/propagation/voacapl.test.ts` compares the engine with the original VOACAP Fortran
+program, run locally as voacapl 0.7.5 (VOACAP 16.1207; <https://github.com/jawatson/voacapl>,
+commit `c12a98b`, built with gfortran on macOS). `scripts/voacapl-reference.ts` writes the input
+decks, runs voacapl and stores the printed tables in `tests/fixtures/voacapl-reference.json`.
+voacapl is needed only to regenerate that file; the build steps are at the top of the script.
+
+Sixteen circuits: the SampleIO circuit, and 15 circuits the app computes, with receivers in
+Heidelberg and Mar del Plata. They use the app's reference settings: 1 kW, isotropic antennas,
+3° minimum angle, 73 dB-Hz required SNR. Each runs 24 hours, at the circuit MUF and up to 10
+broadcast frequencies. Together they cover every distance regime, a polar and a
+trans-equatorial path, the long path, SSN 0 to 200, all seasons and three noise levels.
+
+| Circuit | km | Control points / model | Month, SSN | VOACAP | Compared |
+|---|---|---|---|---|---|
+| Rohrbach → Heidelberg | 228 | 1 | Dec, 80 | 16.1207W | 264 |
+| Gen. Pacheco → Mar del Plata | 406 | 1 | Jul, 80 | 16.1207W | 253 (15 UT skipped: difference 3) |
+| Woofferton → Heidelberg, noise −164 dBW | 861 | 1 | Dec, 80 | 16.1207W | 264 |
+| Tiganesti → Heidelberg | 1413 | 1 | Mar, 30 | 16.1207W | 264 |
+| Tangier → Belgrade (SampleIO; 500 kW, 0.1°) | 2441 | 3 | Jun, 100 | 16.1207A | 240 |
+| Brasília → Mar del Plata, noise −140 dBW | 2667 | 3 | Jan, 120 | 16.1207A | 262 (2 MUF columns NA: difference 4) |
+| Kati → Heidelberg | 4354 | 5 | Dec, 80 | 16.1207A | 264 |
+| Kashi → Heidelberg | 5265 | 5 | Jun, 200 | 16.1207A | 264 |
+| Okeechobee → Mar del Plata | 7676 | blend | Jun, 0 | 16.1207A | 264 |
+| Okeechobee → Heidelberg | 7700 | blend | Sep, 120 | 16.1207A | 264 |
+| Anchor Point → Heidelberg (polar) | 7748 | blend | Mar, 100 | 16.1207A | 264 |
+| Meyerton → Heidelberg (trans-equatorial) | 8665 | blend | Apr, 50 | 16.1207A | 259 (5 MUF columns NA: difference 4) |
+| Noblejas → Mar del Plata | 10270 | long | Dec, 80 | 16.1207A | 155 (107 skipped: difference 2) |
+| Shepparton → Heidelberg | 16261 | long | Sep, 60 | 16.1207A | 154 (110 skipped: difference 2) |
+| Kashi → Mar del Plata | 16002 | long | Dec, 80 | 16.1207A | 158 (106 skipped: difference 2) |
+| Kashi → Mar del Plata, long path | 24022 | long | Dec, 80 | 16.1207A | 156 (108 skipped: difference 2) |
+
+**Result.** All 3,949 compared predictions agree within print rounding in all 18 numeric
+columns, and all mode labels are equal. The largest deviations are: take-off angle 0.052°,
+virtual height 0.501 km, loss/field strength/signal/noise/SNR/RPWRG/SNRxx 0.505 dB,
+probabilities 0.005, deciles 0.05 dB. The circuit MUF agrees within 0.05 MHz at all 384 hours,
+including the skipped ones.
+
+**Which VOACAP.** The last letter of VOACAP's version string selects code paths. `A` contains
+A. Shovkoplyas's corrections to CURMUF, SELTXR, SETTXR and SIGDIS, the corrections DVOACAP
+contains. `W` is the standard program and voacapl's default. The reference is `A`, except on
+paths up to 2000 km. There VOACAP has a single control point, and the `A` version of CURMUF
+reads the F2-variability latitude and local time from a second control point (`CLAT(LX(KS))`,
+`LX = 2,3,4`) that is never set on such paths. DVOACAP uses the control point itself, as `W`
+does. The other three corrections change nothing on these paths, so `W` equals a correctly
+indexed `A`. On 2000–4000 km paths the F2 layer of both sample areas is taken at the midpoint;
+the `A` index is right when the first sample area controls the MUF, but points to the control
+point 1000 km from the receiver when the second does. Both such circuits here agree with `A` at
+every hour. For reference, the standard program (`W`) differs from `A` on the
+circuits above 2000 km by a median of 0–1 dB in SNR (90th percentile up to 10 dB, single cases
+far more) and by up to ±0.2 in MUFday.
+
+**Running voacapl for a comparison.** Three details produce spurious differences if missed:
+
+- voacapl builds the path of `database/north_pole.txt` without a separator, never finds the file
+  and falls back to the 1960 geomagnetic pole, 78.5° N 69° W. VOACAP for Windows and DVOACAP use
+  79.5° N 69° W, the value in that file. The 1° shift moves geomagnetic latitudes across bins of
+  the excess-system-loss table, which changed lower deciles by up to 1.5 dB and the 7000–10000 km
+  blend by up to 24 dB. The script copies the file into the run directory, which voacapl reads
+  first.
+- On the CIRCUIT card the long path is selected by the integer after the S/L letter (`NPSL`);
+  the letter only turns the antennas.
+- VOACAP keeps the man-made noise in an integer variable: −140.4 dBW is read as −140.
+
+### Differences from VOACAP 16.1207
+
+1. **Printed loss.** Since a change of 13 Nov 2014 (`relbil.for`), VOACAP prints LOSS =
+   transmitter power − S DBW, the loss of the power sum of the modes. DVOACAP reports the loss
+   of the most reliable mode in `totalLossDb`, as VOACAP 12.0722 did in the SampleIO comparison.
+   The test compares VOACAP's LOSS with transmitter power − `signalPowerDbw`. The signal is the
+   same; only the printed definition changed.
+2. **Short or long model above 10,000 km.** VOACAP 16.1207 uses the long model alone beyond
+   10,000 km (`luffy.for`: `IF(gcdkm.gt.10000.) go to 999  !!  why was this commented out?`).
+   DVOACAP follows older VOACAP code in which that line was commented out: it keeps the short
+   model when that model's lower-decile power is higher, and so does this engine. Wherever the
+   engine chose the long model, every value matches VOACAP, and with the long model forced
+   above 10,000 km all four circuits match within print rounding at every hour. The test skips
+   the predictions where the engine chose the short model. The DVOACAP rule is always the more
+   optimistic. Over 4 months × 3 SSN levels × 24 hours × 9 broadcast frequencies:
+
+   | Path | km | Short model used (audible predictions) | Signal higher than VOACAP 16 when used: median / 90 % / max |
+   |---|---|---|---|
+   | Noblejas → Mar del Plata | 10,270 | 53 % | 3.0 / 6.0 / 14.9 dB |
+   | Issoudun → Mar del Plata | 11,141 | 57 % | 5.4 / 8.1 / 24.9 dB |
+   | Woofferton → Mar del Plata | 11,352 | 47 % | 4.4 / 7.2 / 12.4 dB |
+   | Nauen → Mar del Plata | 12,145 | 49 % | 7.2 / 10.8 / 17.6 dB |
+   | Kostinbrod → Mar del Plata | 12,118 | 53 % | 5.1 / 9.1 / 16.5 dB |
+   | Tinang → Heidelberg | 10,219 | 29 % | 2.0 / 7.5 / 10.9 dB |
+   | Shepparton → Heidelberg | 16,261 | 22 % | 6.0 / 9.4 / 16.0 dB |
+
+   Both rules computed with this engine (which matches VOACAP 16 when it uses the long model).
+   "Audible" means an SNR of at least 0 dB-Hz at 1 kW isotropic under the VOACAP 16 rule.
+3. **F1 layer when LECDEN runs twice.** VOACAP calls LECDEN twice per hour (CURMUF, then LUFFY),
+   and LECDEN changes the F1 height and semi-thickness in place. Suppose the raw F1 peak lies
+   above the height at which F2 reaches foF1, and the F1 base ends up on the F2 base. Then the
+   first call keeps a parabolic F1, and the second, starting from the changed values, makes it a
+   linear F1 that never exceeds F2; the ionogram uses the second. DVOACAP builds the profile
+   once, which gives the first. On the circuits above this happened at one hour of one short
+   daytime path (Gen. Pacheco, 15 UT): F1 reflection heights differ by up to 7 km, and at 5.9 MHz
+   VOACAP reports 1F1 (MUFday 0.43) where the engine reports 1F2. The test skips that hour.
+4. **MUF above 30 MHz.** VOACAP does not evaluate the MUF column when the circuit MUF exceeds
+   30 MHz and prints NA; the engine does. The circuit MUF itself agrees.
 
 ## Performance
 
