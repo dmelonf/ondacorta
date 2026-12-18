@@ -6,7 +6,7 @@ import { SW_RANGE_KHZ } from '../config/app';
 import type { Category, ScheduleData, ScheduleEntry } from '../data/types';
 import { cachedDaySpec, isContinuous, occurrenceAt } from '../schedule/occurrence';
 import type { ReceptionEstimate } from '../propagation/reception';
-import { locationUsable, onAirStatus, type OnAirStatus } from './certainty';
+import { hiddenByDefault, listingFlags, locationUsable, onAirStatus, type OnAirStatus } from './certainty';
 
 export interface SelectOptions {
   time: Date;
@@ -43,6 +43,7 @@ export function activeTransmissions(data: ScheduleData, opts: SelectOptions): Ac
     if (list) list.push(e);
     else runs.set(k, [e]);
   }
+  const flags = listingFlags(data);
   const out: ActiveTransmission[] = [];
   for (const e of data.entries) {
     if (e.khz < SW_RANGE_KHZ.min || e.khz > SW_RANGE_KHZ.max) continue;
@@ -51,9 +52,9 @@ export function activeTransmissions(data: ScheduleData, opts: SelectOptions): Ac
     if (spec.kind === 'alternative' || spec.kind === 'unknown') continue;
     const occ = occurrenceAt(e, opts.time);
     if (!occ) continue;
-    const onAir = onAirStatus(e, opts.time);
+    const onAir = onAirStatus(e, opts.time, flags);
     const locationKnown = locationUsable(e.siteId >= 0 ? data.sites[e.siteId] : undefined);
-    if (!opts.includeUncertain && (onAir !== 'scheduled' || !locationKnown)) continue;
+    if (!opts.includeUncertain && hiddenByDefault(onAir, locationKnown)) continue;
     out.push({
       entry: e,
       startUtc: occ.start.getTime(),
@@ -104,7 +105,10 @@ export interface Programme {
   alternatives: RankedTransmission[];
 }
 
-/** Sort key: predicted median SNR; transmissions without an estimate go last. */
+/**
+ * Sort key: tonight's predicted median SNR (which already accounts for the chance that the path is
+ * not supported, see propagation/availability.ts); transmissions without an estimate go last.
+ */
 export function rankScore(t: RankedTransmission): number {
   const s = t.estimate?.snrDb;
   return s === undefined || !Number.isFinite(s) ? -1e9 : s;

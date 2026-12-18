@@ -91,7 +91,9 @@ jobs:
 
   deploy:
     needs: build
-    if: vars.PAGES_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # !cancelled() is needed because update-data (an ancestor through build) is skipped on pushes,
+    # and a job whose ancestors were skipped is otherwise skipped too.
+    if: ${{ !cancelled() && needs.build.result == 'success' && vars.PAGES_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

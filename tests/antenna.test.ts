@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASSUMED_POWER_KW,
   DIRECTIONAL_FLOOR_DB,
+  POWER_PRIORS,
   DIRECTIONAL_GAIN_DBI,
   OMNI_GAIN_DBI,
   antennaGainToward,
@@ -53,13 +53,25 @@ describe('antenna inference', () => {
 });
 
 describe('power assumptions', () => {
-  it('prefers source data and labels assumptions', () => {
+  it('prefers source data, with no uncertainty', () => {
     const omni = inferAntenna(ctx({}));
-    expect(powerFor(ctx({ powerKw: 250 }), omni)).toEqual({ kw: 250, assumed: false });
-    expect(powerFor(ctx({}), omni)).toEqual({ kw: ASSUMED_POWER_KW.domestic, assumed: true });
-    expect(powerFor(ctx({ homeCountry: 'ROU' }), omni)).toEqual({ kw: ASSUMED_POWER_KW.international, assumed: true });
-    expect(powerFor(ctx({ category: 'pirate' }), omni).kw).toBe(ASSUMED_POWER_KW.pirate);
+    expect(powerFor(ctx({ powerKw: 250 }), omni)).toEqual({ kw: 250, assumed: false, sigmaDb: 0 });
+  });
+
+  it('describes an unknown power as a range by kind of service', () => {
+    const omni = inferAntenna(ctx({}));
+    expect(powerFor(ctx({}), omni)).toEqual({ kw: 10, assumed: true, sigmaDb: 10, powerClass: 'regional' });
+    expect(powerFor(ctx({ category: 'pirate' }), omni)).toMatchObject({ kw: 0.1, sigmaDb: 10, powerClass: 'pirate' });
     const dir = inferAntenna(ctx({ target: 'SAm' }));
-    expect(powerFor(ctx({ target: 'SAm' }), dir).kw).toBe(ASSUMED_POWER_KW.international);
+    expect(powerFor(ctx({ target: 'SAm' }), dir)).toMatchObject({ kw: 100, sigmaDb: 5, powerClass: 'international' });
+    expect(powerFor(ctx({ homeCountry: 'CLA' }), omni).powerClass).toBe('international');
+    expect(POWER_PRIORS.international.sigmaDb).toBeLessThan(POWER_PRIORS.regional.sigmaDb);
+  });
+
+  it('does not assume a large transmitter just because the broadcaster leases one abroad', () => {
+    // A foreign broadcaster on a non-directional (regional) service: 1 kW private sites and
+    // 300 kW international sites both do this, so the regional range applies.
+    const omni = inferAntenna(ctx({ homeCountry: 'ROU' }));
+    expect(powerFor(ctx({ homeCountry: 'ROU' }), omni).powerClass).toBe('regional');
   });
 });

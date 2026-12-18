@@ -166,6 +166,10 @@ export const es = {
     statusIrregular: 'Horario irregular: transmite solo algunos días u horas, así que puede no estar al aire ahora.',
     statusUnconfirmed: (month: string) =>
       `No hay escuchas confirmadas desde ${month}: puede haber dejado de transmitir.`,
+    statusRegistration:
+      'Figura en muchas frecuencias a la vez durante todo el día, sin escuchas confirmadas: es probable que sean frecuencias registradas y no emisiones reales.',
+    statusConflict: (others: string) =>
+      `En el mismo transmisor, frecuencia y horario figura también ${others}. Un transmisor emite un solo programa a la vez, así que solo uno de los dos puede estar al aire.`,
     statusNoLocation: 'No se conoce la ubicación del transmisor, así que no podemos estimar la recepción.',
     noEstimateLocation: 'Sin la ubicación del transmisor no se puede calcular el trayecto de la señal.',
     noEstimateMode: 'No se pudo estimar la propagación para esta transmisión.',

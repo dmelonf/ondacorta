@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReceptionEstimate } from '../src/propagation/reception';
+import { listingFlags } from '../src/ranking/certainty';
 import { activeTransmissions, groupProgrammes, rankScore, toRanked } from '../src/ranking/rank';
 import { dataset, entry } from './fixtures/dataset';
 
@@ -109,6 +110,62 @@ describe('uncertain listings (on-air status and transmitter location)', () => {
     expect(by.get(4)!.onAir).toBe('scheduled');
     expect(by.get(5)!.locationKnown).toBe(true);
     expect(by.get(6)!.locationKnown).toBe(false);
+  });
+});
+
+describe('contradictions inside the schedule', () => {
+  const t = at('2026-12-18T21:30:00Z'); // Friday
+  const stations = [
+    { id: 0, name: 'Radio Uno', country: 'ARG' },
+    { id: 1, name: 'Radio Dos', country: 'ROU' },
+    { id: 2, name: 'Radio Tres', country: 'D' },
+  ];
+  const d = dataset(
+    [
+      // Two stations on one transmitter and frequency, overlapping for hours: one listing is wrong.
+      entry({ id: 0, khz: 5900, startMin: 19 * 60, endMin: 4 * 60, stationId: 0 }),
+      entry({ id: 1, khz: 5900, startMin: 20 * 60 + 5, endMin: 5 * 60, stationId: 1 }),
+      // A half-hour programme inside the first one's slot: time-brokered, not a contradiction.
+      entry({ id: 2, khz: 5900, startMin: 19 * 60, endMin: 19 * 60 + 30, stationId: 2 }),
+      // Same carrier and hours but different weekdays: no contradiction.
+      entry({ id: 3, khz: 6140, startMin: 20 * 60, endMin: 23 * 60, stationId: 0, days: '5' }),
+      entry({ id: 4, khz: 6140, startMin: 21 * 60, endMin: 24 * 60, stationId: 1, days: '6' }),
+      // Station 2 listed around the clock on four frequencies at once: registrations, not broadcasts,
+      // except where a listener confirmed one.
+      entry({ id: 5, khz: 7215, startMin: 0, endMin: 1440, stationId: 2, siteId: 1 }),
+      entry({ id: 6, khz: 9380, startMin: 0, endMin: 1440, stationId: 2, siteId: 1 }),
+      entry({ id: 7, khz: 11625, startMin: 0, endMin: 1440, stationId: 2, siteId: 1 }),
+      entry({ id: 8, khz: 13755, startMin: 0, endMin: 1440, stationId: 2, siteId: 1, lastHeard: '2026-09' }),
+      // Station 1 on three frequencies around the clock: plausible for a large site.
+      entry({ id: 9, khz: 7730, startMin: 0, endMin: 1440, stationId: 1, siteId: 1 }),
+      entry({ id: 10, khz: 9395, startMin: 0, endMin: 1440, stationId: 1, siteId: 1 }),
+      entry({ id: 11, khz: 15770, startMin: 0, endMin: 1440, stationId: 1, siteId: 1 }),
+    ],
+    { stations },
+  );
+  const all = activeTransmissions(d, { time: t, includeOther: false, includeUncertain: true });
+  const by = new Map(all.map((x) => [x.entry.id, x.onAir]));
+
+  it('flags overlapping listings of one carrier, but keeps them visible', () => {
+    expect(by.get(0)).toBe('conflict');
+    expect(by.get(1)).toBe('conflict');
+    expect(listingFlags(d).conflicts.get(0)).toEqual([1]);
+    const shown = activeTransmissions(d, { time: t, includeOther: false }).map((a) => a.entry.id);
+    expect(shown).toContain(0);
+    expect(shown).toContain(1);
+  });
+
+  it('does not flag programmes inside another slot or on other weekdays', () => {
+    expect(listingFlags(d).conflicts.has(2)).toBe(false);
+    expect(by.get(3)).toBe('scheduled');
+  });
+
+  it('treats implausible round-the-clock listings as unconfirmed, unless confirmed', () => {
+    expect([5, 6, 7].map((id) => by.get(id))).toEqual(['unconfirmed', 'unconfirmed', 'unconfirmed']);
+    expect(by.get(8)).toBe('scheduled');
+    expect([9, 10, 11].map((id) => by.get(id))).toEqual(['scheduled', 'scheduled', 'scheduled']);
+    const shown = activeTransmissions(d, { time: t, includeOther: false }).map((a) => a.entry.id);
+    expect(shown).not.toContain(5);
   });
 });
 

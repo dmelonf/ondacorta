@@ -25,7 +25,7 @@ import {
   type NoiseEnvironment,
 } from '../src/propagation/reception';
 import { parseIonoMonth } from '../src/propagation/voacap';
-import { MAX_APPROX_RADIUS_KM, locationUsable } from '../src/ranking/certainty';
+import { MAX_APPROX_RADIUS_KM, hiddenByDefault, locationUsable } from '../src/ranking/certainty';
 import { activeTransmissions } from '../src/ranking/rank';
 import { cachedDaySpec } from '../src/schedule/occurrence';
 import { solarIndexFor, type SpaceWeatherSnapshot } from '../src/spaceweather';
@@ -100,7 +100,7 @@ function main() {
     );
     console.log(
       `  certainty  on air: ${a.onAir}  location usable: ${a.locationKnown ? 'yes' : 'no'}  ` +
-        `→ ${a.onAir === 'scheduled' && a.locationKnown ? 'listed by default' : 'hidden by default'}`,
+        `→ ${hiddenByDefault(a.onAir, a.locationKnown) ? 'hidden by default' : 'listed by default'}`,
     );
     if (!site || !locationUsable(site)) {
       console.log(
@@ -134,7 +134,11 @@ function main() {
         (antenna.azimuthDeg !== undefined ? `  azimuth ${antenna.azimuthDeg.toFixed(0)}°` : '') +
         `  → ${f1(antennaGainToward(antenna, bearing))} dBi towards rx`,
     );
-    console.log(`  power      ${power.kw} kW${power.assumed ? ' (assumed: no source gives it)' : ''}  → ${f1(10 * Math.log10(power.kw))} dB rel. 1 kW`);
+    console.log(
+      `  power      ${power.kw} kW` +
+        (power.assumed ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB` : '') +
+        `  → ${f1(10 * Math.log10(power.kw))} dB rel. 1 kW`,
+    );
 
     const ref = model.reference({
       tx: ctx.tx,
@@ -157,8 +161,15 @@ function main() {
           `(f/MUF = ${(e.khz / 1000 / ref.shortPath.path.circuitMufMHz).toFixed(2)})  VOACAP REL ${(r.reliability * 100).toFixed(0)}%`,
       );
     }
-    const est = estimateFromReference(ref, e.khz / 1000, antenna, power.kw);
+    const est = estimateFromReference(ref, e.khz / 1000, antenna, power);
     if (est) {
+      if (Number.isFinite(est.supportedSnrDb))
+        console.log(
+          `  tonight    supported night (p ${r ? r.mufDay.toFixed(2) : '?'}): SNR ${f1(est.supportedSnrDb)} dB  |  ` +
+            `above MUF (p ${r ? (1 - r.mufDay).toFixed(2) : '?'}): typical f/MUF ${est.closedNightMufRatio.toFixed(2)} → ` +
+            `P.533 loss ${f1(est.closedNightLossDb)} dB → SNR ${f1(est.supportedSnrDb - est.closedNightLossDb)} dB` +
+            (est.powerSigmaDb > 0 ? `  |  power spread ±${est.powerSigmaDb} dB` : ''),
+        );
       console.log(
         `  result     signal ${f1(est.signalDbw)} dBW  field ${f1(est.fieldDbuV)} dBµV/m  SNR ${f1(est.snrDb)} dB in 5 kHz ` +
           `(deciles −${f1(est.snrLowerDecileDb)}/+${f1(est.snrUpperDecileDb)})  reliability ${(est.reliability * 100).toFixed(0)}%  → ${est.quality}`,

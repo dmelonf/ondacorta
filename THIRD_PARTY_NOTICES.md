@@ -131,7 +131,7 @@ are included.
 |---|---|---|
 | **HFCC** public schedules (hfcc.org, e.g. B26 `b26allx2.zip`) | The data pages say the files are public, but the site states "© HFCC 1999-2026 All Rights Reserved" and gives no license for redistribution or reuse in third-party software. HFCC data would add transmitter power, azimuth and exact sites. | **Not used. Needs written permission from HFCC** before any HFCC-derived data can be committed or published. The owner's approval does not replace that permission. |
 | **AOKI / NDXC** (Nagoya DX Club) | No terms of use found; pages are marked `noindex`. | **Not used, and not scraped.** |
-| **ITURHFProp / ITU-R P.533** | The ITU-R grant covers implementations of the Recommendation. It does not clearly cover redistributing the large ITU-R data files in a public web app. A WASM build would also need large ionospheric map files. | **Not used.** The VOACAP/DVOACAP engine was chosen instead. Documented as a possible future option. |
+| **ITURHFProp / ITU-R P.533** | The ITU-R grant covers implementations of the Recommendation. It does not clearly cover redistributing the large ITU-R data files in a public web app. A WASM build would also need large ionospheric map files. | **Engine and data not used.** The VOACAP/DVOACAP engine was chosen instead. Only two published equations of Recommendation ITU-R P.533-14 (eqs. 25–26, the "above-the-MUF" loss) are implemented, in `src/propagation/availability.ts`; no ITURHFProp code or data files are used. |
 | Other shortwave websites | Restricted by the project's rules: no scraping or reproduction of their databases. | **Not used.** |
 
 No restricted dataset is committed to this repository. The workflows never download HFCC or

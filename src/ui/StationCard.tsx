@@ -76,7 +76,7 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
           <span className={langs ? 'sep' : undefined}>{end}</span>
           {(best.onAir !== 'scheduled' || !best.locationKnown) && (
             <span className="sep status-tag">
-              {best.onAir === 'irregular' ? es.irregular : best.onAir === 'unconfirmed' ? es.unconfirmed : es.locationUnknown}
+              {!best.locationKnown ? es.locationUnknown : best.onAir === 'irregular' ? es.irregular : es.unconfirmed}
             </span>
           )}
         </div>

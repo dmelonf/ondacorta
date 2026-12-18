@@ -40,7 +40,7 @@ The repository already contains processed data, so the app works right after `np
 | `npm run data:geo` | Rebuild the place-search shards and world map from GeoNames and Natural Earth (rarely needed) |
 | `npm run data:iono` | Rebuild the ionospheric coefficient files from DVOACAP (never needed in normal use) |
 | `npx tsx scripts/rank-cli.ts [--lat … --lon … --time ISO --top N --es --uncertain]` | Print the ranking for a place and time (same code path as the app) |
-| `npx tsx scripts/diagnose-cli.ts [--lat … --lon … --time ISO --match "Name,Name"]` | Step-by-step breakdown of the estimate for chosen stations, including hidden listings |
+| `npx tsx scripts/diagnose-cli.ts [--lat … --lon … --time ISO --match "Name,Name" --khz 3955,5900]` | Step-by-step breakdown of the estimate for chosen stations or frequencies, including hidden listings: schedule status, site, antenna, power range, VOACAP result, MUFday, tonight's distribution |
 | `npx tsx scripts/voacap-probe.ts txLat txLon rxLat rxLon month ssn MHz` | Raw VOACAP output for one circuit over 24 h |
 
 Raw downloads go to `data-raw/`, which is git-ignored.
@@ -142,14 +142,15 @@ schedule stops, re-enable it in the Actions tab.
 |---|---|
 | `tests/schedule.test.ts` | Day rules, midnight crossing, validity dates, seasons |
 | `tests/eibi.test.ts` | EiBi parsing, site resolution and precision, season-only entries, classification, file round trip |
-| `tests/ranking.test.ts` | Selection, run extension, grouping, ranking; irregular, unconfirmed and unknown-site listings |
+| `tests/ranking.test.ts` | Selection, run extension, grouping, ranking; irregular, unconfirmed and unknown-site listings; contradictions inside the schedule |
+| `tests/availability.test.ts` | Path availability (MUFday), ITU-R P.533 above-the-MUF loss, tonight's distribution, power uncertainty |
 | `tests/engine.test.ts` | End to end with the real coefficients (poles, antimeridian, sea, antipodes, no space-weather data) |
 | `tests/propagation/voacap.test.ts` | Engine against VOACAP/DVOACAP reference output |
 | `tests/spaceweather.test.ts` | R12 conversion, fallbacks, Kp, update parsing |
 | `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data |
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" labels |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline |
-| `tests/antenna.test.ts` | Antenna and power assumptions |
+| `tests/antenna.test.ts` | Antenna assumptions and power ranges |
 | `tests/settings.test.ts` | Stored preferences and validation |
 
 ## License

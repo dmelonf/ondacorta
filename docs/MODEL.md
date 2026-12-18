@@ -28,9 +28,13 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    - the transmitting antenna's gain toward the receiver, along the path actually used.
 
    The better of short and long path is kept.
-4. **Group and rank.** Simultaneous transmissions of the same station in the same language form
-   one programme, and its best frequency is shown first. Programmes are sorted by the predicted
-   median SNR. **Distance is never a ranking criterion.**
+4. **Tonight's distribution** (`src/propagation/availability.ts`). The VOACAP result describes a
+   night on which the ionosphere supports the path. It is combined with the probability that it
+   does not (VOACAP's MUFday) and with the uncertainty of an assumed transmitter power (next
+   sections), giving tonight's median SNR, deciles and reliability.
+5. **Group and rank.** Simultaneous transmissions of the same station in the same language form
+   one programme, and its best frequency is shown first. Programmes are sorted by tonight's
+   predicted median SNR. **Distance is never a ranking criterion.**
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour and noise setting. A full ranking of the ~8,000-entry schedule takes about 50–100 ms on
@@ -46,6 +50,8 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 |---|---|---|
 | Is it on air? | Day field `irr`, `tent` or `test` | `irregular` |
 | | Last confirmed log (`[MMYY]`) more than 24 months ago | `unconfirmed` |
+| | One of more than 3 frequencies the station lists around the clock from one site, never confirmed | `unconfirmed` (looks like a registration) |
+| Which station is it? | Another station listed on the same transmitter and frequency, overlapping for ≥ 1 h, neither inside the other's slot | `conflict` (shown, labelled "Sin confirmar") |
 | Where is the transmitter? | Site code `xx` ("unknown site"), or a country with no listed sites | location unknown |
 | | Only the country given, and its listed sites spread more than 500 km from their mean | location unknown |
 
@@ -57,6 +63,17 @@ be heard here?* Two questions come before it, and the schedule can answer them o
   estimate: a path from a guessed point (for instance the middle of a country) can be wrong by
   thousands of kilometres and, combined with a beam inferred from the target area, can point
   a full-gain antenna straight at the listener.
+- **Contradictions inside the schedule.** One carrier can take only one programme, so two
+  stations listed on the same transmitter, frequency and hours cannot both be right. In B26 this
+  happens twice (5900 kHz at Kostinbrod: Iran International and Brother Stair; 6140 kHz at
+  Junglinster). The frequency is in use, so both stay in the list with the "Sin confirmar" label
+  and a note naming the other station. A short programme inside another station's longer slot
+  is normal time-brokering (for example Mystery for Joy inside Channel 292) and is not flagged.
+- **Registrations.** A station listed around the clock on more frequencies at once than any
+  operator plausibly runs from one site (more than 3; a Dutch hobby station lists 19, while the
+  largest real operator in the data, a former 14-transmitter international site, lists 3) is
+  probably listing registered frequencies. Its unconfirmed entries are treated as unconfirmed;
+  any entry a listener confirmed stays.
 - The 24-month threshold is deliberately loose. EiBi does not refresh the marker for routine
   stations, so stations certainly on air (Radio Habana Cuba, KBS World Radio) carry markers 12
   to 23 months old. Entries older than 24 months are mostly closed services.
@@ -65,15 +82,54 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 
 | Quantity | Meaning | Where shown |
 |---|---|---|
-| `snrDbHz` | Monthly-median SNR in 1 Hz (VOACAP output, adjusted) | Datos técnicos |
-| `snrDb` | Median SNR in the 5 kHz AM bandwidth: `snrDbHz − 37.0` | Ranking, categories, Datos técnicos |
-| deciles | Day-to-day spread of the SNR within the month (VOACAP) | Datos técnicos |
-| `reliability` | Probability that the SNR reaches the "Regular" threshold, from the VOACAP decile distribution (`snrExceedanceProbability`) | Datos técnicos |
-| `signalDbw`, `fieldDbuV` | Received power and field strength | Datos técnicos |
+| `supportedSnrDb` | VOACAP monthly-median SNR in 5 kHz, adjusted for power and antenna: a night when the ionosphere supports the path | `diagnose-cli` |
+| `snrDb` | Tonight's median SNR in the 5 kHz AM bandwidth (supported and unsupported nights, power uncertainty) | Ranking, categories, Datos técnicos |
+| `snrDbHz` | The same in 1 Hz: `snrDb + 37.0` | Datos técnicos |
+| deciles | Spread of tonight's SNR distribution | Datos técnicos |
+| `reliability` | Probability that tonight's SNR reaches the "Regular" threshold | Datos técnicos |
+| `signalDbw`, `fieldDbuV` | Received power and field strength on the median night | Datos técnicos |
 | quality category | Label derived from `snrDb` (table below) | Cards and details |
 
 The quality category is a heuristic label on top of a physical quantity. It is not a
 probability.
+
+## Tonight's distribution: path availability and unknown power
+
+VOACAP describes each hour of the month by a median SNR, its day-to-day deciles (a two-piece
+normal distribution) and, separately, **MUFday**: the fraction of days on which the working
+frequency is below the path MUF. VOACAP's own reliability uses only the SNR deciles, and its
+median turns the chance of an unsupported day into a modest extra loss (`−10·log10 P` per hop,
+and up to 24 dB more only when MUFday < 10⁻⁴). That fits a link that is somewhat weaker on bad
+days. It does not fit a short path at night, where on most days the frequency is above the MUF
+and the receiver sits in the skip zone: HCJB on 3995 kHz, 433 km from Heidelberg at 21:30 UTC in
+December, is supported on one night in three (MUFday 0.34), yet VOACAP's distribution gave a
+reliability of 100 %.
+
+`src/propagation/availability.ts` therefore treats tonight as one of two cases:
+
+| Case | Probability | SNR distribution |
+|---|---|---|
+| The ionosphere supports the path | MUFday | VOACAP's (median and deciles) |
+| The frequency is above tonight's MUF | 1 − MUFday | The same, lowered by the **above-the-MUF loss** of ITU-R P.533-14: `36·√(f/fb − 1)` dB for F2 modes (eq. 26, at most 62 dB) and `130·(f/fb − 1)²` dB for E modes (eq. 25, at most 81 dB) |
+
+- `f/fb` is the median ratio of the frequency to the MUF over the nights on which the MUF is
+  below it. The MUF is taken as normally distributed around VOACAP's median, with the spread
+  that reproduces VOACAP's MUFday (15 % of the median when it cannot be recovered, the
+  night-time value of ITU-R P.1239).
+- The categories, the ranking and the reliability use the median, deciles and exceedance
+  probability of this mixture.
+- Nothing is fitted to observations: the weights are VOACAP's, the loss is P.533's. VOACAP's
+  median is kept as the supported-night value although it already contains its own allowance
+  for unsupported days, so the result is never more optimistic than VOACAP alone.
+- Consistency check: with 20 dB of margin, the P.533 loss leaves a link usable up to
+  `f/fb = 1 + (20/36)² ≈ 1.3`, which matches the night-time ratio of operational to basic MUF
+  in ITU-R P.1240-2, Table 1 (1.30–1.35). A strong signal slightly above the median MUF can
+  therefore still be heard (Radio Romania International on 7250 kHz at f/MUF 1.06 was).
+
+**Unknown power.** When no source gives the transmitter power it is described as a range, not a
+number (`POWER_PRIORS` in `src/propagation/antenna.ts`, below). Its standard deviation in dB is
+added in quadrature to the day-to-day spread. The median is unchanged, but a marginal link
+whose power is only guessed gets a less certain estimate.
 
 ## Quality categories
 
@@ -129,9 +185,15 @@ The model uses source values when they exist. Otherwise:
   - Domestic, worldwide, unknown or nearby targets: non-directional, 2 dBi.
   - **Stations beamed elsewhere are never excluded.** The −20 dB floor keeps them in the
     ranking, and they can rank high when the ionosphere favours them.
-- **Power**, when unknown: 100 kW for international services (directional antenna, relay
-  abroad or clandestine), 10 kW for domestic services, 0.1 kW for pirates. Assumed values are
-  labelled "no informada (el cálculo supone …)" in the details.
+- **Power**, when unknown, is a log-normal range by kind of service (median, ±1σ):
+  - international (directional antenna, or clandestine): 100 kW, ±5 dB (≈ 30–300 kW);
+  - regional (non-directional, domestic or leased abroad): 10 kW, ±10 dB (1–100 kW);
+  - pirate: 0.1 kW, ±10 dB (10 W–1 kW).
+
+  The details show the median as "no informada (el cálculo supone …)". Leasing a transmitter
+  abroad was formerly taken to mean 100 kW; it says nothing about size (HCJB's 1 kW site at
+  Weenermoor and the 300 kW site at Woofferton both host foreign broadcasters), so only a
+  directional antenna now implies an international-size transmitter.
   - EiBi has no power field, so this is the largest remaining uncertainty, in both directions:
     small private stations that rent no big transmitter (for example HCJB's site at Weenermoor,
     a few kW) are overestimated by 10–20 dB, and 250–500 kW broadcasters transmitting from home
@@ -208,6 +270,33 @@ predicts monthly medians.
   Radio Romania International 6030, China Radio International on 7 MHz and the German and
   Dutch 75 m stations, which agrees with common listening experience in Germany.
   It has not been compared with measurements from online receivers.
+- **Case study, part 2: Heidelberg, 18 December 2026, 21:30–22:00 UTC**, XHDATA D-808 on its
+  whip. Identities are the schedule's, not confirmed on air. MUFday and tonight's figures are
+  for the time of listening, after the changes described in "Tonight's distribution".
+
+  | kHz | Listing | Path | MUFday | Before (VOACAP only) | After | Heard |
+  |---|---|---|---|---|---|---|
+  | 3955 | KBS World Radio (French) via Woofferton | 861 km | 0.81 | Excelente, 100 % | Excelente, 95 % | yes |
+  | 3965 | World Music Radio, Hvidovre | 741 km | 0.73 | Excelente, 99 % | Excelente, 96 % | yes |
+  | 5900 | Iran International / Brother Stair, Kostinbrod (same carrier) | 1335 km | 0.85 | Excelente, 100 % | Excelente, labelled "Sin confirmar" | yes |
+  | 7250 | Radio Romania International, Tiganesti | 1412 km | 0.40 | Excelente, 100 % | Excelente, 99 % | yes |
+  | 7445 | China Radio International, Urumqi | 5712 km | 0.99 | Excelente, 100 % | Excelente, 100 % | yes |
+  | 9600 | China Radio International, Kashi | 5266 km | 0.72 | Excelente, 94 % | Muy buena, 92 % | yes |
+  | 3995 | HCJB, Weenermoor (about 1 kW) | 433 km | 0.34 | Excelente, 100 % | Buena, 83 % | no (twice) |
+  | 3265 | SunDance Radio, Nijmegen (hobby station) | 338 km | 0.72 | Excelente, 99 % | Excelente, 97 % | no |
+  | 11975 | China Radio International via Mali (Kati, near Bamako) | 4356 km | 0.77 | Excelente, 97 % | Excelente, 95 % | no |
+  | 5835, 6931 | Radio Europa, Indy Radio (site unknown) | — | — | hidden | hidden | no |
+
+  - The availability term moves the skip-zone case (HCJB) from the top of the list to "Buena".
+    It is still predicted audible because P.533's above-the-MUF loss is gentle; its real power
+    (reportedly about 1 kW, 10 dB below the regional median) is not in the data.
+  - The other two misses are not propagation: CRI on 9600 kHz from Kashi had the same predicted
+    margin as CRI on 11975 kHz from Mali and was heard; World Music Radio had the same path
+    availability as SunDance Radio and was heard. The difference is on the transmitter side
+    (power, or not on air: the Mali relay has a history of outages), which the schedule does
+    not record. Only measured or published transmitter data would separate them.
+  - One night is not a calibration. The changes above were derived from published methods and
+    VOACAP's own outputs, not tuned to these observations.
 - Plausibility checks with `scripts/rank-cli.ts` for Mar del Plata and Berlin give rankings that
   agree with common listening experience:
   - **Evening in Mar del Plata:** Brazilian and Cuban stations, REE Noblejas, and relays via
@@ -219,7 +308,11 @@ predicts monthly medians.
 
 - **Monthly medians.** No real-time ionospheric data, sporadic E, storms or solar flares.
 - **Missing transmitter data.** Without power and azimuth, absolute levels can be off by
-  ±10 dB or more, e.g. 300–500 kW broadcasters are assumed to be 100 kW.
+  ±10 dB or more, e.g. 300–500 kW broadcasters are assumed to be 100 kW and 1 kW private
+  stations 10 kW. The power ranges widen the estimate accordingly but cannot tell such stations
+  apart.
+- **Above-the-MUF loss is a median relation.** P.533's eq. 26 was derived largely from oblique
+  paths; inside the skip zone of a short path the real loss on a closed night may be larger.
 - **Interference is not modelled:** co-channel stations, adjacent channels and jamming.
   Two stations on the same frequency are ranked independently.
 - **Schedules change without notice.** EiBi marks the month an entry was last confirmed; the
@@ -232,5 +325,7 @@ predicts monthly medians.
 
 - **HFCC data** (power, azimuth, antenna type) would remove the largest uncertainty. It needs
   permission from HFCC (see THIRD_PARTY_NOTICES.md).
+- **A small table of transmitter-site powers**, each value with a cited public source, for the
+  sites EiBi uses most (Woofferton, Nauen, Issoudun, Tiganesti, Kostinbrod, Weenermoor …).
 - **ITU-R P.533 (ITURHFProp)** as an alternative engine, if its data terms allow it.
 - **Co-channel conflict notes** in the details view.

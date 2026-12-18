@@ -2,10 +2,13 @@
  * Reception estimates for scheduled transmissions, built on the VOACAP engine.
  *
  * Quantities (kept distinct on purpose):
- *  - snrDbHz: predicted monthly-median signal-to-noise ratio in a 1 Hz bandwidth (VOACAP output,
- *    adjusted for the transmission's power and antenna gain). A physical model quantity.
- *  - snrDb: the same in the AM listening bandwidth B = 5 kHz (snrDbHz − 10·log10 B).
- *  - reliability: VOACAP's day-to-day probability that the SNR reaches the "Regular" threshold.
+ *  - supportedSnrDb: VOACAP's monthly-median SNR in the AM listening bandwidth B = 5 kHz, adjusted
+ *    for the transmission's power and antenna gain: the night when the ionosphere supports the path.
+ *  - snrDb / snrDbHz: median SNR of tonight's distribution (in 5 kHz / in 1 Hz). It combines the
+ *    supported night with the chance that the frequency is above the MUF (see ./availability.ts),
+ *    and the uncertainty of an assumed transmitter power.
+ *  - reliability: probability that the SNR reaches the "Regular" threshold tonight, from the same
+ *    distribution.
  *  - quality: a category derived from snrDb with the documented thresholds below.
  *
  * Absolute values depend on assumptions about the receiving antenna (isotropic, external-noise
@@ -14,12 +17,19 @@
  */
 import {
   VoacapPredictor,
-  snrExceedanceProbability,
   type IonoMonthData,
   type VoacapFrequencyResult,
   type VoacapPathInfo,
 } from './voacap';
 import { antennaGainToward, type AntennaModel } from './antenna';
+import {
+  aboveMufLossDb,
+  closedNightMufRatio,
+  mixtureExceedance,
+  mixtureQuantile,
+  sigmaFromDecile,
+  type SnrComponent,
+} from './availability';
 import type { LatLon } from '../geo/geodesy';
 
 /** Receiver bandwidth assumed for AM broadcast listening (Hz). */
@@ -98,11 +108,22 @@ export const LONG_PATH_MIN_KM = 15000;
 
 export interface ReceptionEstimate {
   freqMHz: number;
+  /** Median SNR tonight (1 Hz / 5 kHz), all cases combined. */
   snrDbHz: number;
   snrDb: number;
+  /** Decile deviations of tonight's SNR distribution (dB, positive). */
   snrLowerDecileDb: number;
   snrUpperDecileDb: number;
+  /** P(SNR ≥ "Regular" threshold) tonight. */
   reliability: number;
+  /** VOACAP median SNR (5 kHz) on a night when the ionosphere supports the path. */
+  supportedSnrDb: number;
+  /** Loss on nights when the frequency is above the MUF (ITU-R P.533), dB. */
+  closedNightLossDb: number;
+  /** Median f/MUF over those nights. */
+  closedNightMufRatio: number;
+  /** Uncertainty of the transmitter power folded into the spread (dB, 0 when known). */
+  powerSigmaDb: number;
   quality: QualityLevel;
   signalDbw: number;
   fieldDbuV: number;
@@ -164,13 +185,20 @@ export class ReceptionModel {
   }
 }
 
+/** Transmitter power as used by the estimate: median (kW) and uncertainty (dB). */
+export interface PowerInput {
+  kw: number;
+  sigmaDb: number;
+}
+
 /** Apply power and antenna gain to a reference result and derive the reception estimate. */
 export function estimateFromReference(
   ref: ReferencePrediction,
   freqMHz: number,
   antenna: AntennaModel,
-  powerKw: number,
+  power: PowerInput,
 ): ReceptionEstimate | null {
+  const powerKw = power.kw;
   const candidates: ReceptionEstimate[] = [];
   const consider = (pr: PathResult | undefined, kind: 'short' | 'long') => {
     if (!pr) return;
@@ -182,21 +210,33 @@ export function estimateFromReference(
       candidates.push(noModeEstimate(freqMHz, pr.path, kind, gain, powerKw));
       return;
     }
-    const snrDbHz = r.snrDb + adj;
-    const snrDb = snrDbHz - BANDWIDTH_DB;
+    const supportedSnrDb = r.snrDb + adj - BANDWIDTH_DB;
+    const d = tonightDistribution({
+      supportedSnrDb,
+      lowerDecileDb: r.snrLowerDecileDb,
+      upperDecileDb: r.snrUpperDecileDb,
+      mufDay: r.mufDay,
+      freqMHz,
+      mufMHz: pr.path.circuitMufMHz,
+      layer: /F/.test(r.modeLabel) || !/E/.test(r.modeLabel) ? 'F' : 'E',
+      powerSigmaDb: power.sigmaDb,
+    });
+    const shift = d.medianDb - supportedSnrDb;
     candidates.push({
       freqMHz,
-      snrDbHz,
-      snrDb,
-      snrLowerDecileDb: r.snrLowerDecileDb,
-      snrUpperDecileDb: r.snrUpperDecileDb,
-      reliability: snrExceedanceProbability(
-        { snrDb: snrDbHz, snrLowerDecileDb: r.snrLowerDecileDb, snrUpperDecileDb: r.snrUpperDecileDb, hasModes: true },
-        QUALITY_THRESHOLDS_DB.fair + BANDWIDTH_DB,
-      ),
-      quality: qualityFromSnr(snrDb),
-      signalDbw: r.signalPowerDbw + adj,
-      fieldDbuV: r.fieldStrengthDbuV + adj,
+      snrDbHz: d.medianDb + BANDWIDTH_DB,
+      snrDb: d.medianDb,
+      snrLowerDecileDb: d.lowerDecileDb,
+      snrUpperDecileDb: d.upperDecileDb,
+      reliability: d.reliability,
+      supportedSnrDb,
+      closedNightLossDb: d.closedNightLossDb,
+      closedNightMufRatio: d.closedNightMufRatio,
+      powerSigmaDb: power.sigmaDb,
+      quality: qualityFromSnr(d.medianDb),
+      // Signal and field strength follow the median night as well.
+      signalDbw: r.signalPowerDbw + adj + shift,
+      fieldDbuV: r.fieldStrengthDbuV + adj + shift,
       noiseDbw: r.noisePowerDbw,
       mufMHz: pr.path.circuitMufMHz,
       mufDay: r.mufDay,
@@ -215,6 +255,48 @@ export function estimateFromReference(
   return candidates.reduce((a, b) => (b.snrDb > a.snrDb ? b : a));
 }
 
+/**
+ * Tonight's SNR distribution: the supported night (VOACAP) with probability MUFday, otherwise
+ * the same lowered by the P.533 above-the-MUF loss; both widened by the power uncertainty.
+ */
+export function tonightDistribution(x: {
+  supportedSnrDb: number;
+  lowerDecileDb: number;
+  upperDecileDb: number;
+  mufDay: number;
+  freqMHz: number;
+  mufMHz: number;
+  layer: 'E' | 'F';
+  powerSigmaDb: number;
+}): {
+  medianDb: number;
+  lowerDecileDb: number;
+  upperDecileDb: number;
+  reliability: number;
+  closedNightLossDb: number;
+  closedNightMufRatio: number;
+} {
+  const sp = Math.max(0, x.powerSigmaDb);
+  const lower = Math.hypot(sigmaFromDecile(x.lowerDecileDb), sp);
+  const upper = Math.hypot(sigmaFromDecile(x.upperDecileDb), sp);
+  const p = Math.min(1, Math.max(0, Number.isFinite(x.mufDay) ? x.mufDay : 1));
+  const ratio = p >= 1 ? 1 : closedNightMufRatio(x.freqMHz, x.mufMHz, p);
+  const loss = Number.isFinite(ratio) ? aboveMufLossDb(ratio, x.layer) : aboveMufLossDb(Infinity, x.layer);
+  const components: SnrComponent[] = [];
+  if (p > 0) components.push({ weight: p, medianDb: x.supportedSnrDb, lowerSigmaDb: lower, upperSigmaDb: upper });
+  if (p < 1)
+    components.push({ weight: 1 - p, medianDb: x.supportedSnrDb - loss, lowerSigmaDb: lower, upperSigmaDb: upper });
+  const median = mixtureQuantile(components, 0.5);
+  return {
+    medianDb: median,
+    lowerDecileDb: median - mixtureQuantile(components, 0.1),
+    upperDecileDb: mixtureQuantile(components, 0.9) - median,
+    reliability: mixtureExceedance(components, QUALITY_THRESHOLDS_DB.fair),
+    closedNightLossDb: p >= 1 ? 0 : loss,
+    closedNightMufRatio: ratio,
+  };
+}
+
 function noModeEstimate(
   freqMHz: number,
   path: VoacapPathInfo,
@@ -229,6 +311,10 @@ function noModeEstimate(
     snrLowerDecileDb: 0,
     snrUpperDecileDb: 0,
     reliability: 0,
+    supportedSnrDb: -Infinity,
+    closedNightLossDb: 0,
+    closedNightMufRatio: NaN,
+    powerSigmaDb: 0,
     quality: 'unlikely',
     signalDbw: -Infinity,
     fieldDbuV: -Infinity,

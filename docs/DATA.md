@@ -50,6 +50,11 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
      outside the season is treated as already passed, a stop date as still to come.
    - **Last heard** markers (`[MMYY]`) are kept and shown in the details. Entries last confirmed
      more than 24 months ago are "unconfirmed" and hidden by default (see MODEL.md).
+   - **Contradictions** are recognised at run time, not removed from the data
+     (`src/ranking/certainty.ts`, see MODEL.md): two stations on the same transmitter and
+     frequency overlapping for at least an hour ("conflict", shown with a label), and stations
+     listed around the clock on more than three frequencies at once from one site (their
+     unconfirmed entries count as "unconfirmed").
    - **Sites:** EiBi's `/CCC-code` remark is resolved against the README site table (section IV).
      Order:
      1. code `xx` ("unknown site"): `precision: "unknown"`, never an approximation;

@@ -150,7 +150,7 @@ export class EngineHost {
       const ref = refs.get(a.entry.siteId);
       if (!as || !ref) return toRanked(a, null);
       assumptions[a.entry.id] = as;
-      return toRanked(a, estimateFromReference(ref, a.entry.khz / 1000, as.antenna, as.power.kw));
+      return toRanked(a, estimateFromReference(ref, a.entry.khz / 1000, as.antenna, as.power));
     });
     return {
       type: 'rank',
@@ -183,7 +183,7 @@ export class EngineHost {
       const solar = solarIndexFor(t, this.spaceWeather);
       const utcHour = t.getUTCHours() + 0.5;
       const ref = this.reference(e.siteId, req.rx, month, solar.r12, utcHour, [e.khz / 1000], req.noise);
-      const est = estimateFromReference(ref, e.khz / 1000, as.antenna, as.power.kw);
+      const est = estimateFromReference(ref, e.khz / 1000, as.antenna, as.power);
       hours.push({
         timeMs: first + i * HOUR,
         onAir,

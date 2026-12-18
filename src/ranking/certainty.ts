@@ -11,8 +11,19 @@
  *
  * Listings that fail either test are hidden by default and shown on request, with a label. They
  * are never given an invented location or a penalty on their reception estimate.
+ *
+ * Two internal contradictions of the schedule are also recognised (see `listingFlags`):
+ *
+ *  - Two different stations listed on the same transmitter and frequency at the same time, for at
+ *    least an hour, without one being a programme inside the other's longer slot. One carrier can
+ *    take only one programme, so at least one listing is wrong. The frequency is in use, so both
+ *    stay visible, labelled as unconfirmed ("conflict").
+ *  - A station listed around the clock on more frequencies at once, from one site, than any
+ *    operator plausibly runs (MAX_ALL_DAY_FREQUENCIES). Those unconfirmed entries look like
+ *    registered frequencies rather than broadcasts and are treated as unconfirmed.
  */
-import type { ScheduleEntry, TransmitterSite } from '../data/types';
+import type { ScheduleData, ScheduleEntry, TransmitterSite } from '../data/types';
+import type { DaySpec } from '../schedule/days';
 import { cachedDaySpec } from '../schedule/occurrence';
 
 /**
@@ -25,7 +36,22 @@ export const MAX_APPROX_RADIUS_KM = 500;
 /** A listing whose most recent confirmed log is older than this is "unconfirmed". */
 export const UNCONFIRMED_AFTER_MONTHS = 24;
 
-export type OnAirStatus = 'scheduled' | 'irregular' | 'unconfirmed';
+/**
+ * A station listed around the clock on more than this many frequencies at once, from one site, is
+ * implausible: it would need that many transmitters running day and night. (The largest such
+ * operator in the data, a former 14-transmitter international site, lists 3.)
+ */
+export const MAX_ALL_DAY_FREQUENCIES = 3;
+
+/** Two listings of one carrier contradict each other if they overlap for at least this long. */
+export const MIN_CONFLICT_OVERLAP_MIN = 60;
+
+export type OnAirStatus = 'scheduled' | 'irregular' | 'unconfirmed' | 'conflict';
+
+/** Statuses hidden unless the user asks for uncertain listings. */
+export function hiddenByDefault(onAir: OnAirStatus, locationKnown: boolean): boolean {
+  return !locationKnown || onAir === 'irregular' || onAir === 'unconfirmed';
+}
 
 /** True if the transmitter location is known well enough to compute a propagation path. */
 export function locationUsable(site: TransmitterSite | undefined): boolean {
@@ -41,13 +67,107 @@ function monthsSince(yyyyMm: string, now: Date): number {
   return (now.getUTCFullYear() - y) * 12 + (now.getUTCMonth() + 1 - m);
 }
 
-export function onAirStatus(e: ScheduleEntry, now: Date): OnAirStatus {
+export function onAirStatus(e: ScheduleEntry, now: Date, flags?: ListingFlags): OnAirStatus {
   if (cachedDaySpec(e.days).kind === 'irregular') return 'irregular';
   if (e.lastHeard && monthsSince(e.lastHeard, now) > UNCONFIRMED_AFTER_MONTHS) return 'unconfirmed';
+  if (flags?.registrations.has(e.id)) return 'unconfirmed';
+  if (flags?.conflicts.has(e.id)) return 'conflict';
   return 'scheduled';
 }
 
-/** Listings shown by default: regular schedule, recently confirmed and a usable location. */
-export function isCertain(e: ScheduleEntry, site: TransmitterSite | undefined, now: Date): boolean {
-  return onAirStatus(e, now) === 'scheduled' && locationUsable(site);
+/** Listings shown by default: a usable location and not irregular or unconfirmed. */
+export function isCertain(e: ScheduleEntry, site: TransmitterSite | undefined, now: Date, flags?: ListingFlags): boolean {
+  return !hiddenByDefault(onAirStatus(e, now, flags), locationUsable(site));
+}
+
+export interface ListingFlags {
+  /** Entry id → ids of other stations' entries listed on the same carrier at the same time. */
+  conflicts: Map<number, number[]>;
+  /** Entries that look like registered frequencies rather than broadcasts. */
+  registrations: Set<number>;
+}
+
+const flagCache = new WeakMap<ScheduleData, ListingFlags>();
+
+/** Contradictions inside the schedule (computed once per data set). */
+export function listingFlags(data: ScheduleData): ListingFlags {
+  const cached = flagCache.get(data);
+  if (cached) return cached;
+  const flags: ListingFlags = { conflicts: new Map(), registrations: new Set() };
+
+  // Same carrier: exact site and frequency.
+  const byCarrier = new Map<string, ScheduleEntry[]>();
+  // Around-the-clock listings of one station at one site.
+  const allDay = new Map<string, ScheduleEntry[]>();
+  for (const e of data.entries) {
+    // Broadcasts only: utility services legitimately run many frequencies around the clock.
+    if (e.siteId < 0 || e.category !== 'broadcast') continue;
+    const spec = cachedDaySpec(e.days);
+    if (data.sites[e.siteId]?.precision === 'site' && weekdaysOf(spec)) {
+      const k = `${e.siteId}|${e.khz}`;
+      (byCarrier.get(k) ?? byCarrier.set(k, []).get(k)!).push(e);
+    }
+    if (durationMin(e) >= 1440 && spec.kind === 'daily') {
+      const k = `${e.stationId}|${e.siteId}`;
+      (allDay.get(k) ?? allDay.set(k, []).get(k)!).push(e);
+    }
+  }
+
+  for (const list of byCarrier.values()) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        if (a.stationId === b.stationId || !datesOverlap(a, b)) continue;
+        const da = weekdaysOf(cachedDaySpec(a.days))!;
+        const db = weekdaysOf(cachedDaySpec(b.days))!;
+        if (!da.some((d) => db.includes(d))) continue;
+        if (within(a, b) || within(b, a)) continue; // a programme inside another's slot (time-brokered)
+        if (overlapMin(a, b) < MIN_CONFLICT_OVERLAP_MIN) continue;
+        (flags.conflicts.get(a.id) ?? flags.conflicts.set(a.id, []).get(a.id)!).push(b.id);
+        (flags.conflicts.get(b.id) ?? flags.conflicts.set(b.id, []).get(b.id)!).push(a.id);
+      }
+    }
+  }
+
+  for (const list of allDay.values()) {
+    const freqs = new Set(list.map((e) => e.khz));
+    if (freqs.size <= MAX_ALL_DAY_FREQUENCIES) continue;
+    for (const e of list) if (!e.lastHeard) flags.registrations.add(e.id);
+  }
+
+  flagCache.set(data, flags);
+  return flags;
+}
+
+/** Weekdays (0–6) on which a regular schedule runs, or null for special dates and the like. */
+function weekdaysOf(spec: DaySpec): number[] | null {
+  if (spec.kind === 'daily') return [0, 1, 2, 3, 4, 5, 6];
+  if (spec.kind === 'weekdays') return spec.days;
+  return null;
+}
+
+function durationMin(e: ScheduleEntry): number {
+  const d = (e.endMin - e.startMin + 1440) % 1440;
+  return d === 0 ? 1440 : d;
+}
+
+/** True if a's daily window lies entirely inside b's. */
+function within(a: ScheduleEntry, b: ScheduleEntry): boolean {
+  const offset = (a.startMin - b.startMin + 1440) % 1440;
+  return offset + durationMin(a) <= durationMin(b);
+}
+
+function overlapMin(a: ScheduleEntry, b: ScheduleEntry): number {
+  let n = 0;
+  for (let t = 0; t < 1440; t += 5) {
+    if ((t - a.startMin + 1440) % 1440 < durationMin(a) && (t - b.startMin + 1440) % 1440 < durationMin(b)) n += 5;
+  }
+  return n;
+}
+
+function datesOverlap(a: ScheduleEntry, b: ScheduleEntry): boolean {
+  const from = [a.validFrom, b.validFrom].filter(Boolean).sort().pop();
+  const to = [a.validTo, b.validTo].filter(Boolean).sort()[0];
+  return !from || !to || from <= to;
 }

@@ -39,8 +39,29 @@ export const DIRECTIONAL_BEAMWIDTH_DEG = 50;
 export const DIRECTIONAL_FLOOR_DB = -20;
 export const OMNI_GAIN_DBI = 2;
 
-/** Nominal powers (kW) used only when no source gives the transmitter power. */
-export const ASSUMED_POWER_KW = { international: 100, domestic: 10, pirate: 0.1 } as const;
+/**
+ * Transmitter power when no source gives it: a typical value and a spread, by kind of service.
+ *
+ * The power is unknown, not merely imprecise, so it is described as a log-normal range rather
+ * than a single number: `kw` is the median and `sigmaDb` the standard deviation in dB. The spread
+ * is added to the day-to-day spread of the signal (see reception.ts), so a listing whose power is
+ * unknown gets a less certain estimate instead of a confident one built on a guess.
+ *
+ *  - international: a directional (long-distance) or clandestine service. Shortwave broadcast
+ *    transmitters for such services are mostly 50–500 kW: median 100 kW, ±5 dB (≈ 30–300 kW).
+ *  - regional: a non-directional service (target within 1500 km, or the host country itself).
+ *    These range from hobby and community stations of well under 1 kW to national services of
+ *    100 kW or more: median 10 kW, ±10 dB (1–100 kW). Leasing a transmitter abroad says nothing
+ *    about its size (1 kW private sites and 300 kW international sites both host foreign
+ *    broadcasters), so relays use this class too unless their antenna is directional.
+ *  - pirate: unlicensed stations, typically from a few watts to about 1 kW: median 0.1 kW, ±10 dB.
+ */
+export const POWER_PRIORS = {
+  international: { kw: 100, sigmaDb: 5 },
+  regional: { kw: 10, sigmaDb: 10 },
+  pirate: { kw: 0.1, sigmaDb: 10 },
+} as const;
+export type PowerClass = keyof typeof POWER_PRIORS;
 
 /** Approximate representative points of EiBi target-area codes (degrees). */
 export const TARGET_POINTS: Record<string, LatLon> = {
@@ -121,14 +142,23 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
 }
 
 export interface PowerAssumption {
+  /** Power used for the median estimate (kW): from a source, or the median of the assumed range. */
   kw: number;
+  /** True when no source gives the power. */
   assumed: boolean;
+  /** Uncertainty of the power (dB, one standard deviation); 0 when a source gives it. */
+  sigmaDb: number;
+  /** Which assumption applies (absent when a source gives the power). */
+  powerClass?: PowerClass;
 }
 
 export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): PowerAssumption {
-  if (ctx.powerKw !== undefined && ctx.powerKw > 0) return { kw: ctx.powerKw, assumed: false };
-  if (ctx.category === 'pirate') return { kw: ASSUMED_POWER_KW.pirate, assumed: true };
-  const international =
-    antenna.kind === 'directional' || ctx.homeCountry === 'CLA' || ctx.txCountry !== ctx.homeCountry;
-  return { kw: international ? ASSUMED_POWER_KW.international : ASSUMED_POWER_KW.domestic, assumed: true };
+  if (ctx.powerKw !== undefined && ctx.powerKw > 0) return { kw: ctx.powerKw, assumed: false, sigmaDb: 0 };
+  const cls: PowerClass =
+    ctx.category === 'pirate'
+      ? 'pirate'
+      : antenna.kind === 'directional' || ctx.homeCountry === 'CLA'
+        ? 'international'
+        : 'regional';
+  return { kw: POWER_PRIORS[cls].kw, assumed: true, sigmaDb: POWER_PRIORS[cls].sigmaDb, powerClass: cls };
 }
