@@ -5,8 +5,9 @@ The app predicts HF propagation with a TypeScript port of
 DVOACAP is a re-implementation of the VOACAP prediction algorithms (method 30) in Delphi;
 its author validated it against the original VOACAP Fortran program. This port keeps
 DVOACAP's numerical behaviour and reproduces its sample outputs to the printed precision. On
-16 further circuits it reproduces VOACAP 16.1207 itself, with four documented exceptions
-(see [Validation](#validation)).
+16 further circuits it reproduces VOACAP 16.1207 itself, with three documented exceptions
+(see [Validation](#validation)). Where the two differ above 10,000 km, the engine follows
+VOACAP 16.1207 (see [Deviations from DVOACAP](#deviations-from-dvoacap)).
 
 - Engine: `src/propagation/voacap/` (no runtime dependencies, no DOM or Node APIs; runs in a
   Web Worker, in the browser main thread and in Node).
@@ -161,10 +162,11 @@ For one circuit, month, SSN and hour (method 30):
 6. **Long-distance model** (> 7000 km): VOACAP's long model takes the optimum mode at the
    first and last control points (1000 km from each end), averages their elevation and
    height, adds absorption per km along the path and an antipodal focusing (convergence)
-   term, and is combined with the short model: below 7000 km the short model only; 7000–10000 km a power-sum blend
-   (VOA memo, January 1991); above 10000 km the long model, unless the short model's lower
-   decile power is higher (DVOACAP's rule, kept; VOACAP 16.1207 uses the long model alone, see
-   [Differences from VOACAP 16.1207](#differences-from-voacap-161207)).
+   term, and is combined with the short model: below 7000 km the short model only; 7000–10000 km
+   the short model if its lower-decile power is higher, otherwise a power-sum blend (VOA memo,
+   January 1991); above 10000 km the long model alone, as in VOACAP 16.1207 (DVOACAP keeps the
+   short model there when its lower decile is higher; see
+   [Deviations from DVOACAP](#deviations-from-dvoacap)).
 7. **Noise.** Atmospheric noise (CCIR 322 maps by local-time block, frequency dependence and
    deciles), galactic noise (blocked below the F2 critical frequency), man-made noise; combined
    with its decile distribution.
@@ -232,23 +234,23 @@ trans-equatorial path, the long path, SSN 0 to 200, all seasons and three noise 
 | Circuit | km | Control points / model | Month, SSN | VOACAP | Compared |
 |---|---|---|---|---|---|
 | Rohrbach → Heidelberg | 228 | 1 | Dec, 80 | 16.1207W | 264 |
-| Gen. Pacheco → Mar del Plata | 406 | 1 | Jul, 80 | 16.1207W | 253 (15 UT skipped: difference 3) |
+| Gen. Pacheco → Mar del Plata | 406 | 1 | Jul, 80 | 16.1207W | 253 (15 UT skipped: difference 2) |
 | Woofferton → Heidelberg, noise −164 dBW | 861 | 1 | Dec, 80 | 16.1207W | 264 |
 | Tiganesti → Heidelberg | 1413 | 1 | Mar, 30 | 16.1207W | 264 |
 | Tangier → Belgrade (SampleIO; 500 kW, 0.1°) | 2441 | 3 | Jun, 100 | 16.1207A | 240 |
-| Brasília → Mar del Plata, noise −140 dBW | 2667 | 3 | Jan, 120 | 16.1207A | 262 (2 MUF columns NA: difference 4) |
+| Brasília → Mar del Plata, noise −140 dBW | 2667 | 3 | Jan, 120 | 16.1207A | 262 (2 MUF columns NA: difference 3) |
 | Kati → Heidelberg | 4354 | 5 | Dec, 80 | 16.1207A | 264 |
 | Kashi → Heidelberg | 5265 | 5 | Jun, 200 | 16.1207A | 264 |
 | Okeechobee → Mar del Plata | 7676 | blend | Jun, 0 | 16.1207A | 264 |
 | Okeechobee → Heidelberg | 7700 | blend | Sep, 120 | 16.1207A | 264 |
 | Anchor Point → Heidelberg (polar) | 7748 | blend | Mar, 100 | 16.1207A | 264 |
-| Meyerton → Heidelberg (trans-equatorial) | 8665 | blend | Apr, 50 | 16.1207A | 259 (5 MUF columns NA: difference 4) |
-| Noblejas → Mar del Plata | 10270 | long | Dec, 80 | 16.1207A | 155 (107 skipped: difference 2) |
-| Shepparton → Heidelberg | 16261 | long | Sep, 60 | 16.1207A | 154 (110 skipped: difference 2) |
-| Kashi → Mar del Plata | 16002 | long | Dec, 80 | 16.1207A | 158 (106 skipped: difference 2) |
-| Kashi → Mar del Plata, long path | 24022 | long | Dec, 80 | 16.1207A | 156 (108 skipped: difference 2) |
+| Meyerton → Heidelberg (trans-equatorial) | 8665 | blend | Apr, 50 | 16.1207A | 259 (5 MUF columns NA: difference 3) |
+| Noblejas → Mar del Plata | 10270 | long | Dec, 80 | 16.1207A | 262 (2 MUF columns NA: difference 3) |
+| Shepparton → Heidelberg | 16261 | long | Sep, 60 | 16.1207A | 264 |
+| Kashi → Mar del Plata | 16002 | long | Dec, 80 | 16.1207A | 264 |
+| Kashi → Mar del Plata, long path | 24022 | long | Dec, 80 | 16.1207A | 264 |
 
-**Result.** All 3,949 compared predictions agree within print rounding in all 18 numeric
+**Result.** All 4,180 compared predictions agree within print rounding in all 18 numeric
 columns, and all mode labels are equal. The largest deviations are: take-off angle 0.052°,
 virtual height 0.501 km, loss/field strength/signal/noise/SNR/RPWRG/SNRxx 0.505 dB,
 probabilities 0.005, deciles 0.05 dB. The circuit MUF agrees within 0.05 MHz at all 384 hours,
@@ -287,28 +289,7 @@ far more) and by up to ±0.2 in MUFday.
    of the most reliable mode in `totalLossDb`, as VOACAP 12.0722 did in the SampleIO comparison.
    The test compares VOACAP's LOSS with transmitter power − `signalPowerDbw`. The signal is the
    same; only the printed definition changed.
-2. **Short or long model above 10,000 km.** VOACAP 16.1207 uses the long model alone beyond
-   10,000 km (`luffy.for`: `IF(gcdkm.gt.10000.) go to 999  !!  why was this commented out?`).
-   DVOACAP follows older VOACAP code in which that line was commented out: it keeps the short
-   model when that model's lower-decile power is higher, and so does this engine. Wherever the
-   engine chose the long model, every value matches VOACAP, and with the long model forced
-   above 10,000 km all four circuits match within print rounding at every hour. The test skips
-   the predictions where the engine chose the short model. The DVOACAP rule is always the more
-   optimistic. Over 4 months × 3 SSN levels × 24 hours × 9 broadcast frequencies:
-
-   | Path | km | Short model used (audible predictions) | Signal higher than VOACAP 16 when used: median / 90 % / max |
-   |---|---|---|---|
-   | Noblejas → Mar del Plata | 10,270 | 53 % | 3.0 / 6.0 / 14.9 dB |
-   | Issoudun → Mar del Plata | 11,141 | 57 % | 5.4 / 8.1 / 24.9 dB |
-   | Woofferton → Mar del Plata | 11,352 | 47 % | 4.4 / 7.2 / 12.4 dB |
-   | Nauen → Mar del Plata | 12,145 | 49 % | 7.2 / 10.8 / 17.6 dB |
-   | Kostinbrod → Mar del Plata | 12,118 | 53 % | 5.1 / 9.1 / 16.5 dB |
-   | Tinang → Heidelberg | 10,219 | 29 % | 2.0 / 7.5 / 10.9 dB |
-   | Shepparton → Heidelberg | 16,261 | 22 % | 6.0 / 9.4 / 16.0 dB |
-
-   Both rules computed with this engine (which matches VOACAP 16 when it uses the long model).
-   "Audible" means an SNR of at least 0 dB-Hz at 1 kW isotropic under the VOACAP 16 rule.
-3. **F1 layer when LECDEN runs twice.** VOACAP calls LECDEN twice per hour (CURMUF, then LUFFY),
+2. **F1 layer when LECDEN runs twice.** VOACAP calls LECDEN twice per hour (CURMUF, then LUFFY),
    and LECDEN changes the F1 height and semi-thickness in place. Suppose the raw F1 peak lies
    above the height at which F2 reaches foF1, and the F1 base ends up on the F2 base. Then the
    first call keeps a parabolic F1, and the second, starting from the changed values, makes it a
@@ -316,7 +297,7 @@ far more) and by up to ±0.2 in MUFday.
    once, which gives the first. On the circuits above this happened at one hour of one short
    daytime path (Gen. Pacheco, 15 UT): F1 reflection heights differ by up to 7 km, and at 5.9 MHz
    VOACAP reports 1F1 (MUFday 0.43) where the engine reports 1F2. The test skips that hour.
-4. **MUF above 30 MHz.** VOACAP does not evaluate the MUF column when the circuit MUF exceeds
+3. **MUF above 30 MHz.** VOACAP does not evaluate the MUF column when the circuit MUF exceeds
    30 MHz and prints NA; the engine does. The circuit MUF itself agrees.
 
 ## Performance
@@ -346,7 +327,28 @@ frequencies each is therefore ≈ 0.4 s of computation in one worker.
 3. **`hasModes` flag.** Added to the result so callers can tell "no propagation mode found"
    (all signal values 0, as in DVOACAP) from a real prediction.
 4. **Double precision** throughout (DVOACAP mixes `Single` and `Double`).
-5. Kept on purpose for fidelity: the swapped foEs decile maps (`XESLCF`/`XESUCF`, noted as a
+5. **Short or long model above 10,000 km.** VOACAP 16.1207 uses the long model alone beyond
+   10,000 km (`luffy.for`: `IF(gcdkm.gt.10000.) go to 999  !!  why was this commented out?`).
+   DVOACAP follows older VOACAP code in which that line was commented out: it keeps the short
+   model when that model's lower-decile power is higher. The port follows VOACAP 16.1207, and
+   all four circuits above 10,000 km in the voacapl test then match within print rounding at
+   every hour. Where DVOACAP's rule picks the short model, its lower-decile signal is higher by
+   construction; its median signal was higher in 96–99 % of those cases and lower in the rest
+   (by up to 14 dB, when the short model's distribution is narrower). Over 4 months × 3 SSN
+   levels × 24 hours × 9 broadcast frequencies:
+
+   | Path | km | DVOACAP rule picks the short model (audible predictions) | Its median signal minus VOACAP 16.1207's then: median / 90 % / max |
+   |---|---|---|---|
+   | Noblejas → Mar del Plata | 10,270 | 53 % | 3.0 / 6.0 / 14.9 dB |
+   | Issoudun → Mar del Plata | 11,141 | 57 % | 5.4 / 8.1 / 24.9 dB |
+   | Woofferton → Mar del Plata | 11,352 | 47 % | 4.4 / 7.2 / 12.4 dB |
+   | Nauen → Mar del Plata | 12,145 | 49 % | 7.2 / 10.8 / 17.6 dB |
+   | Kostinbrod → Mar del Plata | 12,118 | 53 % | 5.1 / 9.1 / 16.5 dB |
+   | Tinang → Heidelberg | 10,219 | 29 % | 2.0 / 7.5 / 10.9 dB |
+   | Shepparton → Heidelberg | 16,261 | 22 % | 6.0 / 9.4 / 16.0 dB |
+
+   "Audible" means an SNR of at least 0 dB-Hz at 1 kW isotropic under the VOACAP 16.1207 rule.
+6. Kept on purpose for fidelity: the swapped foEs decile maps (`XESLCF`/`XESUCF`, noted as a
    data bug in DVOACAP; foEs is not used in method 30 anyway), and the accumulation of the
    lower error decile into the upper one in the average-loss computation, both as in DVOACAP.
 

@@ -81,7 +81,10 @@ export interface VoacapInput {
 
 export interface VoacapFrequencyResult {
   frequencyMHz: number;
-  /** 'short' (< 7000 km), 'long' (> 10000 km or when it wins), 'smooth' (7000-10000 km blend). */
+  /**
+   * 'short' (< 7000 km, or 7000-10000 km when its lower-decile power is higher), 'smooth'
+   * (otherwise 7000-10000 km: VOA blend of short and long), 'long' (> 10000 km).
+   */
   method: PredictionMethod;
   /** VOACAP mode label: "2F2" for short paths, "F2F2" (tx-end/rx-end layers) for long paths. */
   modeLabel: string;

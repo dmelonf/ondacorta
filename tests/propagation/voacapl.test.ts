@@ -75,7 +75,6 @@ describe('agreement with VOACAP (voacapl)', () => {
       const maxDev: Record<string, number> = {};
       const failures: string[] = [];
       let compared = 0;
-      let shortAbove10000 = 0;
       for (const h of c.hours) {
         const out = predictor.predict({ ...c.params, utcHour: h.hour, frequenciesMHz: h.freqs, includeMuf: true });
         // VOACAP prints the circuit MUF with 1 decimal.
@@ -88,12 +87,6 @@ describe('agreement with VOACAP (voacapl)', () => {
           // VOACAP does not evaluate the circuit MUF above 30 MHz.
           if (typeof mode === 'string' && mode.includes('NA')) {
             if (out.mufResult!.frequencyMHz <= 30) failures.push(`${h.hour}h col ${i}: VOACAP NA at MUF ${h.muf}`);
-            return;
-          }
-          // Above 10,000 km VOACAP 16 uses the long model only; DVOACAP keeps the short model when
-          // its lower-decile power is higher.
-          if (out.path.distanceKm > 10000 && r.method === 'short') {
-            shortAbove10000++;
             return;
           }
           compared++;
@@ -112,7 +105,6 @@ describe('agreement with VOACAP (voacapl)', () => {
       expect(compared).toBeGreaterThan(0);
       console.info(
         `${c.name} [${c.voacap}]: ${compared} compared` +
-          (shortAbove10000 ? `, ${shortAbove10000} skipped (short model above 10,000 km)` : '') +
           (quirkHours.length ? `, hours ${quirkHours.join(',')} skipped (LECDEN)` : '') +
           `; max |dev| ${JSON.stringify(maxDev, (_k, v: unknown) => (typeof v === 'number' ? +v.toFixed(3) : v))}`,
       );

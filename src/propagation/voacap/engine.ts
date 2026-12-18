@@ -5,7 +5,8 @@
 // Copyright (C) 2013-2025 Alex Shovkoplyas, VE3NEA.
 // Distributed under the MIT License (https://github.com/VE3NEA/DVOACAP).
 // Translated to TypeScript for the Onda Corta project; numerical behaviour is
-// kept identical to the original. See THIRD_PARTY_NOTICES.md for the license.
+// kept identical to the original except where marked "Deviation from DVOACAP".
+// See THIRD_PARTY_NOTICES.md for the license.
 // -----------------------------------------------------------------------------
 
 import {
@@ -618,13 +619,16 @@ export class VoacapEngine {
   }
 
   private combineShortAndLong(aShort: Prediction, aLong: Prediction): Prediction {
+    if (this.path.dist < Rad_7000Km) return aShort;
+    // Deviation from DVOACAP: beyond 10,000 km VOACAP 16.1207 uses the long model alone
+    // (luffy.for, "gcdkm.gt.10000."). DVOACAP kept the short model there whenever its
+    // lower-decile power was higher.
+    if (this.path.dist > Rad_10000Km) return aLong;
+
     // lower deciles of predicted power
     const shortPwr10 = aShort.sig.powerDbw - Math.abs(aShort.sig.power10);
     const longPwr10 = aLong.sig.powerDbw - Math.abs(aLong.sig.power10);
-
-    if (this.path.dist < Rad_7000Km) return aShort;
     if (shortPwr10 > longPwr10) return aShort;
-    if (this.path.dist >= Rad_10000Km) return aLong;
 
     // LONG PATH/SHORT PATH SMOOTHING FROM VOA MEMO 15 JAN 1991
     const result = copyPrediction(aLong);
