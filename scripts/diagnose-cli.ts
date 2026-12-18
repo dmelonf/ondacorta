@@ -8,6 +8,7 @@
  *
  *   npx tsx scripts/diagnose-cli.ts --lat 49.3988 --lon 8.6724 --time 2026-12-18T21:23:00Z \
  *     --match "Indy Radio,Radio Europa,Voice of Turkey,China Radio"
+ *   npx tsx scripts/diagnose-cli.ts --lat 49.3988 --lon 8.6724 --khz 3265,3955,11975   # by frequency
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -65,6 +66,7 @@ function main() {
   const time = new Date(arg('time') ? Date.parse(arg('time')!) : Date.now());
   const noise = (arg('noise') ?? 'residential') as NoiseEnvironment;
   const match = (arg('match')?.split(',') ?? DEFAULT_MATCH).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const khzList = arg('khz')?.split(',').map(Number).filter(Number.isFinite);
   const includeOther = process.argv.includes('--other');
 
   const month = time.getUTCMonth() + 1;
@@ -81,6 +83,7 @@ function main() {
 
   // Diagnostics cover every listing on air, including the ones hidden by default.
   const active = activeTransmissions(data, { time, includeOther, includeUncertain: true }).filter((a) => {
+    if (khzList) return khzList.includes(a.entry.khz);
     const name = data.stations[a.entry.stationId].name.toLowerCase();
     return match.some((m) => name.includes(m));
   });
@@ -147,13 +150,17 @@ function main() {
       console.log(
         `  VOACAP     1 kW isotropic, short path: MUF ${f1(ref.shortPath.path.circuitMufMHz)} MHz  ` +
           `mode ${r.modeLabel || 'none'}  hops ${r.hops}  takeoff ${f1(r.takeoffAngleDeg)}°  loss ${f1(r.totalLossDb)} dB  ` +
-          `signal ${f1(r.signalPowerDbw)} dBW  noise ${f1(r.noisePowerDbw)} dBW  SNR ${f1(r.snrDb)} dB-Hz  MUFday ${r.mufDay.toFixed(2)}`,
+          `signal ${f1(r.signalPowerDbw)} dBW  noise ${f1(r.noisePowerDbw)} dBW  SNR ${f1(r.snrDb)} dB-Hz`,
+      );
+      console.log(
+        `  MUF        P(f below MUF) = MUFday ${r.mufDay.toFixed(2)}  ` +
+          `(f/MUF = ${(e.khz / 1000 / ref.shortPath.path.circuitMufMHz).toFixed(2)})  VOACAP REL ${(r.reliability * 100).toFixed(0)}%`,
       );
     }
     const est = estimateFromReference(ref, e.khz / 1000, antenna, power.kw);
     if (est) {
       console.log(
-        `  result     signal ${f1(est.signalDbw)} dBW  SNR ${f1(est.snrDb)} dB in 5 kHz ` +
+        `  result     signal ${f1(est.signalDbw)} dBW  field ${f1(est.fieldDbuV)} dBµV/m  SNR ${f1(est.snrDb)} dB in 5 kHz ` +
           `(deciles −${f1(est.snrLowerDecileDb)}/+${f1(est.snrUpperDecileDb)})  reliability ${(est.reliability * 100).toFixed(0)}%  → ${est.quality}`,
       );
     }
