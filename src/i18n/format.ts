@@ -126,6 +126,13 @@ export function relativeDayTime(ms: number, nowMs: number, tz: string): string {
   return es.atWeekday(weekday(ms, tz), hhmm);
 }
 
+/** "2025-07" → "julio de 2025". */
+export function formatMonth(yyyyMm: string): string {
+  const [y, m] = yyyyMm.split('-').map(Number);
+  if (!y || !m) return yyyyMm;
+  return new Intl.DateTimeFormat(L, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, 15));
+}
+
 export function formatDate(ms: number, tz = 'UTC'): string {
   return new Intl.DateTimeFormat(L, { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz }).format(new Date(ms));
 }

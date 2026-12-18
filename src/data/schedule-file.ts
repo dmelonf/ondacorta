@@ -33,6 +33,11 @@ type EntryTuple = [
   number | null, // azimuthDeg
 ];
 
+type SiteTuple = [string, string, string, number, number, 0 | 1 | 2, (number | null)?];
+
+const PRECISION_CODE = { site: 1, country: 0, unknown: 2 } as const;
+const PRECISION_FROM_CODE: Record<number, TransmitterSite['precision']> = { 1: 'site', 0: 'country', 2: 'unknown' };
+
 export interface ScheduleFile {
   formatVersion: 1;
   season: ScheduleData['season'];
@@ -40,7 +45,8 @@ export interface ScheduleFile {
   sources: ScheduleData['sources'];
   languages: ScheduleData['languages'];
   stations: [string, string][];
-  sites: [string, string, string, number, number, 0 | 1][];
+  /** [country, code, name, lat, lon, precision (1 site, 0 country, 2 unknown), radiusKm?] */
+  sites: SiteTuple[];
   entries: EntryTuple[];
 }
 
@@ -52,7 +58,11 @@ export function encodeSchedule(d: ScheduleData): ScheduleFile {
     sources: d.sources,
     languages: d.languages,
     stations: d.stations.map((s) => [s.name, s.country]),
-    sites: d.sites.map((s) => [s.country, s.code, s.name, s.lat, s.lon, s.precision === 'site' ? 1 : 0]),
+    sites: d.sites.map((s): SiteTuple => {
+      const t: SiteTuple = [s.country, s.code, s.name, s.lat, s.lon, PRECISION_CODE[s.precision]];
+      if (s.radiusKm !== undefined) t.push(s.radiusKm);
+      return t;
+    }),
     entries: d.entries.map((e) => [
       e.khz,
       e.startMin,
@@ -77,15 +87,11 @@ export function encodeSchedule(d: ScheduleData): ScheduleFile {
 export function decodeSchedule(f: ScheduleFile): ScheduleData {
   if (f.formatVersion !== 1) throw new Error(`Unsupported schedule format ${String(f.formatVersion)}`);
   const stations: Station[] = f.stations.map(([name, country], id) => ({ id, name, country }));
-  const sites: TransmitterSite[] = f.sites.map(([country, code, name, lat, lon, exact], id) => ({
-    id,
-    country,
-    code,
-    name,
-    lat,
-    lon,
-    precision: exact ? 'site' : 'country',
-  }));
+  const sites: TransmitterSite[] = f.sites.map(([country, code, name, lat, lon, p, radiusKm], id) => {
+    const s: TransmitterSite = { id, country, code, name, lat, lon, precision: PRECISION_FROM_CODE[p] ?? 'unknown' };
+    if (typeof radiusKm === 'number') s.radiusKm = radiusKm;
+    return s;
+  });
   const entries: ScheduleEntry[] = f.entries.map((t, id) => {
     const e: ScheduleEntry = {
       id,

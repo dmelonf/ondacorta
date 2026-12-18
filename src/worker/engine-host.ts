@@ -14,6 +14,7 @@ import {
   type ReferencePrediction,
 } from '../propagation/reception';
 import { parseIonoMonth } from '../propagation/voacap';
+import { locationUsable } from '../ranking/certainty';
 import { activeTransmissions, groupProgrammes, toRanked, type RankedTransmission } from '../ranking/rank';
 import { occurrenceAt } from '../schedule/occurrence';
 import { kpAt, solarIndexFor, type SpaceWeatherSnapshot } from '../spaceweather';
@@ -67,7 +68,8 @@ export class EngineHost {
   private context(e: ScheduleEntry): TransmissionContext | null {
     const data = this.data!;
     const site = e.siteId >= 0 ? data.sites[e.siteId] : undefined;
-    if (!site) return null;
+    // No propagation path without a usable transmitter location (never a guessed one).
+    if (!site || !locationUsable(site)) return null;
     return {
       tx: { lat: site.lat, lon: site.lon },
       txCountry: site.country,
@@ -125,10 +127,14 @@ export class EngineHost {
     // Quarter-hour resolution keeps results stable for caching while following the day cycle.
     const utcHour = Math.round((time.getUTCHours() + time.getUTCMinutes() / 60) * 4) / 4;
 
-    const active = activeTransmissions(data, { time, includeOther: req.includeOther });
+    const active = activeTransmissions(data, {
+      time,
+      includeOther: req.includeOther,
+      includeUncertain: req.includeUncertain === true,
+    });
     const bySite = new Map<number, number[]>();
     for (const a of active) {
-      if (a.entry.siteId < 0) continue;
+      if (!a.locationKnown) continue;
       const f = bySite.get(a.entry.siteId) ?? [];
       f.push(a.entry.khz / 1000);
       bySite.set(a.entry.siteId, f);

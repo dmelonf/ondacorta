@@ -6,11 +6,17 @@ import { SW_RANGE_KHZ } from '../config/app';
 import type { Category, ScheduleData, ScheduleEntry } from '../data/types';
 import { cachedDaySpec, isContinuous, occurrenceAt } from '../schedule/occurrence';
 import type { ReceptionEstimate } from '../propagation/reception';
+import { locationUsable, onAirStatus, type OnAirStatus } from './certainty';
 
 export interface SelectOptions {
   time: Date;
   /** Include digital, utility, time-signal, numbers, jammer and pirate signals. */
   includeOther: boolean;
+  /**
+   * Include listings that may not be on air (irregular or long unconfirmed) or whose transmitter
+   * location is unknown. See ./certainty.ts.
+   */
+  includeUncertain?: boolean;
 }
 
 export interface ActiveTransmission {
@@ -18,6 +24,9 @@ export interface ActiveTransmission {
   startUtc: number;
   /** End of the continuous run on this frequency (ms), or null if it never stops. */
   endUtc: number | null;
+  onAir: OnAirStatus;
+  /** False when the transmitter location is unknown, so no reception estimate is possible. */
+  locationKnown: boolean;
 }
 
 const DEFAULT_CATEGORIES: ReadonlySet<Category> = new Set(['broadcast']);
@@ -42,7 +51,16 @@ export function activeTransmissions(data: ScheduleData, opts: SelectOptions): Ac
     if (spec.kind === 'alternative' || spec.kind === 'unknown') continue;
     const occ = occurrenceAt(e, opts.time);
     if (!occ) continue;
-    out.push({ entry: e, startUtc: occ.start.getTime(), endUtc: extendRun(e, occ.end, runs.get(runKey(e)) ?? []) });
+    const onAir = onAirStatus(e, opts.time);
+    const locationKnown = locationUsable(e.siteId >= 0 ? data.sites[e.siteId] : undefined);
+    if (!opts.includeUncertain && (onAir !== 'scheduled' || !locationKnown)) continue;
+    out.push({
+      entry: e,
+      startUtc: occ.start.getTime(),
+      endUtc: extendRun(e, occ.end, runs.get(runKey(e)) ?? []),
+      onAir,
+      locationKnown,
+    });
   }
   return out;
 }
@@ -73,7 +91,8 @@ export interface RankedTransmission {
   startUtc: number;
   endUtc: number | null;
   estimate: ReceptionEstimate | null;
-  irregular: boolean;
+  onAir: OnAirStatus;
+  locationKnown: boolean;
 }
 
 export interface Programme {
@@ -98,7 +117,8 @@ export function toRanked(a: ActiveTransmission, estimate: ReceptionEstimate | nu
     startUtc: a.startUtc,
     endUtc: a.endUtc,
     estimate,
-    irregular: cachedDaySpec(a.entry.days).kind === 'irregular',
+    onAir: a.onAir,
+    locationKnown: a.locationKnown,
   };
 }
 

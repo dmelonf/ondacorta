@@ -11,7 +11,9 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    - 2–30 MHz only;
    - ordinary AM broadcasts by default, with other categories behind the advanced switch;
    - day and validity rules evaluated in UTC on the start day, including transmissions that
-     cross midnight.
+     cross midnight;
+   - by default, only listings that are probably on air and whose transmitter location is
+     known (next section). The others are shown on request.
 2. **Propagate** (`src/worker/engine-host.ts`). For each transmitter site, run VOACAP method 30
    once per site at a reference of 1 kW with an isotropic antenna, for all frequencies on air
    from that site:
@@ -33,6 +35,31 @@ TypeScript port of VOACAP via DVOACAP) is documented in
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour and noise setting. A full ranking of the ~8,000-entry schedule takes about 50–100 ms on
 a laptop.
+
+## On air, and where from: kept apart from reception
+
+The reception estimate answers one question: *if this transmitter is on air, how well would it
+be heard here?* Two questions come before it, and the schedule can answer them only in part
+(`src/ranking/certainty.ts`):
+
+| Question | Evidence in EiBi | Status |
+|---|---|---|
+| Is it on air? | Day field `irr`, `tent` or `test` | `irregular` |
+| | Last confirmed log (`[MMYY]`) more than 24 months ago | `unconfirmed` |
+| Where is the transmitter? | Site code `xx` ("unknown site"), or a country with no listed sites | location unknown |
+| | Only the country given, and its listed sites spread more than 500 km from their mean | location unknown |
+
+- **By default only listings that pass both questions are shown.** The switch "Mostrar también
+  emisoras inciertas" (Opciones avanzadas) adds the others. They are labelled on the card
+  ("Horario irregular", "Sin confirmar", "Transmisor sin ubicar") and explained in the details.
+- **No penalty is mixed into the SNR.** An irregular station keeps the reception estimate it
+  would have if it were on air. A station whose transmitter location is unknown gets **no**
+  estimate: a path from a guessed point (for instance the middle of a country) can be wrong by
+  thousands of kilometres and, combined with a beam inferred from the target area, can point
+  a full-gain antenna straight at the listener.
+- The 24-month threshold is deliberately loose. EiBi does not refresh the marker for routine
+  stations, so stations certainly on air (Radio Habana Cuba, KBS World Radio) carry markers 12
+  to 23 months old. Entries older than 24 months are mostly closed services.
 
 ## Quantities (kept distinct)
 
@@ -105,12 +132,24 @@ The model uses source values when they exist. Otherwise:
 - **Power**, when unknown: 100 kW for international services (directional antenna, relay
   abroad or clandestine), 10 kW for domestic services, 0.1 kW for pirates. Assumed values are
   labelled "no informada (el cálculo supone …)" in the details.
+  - EiBi has no power field, so this is the largest remaining uncertainty, in both directions:
+    small private stations that rent no big transmitter (for example HCJB's site at Weenermoor,
+    a few kW) are overestimated by 10–20 dB, and 250–500 kW broadcasters transmitting from home
+    to a nearby region (Radio Romania International to Southern Europe) are underestimated by
+    about 15 dB.
+  - Proxies for power were tested on the B26 data and rejected: the number of frequencies a site
+    uses at once, and the number of broadcasters it hosts, do not separate hobby sites from
+    high-power ones (a Dutch hobby site lists 20 simultaneous frequencies; BBC's and VOA's
+    250 kW relays in Oman and Botswana host one broadcaster each).
 - **Site:**
   - When EiBi names one, its coordinates are used.
-  - When EiBi gives only a country, the mean of that country's listed sites is used (or the
-    country's most populous place), labelled "ubicación aproximada".
-  - Entries with no usable location are listed without an estimate and sorted last. An
-    estimate is never invented for them.
+  - When EiBi gives only a country, the mean of that country's listed sites is used, with the
+    largest distance to any of them recorded as its uncertainty. It is used for propagation
+    only if that radius is at most 500 km (Taiwan 188 km, Kuwait 23 km, the Netherlands 137 km;
+    not China, Russia, the USA or Chile). The details say "Ubicación aproximada, hasta … de
+    error".
+  - Site code `xx`, or a country with no listed sites: location unknown, no estimate (see
+    above).
 
 ### Solar activity
 
@@ -144,6 +183,31 @@ predicts monthly medians.
   - grouping that prefers a propagating frequency over one above the MUF;
   - entries with unknown sites;
   - operation without space-weather data.
+- `scripts/diagnose-cli.ts` prints every step of the estimate for chosen stations (schedule
+  status, site and its precision, antenna and power assumptions, the VOACAP reference result and
+  the final SNR), including listings hidden by default.
+- **Case study: Heidelberg, 18 December 2026, 21:23 UTC.** A listener reported that the two
+  top-ranked stations, Indy Radio (6931 kHz) and Radio Europa (5835 kHz), could not be heard.
+  The diagnosis found:
+  - both listed in EiBi with site `xx` (unknown). The model had placed them at the centre of
+    Spain and of Ukraine. Indy Radio actually transmits with about 15 W, probably from the
+    Canary Islands (HFUnderground wiki), 1,500 km from the assumed point;
+  - from those points, the target "Eu" lay just over 1,500 km away, so a 17 dBi beam was aimed
+    straight at Heidelberg, and an assumed 100 kW was applied: together +37 dB over 1 kW
+    isotropic, against roughly −18 dB for the real 15 W;
+  - Indy Radio is also marked `irr` and was treated as on air all day;
+  - power units, the dB arithmetic, the VOACAP path (1F2, MUF 7.2–7.4 MHz) and the ranking
+    itself were correct; the two stations were not merged with others of similar names (Radio
+    Europa from the Netherlands is a separate station).
+
+  Fixes: the on-air and location rules above. A second, independent bug was found during the
+  check: EiBi keeps both daylight-saving variants of some schedules in one file (persistence
+  codes 4 = winter only, 5 = summer only), and the summer-only rows (345 in B26) were being
+  shown in winter; see DATA.md. After the fixes the top of the list at that time is Voice of
+  Turkey 5980, KBS World Radio via Woofferton 3955, Kostinbrod 5900, HCJB Weenermoor 3995,
+  Radio Romania International 6030, China Radio International on 7 MHz and the German and
+  Dutch 75 m stations, which agrees with common listening experience in Germany.
+  It has not been compared with measurements from online receivers.
 - Plausibility checks with `scripts/rank-cli.ts` for Mar del Plata and Berlin give rankings that
   agree with common listening experience:
   - **Evening in Mar del Plata:** Brazilian and Cuban stations, REE Noblejas, and relays via
@@ -158,8 +222,9 @@ predicts monthly medians.
   ±10 dB or more, e.g. 300–500 kW broadcasters are assumed to be 100 kW.
 - **Interference is not modelled:** co-channel stations, adjacent channels and jamming.
   Two stations on the same frequency are ranked independently.
-- **Schedules change without notice.** EiBi marks the month an entry was last confirmed, and
-  the details show it.
+- **Schedules change without notice.** EiBi marks the month an entry was last confirmed; the
+  details show it, and entries not confirmed for over 24 months are hidden by default. A
+  station can still be off the air when the schedule says otherwise.
 - **The receiving antenna and local noise vary a lot**, hence the disclaimer: "La recepción es
   estimada y puede variar según la antena, el entorno y las condiciones de propagación."
 

@@ -37,9 +37,9 @@ describe('active transmissions', () => {
       entry({ id: 1, khz: 7100, startMin: 0, endMin: 1440, days: '???' }),
       entry({ id: 2, khz: 7200, startMin: 0, endMin: 1440, days: 'irr' }),
     ]);
-    const a = activeTransmissions(d, { time: at('2026-12-18T12:00:00Z'), includeOther: false });
+    const a = activeTransmissions(d, { time: at('2026-12-18T12:00:00Z'), includeOther: false, includeUncertain: true });
     expect(a.map((x) => x.entry.id)).toEqual([2]);
-    expect(toRanked(a[0], null).irregular).toBe(true);
+    expect(toRanked(a[0], null).onAir).toBe('irregular');
   });
 
   it('respects weekdays on the UTC start day', () => {
@@ -73,6 +73,45 @@ describe('active transmissions', () => {
   });
 });
 
+describe('uncertain listings (on-air status and transmitter location)', () => {
+  const t = at('2026-12-18T21:00:00Z');
+  const sites = [
+    { id: 0, country: 'ARG', code: 'b', name: 'Buenos Aires', lat: -34.62, lon: -58.36, precision: 'site' as const },
+    { id: 1, country: 'UKR', code: '?', name: 'Ukraine', lat: 48.4, lon: 31, precision: 'unknown' as const },
+    { id: 2, country: 'TWN', code: '*', name: 'Taiwan', lat: 24, lon: 121, precision: 'country' as const, radiusKm: 180 },
+    { id: 3, country: 'B', code: '*', name: 'Brazil', lat: -15, lon: -48, precision: 'country' as const, radiusKm: 2100 },
+  ];
+  const d = dataset(
+    [
+      entry({ id: 0, khz: 6000, startMin: 0, endMin: 1440 }), // regular, exact site
+      entry({ id: 1, khz: 6931, startMin: 0, endMin: 1440, days: 'irr' }), // irregular
+      entry({ id: 2, khz: 5835, startMin: 0, endMin: 1440, siteId: 1 }), // site unknown ("xx")
+      entry({ id: 3, khz: 7000, startMin: 0, endMin: 1440, lastHeard: '2022-05' }), // not confirmed for years
+      entry({ id: 4, khz: 7100, startMin: 0, endMin: 1440, lastHeard: '2025-11' }), // confirmed 13 months ago
+      entry({ id: 5, khz: 7200, startMin: 0, endMin: 1440, siteId: 2 }), // compact country: usable
+      entry({ id: 6, khz: 7300, startMin: 0, endMin: 1440, siteId: 3 }), // vast country: not usable
+    ],
+    { sites },
+  );
+
+  it('lists only regular, recently confirmed transmissions with a usable location by default', () => {
+    const ids = activeTransmissions(d, { time: t, includeOther: false }).map((a) => a.entry.id);
+    expect(ids).toEqual([0, 4, 5]);
+  });
+
+  it('lists the others on request, labelled', () => {
+    const a = activeTransmissions(d, { time: t, includeOther: false, includeUncertain: true });
+    const by = new Map(a.map((x) => [x.entry.id, x]));
+    expect(a.map((x) => x.entry.id)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(by.get(1)!.onAir).toBe('irregular');
+    expect(by.get(2)!.locationKnown).toBe(false);
+    expect(by.get(3)!.onAir).toBe('unconfirmed');
+    expect(by.get(4)!.onAir).toBe('scheduled');
+    expect(by.get(5)!.locationKnown).toBe(true);
+    expect(by.get(6)!.locationKnown).toBe(false);
+  });
+});
+
 describe('grouping and ranking', () => {
   const d = dataset([
     entry({ id: 0, khz: 9650, startMin: 0, endMin: 1440, stationId: 0 }),
@@ -82,7 +121,8 @@ describe('grouping and ranking', () => {
     entry({ id: 4, khz: 7000, startMin: 0, endMin: 1440, stationId: 1, languages: ['E'] }),
     entry({ id: 5, khz: 7300, startMin: 0, endMin: 1440, stationId: 1, siteId: -1, languages: ['E', 'S'] }),
   ]);
-  const active = activeTransmissions(d, { time: at('2026-12-18T12:00:00Z'), includeOther: false });
+  // includeUncertain: entry 5 has no known site and is hidden by default (see the block above).
+  const active = activeTransmissions(d, { time: at('2026-12-18T12:00:00Z'), includeOther: false, includeUncertain: true });
   const snr: Record<number, number | null> = { 0: 12, 1: 25, 2: 31, 3: 20, 4: 40, 5: null };
   const ranked = active.map((a) => toRanked(a, snr[a.entry.id] === null ? null : est(snr[a.entry.id]!)));
   const programmes = groupProgrammes(ranked, d);

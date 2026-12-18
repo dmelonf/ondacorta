@@ -9,6 +9,8 @@ export interface Settings {
   location: ReceiverLocation;
   language: 'all' | 'es';
   includeOther: boolean;
+  /** Also list stations that may not be on air or whose transmitter location is unknown. */
+  includeUncertain: boolean;
   includeUnlikely: boolean;
   noise: NoiseEnvironment;
 }
@@ -17,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   location: DEFAULT_LOCATION,
   language: 'all',
   includeOther: false,
+  includeUncertain: false,
   includeUnlikely: false,
   noise: 'residential',
 };
@@ -46,6 +49,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> | null = safeStor
       location: validLocation(s.location) ? s.location : DEFAULT_LOCATION,
       language: s.language === 'es' ? 'es' : 'all',
       includeOther: s.includeOther === true,
+      includeUncertain: s.includeUncertain === true,
       includeUnlikely: s.includeUnlikely === true,
       noise: s.noise && ['quiet', 'rural', 'residential', 'city'].includes(s.noise) ? s.noise : 'residential',
     };

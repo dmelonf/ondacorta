@@ -3,12 +3,28 @@
  * Runs in Node (GitHub Actions / local scripts); kept free of Node APIs so it can be unit-tested.
  */
 import { classifyEntry } from './classify';
+import { distanceKm } from '../geo/geodesy';
 import { ITU_TO_ISO } from './codes/countries';
 import { ddmmToIso, parseLastHeard, type Season } from './season';
 import { splitSiteField, type EibiReadme, type EibiRow } from './sources/eibi';
 import type { ScheduleData, ScheduleEntry, SourceInfo, Station, TransmitterSite } from './types';
 
 export const FREQ_LIMITS_KHZ = { min: 1700, max: 30000 } as const;
+
+/**
+ * EiBi persistence codes (README, entry #9): 8 = inactive; 4 = active only in the winter (B)
+ * season; 5 = active only in the summer (A) season. Codes 4 and 5 keep both variants of a schedule
+ * that moves with daylight-saving time in the same file, so the one for the other season must be
+ * skipped. Utility stations may add 90 to the code.
+ */
+export function activeInSeason(persistence: number, seasonCode: string): boolean {
+  const p = persistence >= 90 ? persistence - 90 : persistence;
+  if (p === 8) return false;
+  const winter = seasonCode.toUpperCase().startsWith('B');
+  if (p === 4) return winter;
+  if (p === 5) return !winter;
+  return true;
+}
 
 export interface BuildOptions {
   season: Season;
@@ -30,6 +46,7 @@ export function buildFromEibi(
     rows: rows.length,
     outOfRange: 0,
     inactive: 0,
+    otherSeason: 0,
     duplicates: 0,
     siteExact: 0,
     siteCountry: 0,
@@ -58,49 +75,65 @@ export function buildFromEibi(
     list.push(site);
     byCountry.set(s.country, list);
   }
+  // Approximate sites. When the source names only the country, the transmission comes from one
+  // of that country's listed sites: use their mean and record how far off that can be. When the
+  // source says the site is unknown ("xx"), or the country has no listed sites, the location is
+  // unknown: the record keeps the country for display but must not be used for propagation.
   const countryApprox = new Map<string, number>();
-  function approxSite(country: string): number {
-    const cached = countryApprox.get(country);
+  function countrySite(country: string, unknown: boolean): number {
+    const cacheKey = `${country}|${unknown ? 'unknown' : 'approx'}`;
+    const cached = countryApprox.get(cacheKey);
     if (cached !== undefined) return cached;
     const list = (byCountry.get(country) ?? []).filter((s) => s.precision === 'site');
-    let lat: number | undefined;
-    let lon: number | undefined;
-    if (list.length) {
-      lat = list.reduce((a, s) => a + s.lat, 0) / list.length;
-      lon = list.reduce((a, s) => a + s.lon, 0) / list.length;
-    } else {
-      const iso = ITU_TO_ISO[country];
-      const c = iso ? opts.countryCenters?.[iso] : undefined;
-      if (c) [lat, lon] = c;
+    const iso = ITU_TO_ISO[country];
+    const centre = iso ? opts.countryCenters?.[iso] : undefined;
+    let pos: { lat: number; lon: number } | undefined;
+    let radiusKm: number | undefined;
+    if (list.length && !unknown) {
+      pos = {
+        lat: list.reduce((a, s) => a + s.lat, 0) / list.length,
+        lon: list.reduce((a, s) => a + s.lon, 0) / list.length,
+      };
+      radiusKm = Math.round(Math.max(...list.map((s) => distanceKm(pos!, s))));
+    } else if (centre) {
+      pos = { lat: centre[0], lon: centre[1] };
+    } else if (list.length) {
+      pos = {
+        lat: list.reduce((a, s) => a + s.lat, 0) / list.length,
+        lon: list.reduce((a, s) => a + s.lon, 0) / list.length,
+      };
     }
     let id = -1;
-    if (lat !== undefined && lon !== undefined) {
+    if (pos) {
       id = sites.length;
+      const precision = unknown || radiusKm === undefined ? 'unknown' : 'country';
       sites.push({
         id,
         country,
-        code: '*',
+        code: precision === 'unknown' ? '?' : '*',
         name: readme.countries[country] ?? country,
-        lat: round4(lat),
-        lon: round4(lon),
-        precision: 'country',
+        lat: round4(pos.lat),
+        lon: round4(pos.lon),
+        precision,
+        ...(precision === 'country' ? { radiusKm } : {}),
       });
     }
-    countryApprox.set(country, id);
+    countryApprox.set(cacheKey, id);
     return id;
   }
   function resolveSite(home: string, field: string): number {
     const { country, code } = splitSiteField(home, field);
     const list = byCountry.get(country) ?? [];
-    if (code && code !== 'xx') {
+    if (code === 'xx') return countrySite(country, true);
+    if (code) {
       const id = siteIndex.get(`${country}|${code}`);
       if (id !== undefined) return id;
-    } else if (!code) {
+    } else {
       const def = siteIndex.get(`${country}|`);
       if (def !== undefined) return def;
       if (list.length === 1) return list[0].id;
     }
-    return approxSite(country);
+    return countrySite(country, false);
   }
 
   // --- Stations and entries ----------------------------------------------------------------
@@ -115,8 +148,9 @@ export function buildFromEibi(
       stats.outOfRange++;
       continue;
     }
-    if (r.persistence === 8) {
-      stats.inactive++;
+    if (!activeInSeason(r.persistence, opts.season.code)) {
+      if (r.persistence === 8 || r.persistence === 98) stats.inactive++;
+      else stats.otherSeason++;
       continue;
     }
     const dupKey = [r.khz, r.startMin, r.endMin, r.days, r.itu, r.station, r.languages.join(','), r.site].join('|');
@@ -135,7 +169,7 @@ export function buildFromEibi(
     }
 
     const siteId = resolveSite(r.itu, r.site);
-    if (siteId < 0) stats.siteUnknown++;
+    if (siteId < 0 || sites[siteId].precision === 'unknown') stats.siteUnknown++;
     else if (sites[siteId].precision === 'site') stats.siteExact++;
     else stats.siteCountry++;
 

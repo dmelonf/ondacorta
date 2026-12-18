@@ -26,7 +26,7 @@ export const es = {
   moreInfo: 'Más información',
   lessInfo: 'Menos información',
   allLanguages: 'Todos los idiomas',
-  inSpanish: 'En español',
+  inSpanish: 'En castellano',
   searchPlaceholder: 'País o emisora',
   searchLabel: 'Buscar por país, emisora o idioma',
   languageGroup: 'Idioma',
@@ -37,6 +37,8 @@ export const es = {
       ? '1 emisora de onda corta que probablemente puedas escuchar'
       : `${n} emisoras de onda corta que probablemente puedas escuchar`,
   countAll: (n: number) => (n === 1 ? '1 emisora de onda corta en el aire' : `${n} emisoras de onda corta en el aire`),
+  /** Appended to the count when uncertain listings are shown (Opciones avanzadas). */
+  countUncertain: (n: number) => (n === 1 ? ' y 1 incierta' : ` y ${n} inciertas`),
   sortedHint: 'ordenadas de mejor a peor recepción estimada',
   updating: 'actualizando…',
   showUnlikely: (n: number) =>
@@ -59,6 +61,8 @@ export const es = {
   /** Compact hint on a card: how many other frequencies carry the same programme. */
   alsoOn: (n: number) => (n === 1 ? '+1 frecuencia' : `+${n} frecuencias`),
   irregular: 'Horario irregular',
+  unconfirmed: 'Sin confirmar',
+  locationUnknown: 'Transmisor sin ubicar',
   approximate: 'aprox.',
 
   quality: {
@@ -155,9 +159,16 @@ export const es = {
     azimuth: 'Rumbo desde el transmisor',
     antenna: 'Antena del transmisor (supuesta)',
     sources: 'Fuente de los datos',
-    lastHeard: 'Última confirmación',
-    approxSite: 'ubicación aproximada (solo se conoce el país)',
-    noSite: 'ubicación desconocida',
+    lastHeard: 'Última escucha confirmada',
+    approxSite: 'Ubicación aproximada (solo se conoce el país)',
+    approxRadius: (km: string) => `Ubicación aproximada, hasta ${km} de error`,
+    noSite: 'Ubicación desconocida',
+    statusIrregular: 'Horario irregular: transmite solo algunos días u horas, así que puede no estar al aire ahora.',
+    statusUnconfirmed: (month: string) =>
+      `No hay escuchas confirmadas desde ${month}: puede haber dejado de transmitir.`,
+    statusNoLocation: 'No se conoce la ubicación del transmisor, así que no podemos estimar la recepción.',
+    noEstimateLocation: 'Sin la ubicación del transmisor no se puede calcular el trayecto de la señal.',
+    noEstimateMode: 'No se pudo estimar la propagación para esta transmisión.',
     mapCaption: 'Trayecto aproximado de la señal (círculo máximo)',
     receiver: 'Vos',
   },
@@ -186,6 +197,9 @@ export const es = {
     noiseLabel: 'Ruido eléctrico en tu zona',
     noise: { quiet: 'Campo, muy tranquilo', rural: 'Rural', residential: 'Barrio residencial', city: 'Ciudad' },
     includeUnlikely: 'Incluir emisoras con recepción improbable',
+    includeUncertain: 'Mostrar también emisoras inciertas',
+    includeUncertainHint:
+      'Emisoras de horario irregular, sin escuchas confirmadas en los últimos dos años o con transmisor de ubicación desconocida. Pueden no estar al aire y, si no se sabe dónde está el transmisor, no se puede estimar la recepción.',
   },
 
   categoryLabel: {

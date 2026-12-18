@@ -3,6 +3,7 @@
  *
  *   npx tsx scripts/rank-cli.ts                          # Mar del Plata, now
  *   npx tsx scripts/rank-cli.ts --lat 52.5 --lon 13.4 --time 2026-12-18T20:00:00Z --top 30 --es
+ *   npx tsx scripts/rank-cli.ts --uncertain     # also irregular, unconfirmed and unknown-site listings
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -33,7 +34,15 @@ async function main() {
   const time = arg('time') ? Date.parse(arg('time')!) : Date.now();
   const top = Number(arg('top') ?? 25);
   const noise = (arg('noise') ?? 'residential') as NoiseEnvironment;
-  const res = await host.rank({ type: 'rank', reqId: 1, timeMs: time, rx: { lat, lon }, noise, includeOther: false });
+  const res = await host.rank({
+    type: 'rank',
+    reqId: 1,
+    timeMs: time,
+    rx: { lat, lon },
+    noise,
+    includeOther: false,
+    includeUncertain: process.argv.includes('--uncertain'),
+  });
   const data = host.data!;
   console.log(
     `${new Date(time).toISOString()}  rx ${lat},${lon}  R12=${res.solar.r12} (${res.solar.basis})  ` +
@@ -57,6 +66,8 @@ async function main() {
         site ? `${site.name}`.slice(0, 22) : '?',
         as ? `${as.power.kw}kW${as.power.assumed ? '*' : ''} ${as.antenna.kind[0]}${e ? ` G${e.txGainDbi.toFixed(0)}` : ''}` : '',
         languageList(p.languages, data.languages),
+        p.best.onAir !== 'scheduled' ? `[${p.best.onAir}]` : '',
+        p.best.locationKnown ? '' : '[site unknown]',
       ].join('  '),
     );
   }

@@ -39,7 +39,8 @@ The repository already contains processed data, so the app works right after `np
 | `npm run data:all` | Both of the above |
 | `npm run data:geo` | Rebuild the place-search shards and world map from GeoNames and Natural Earth (rarely needed) |
 | `npm run data:iono` | Rebuild the ionospheric coefficient files from DVOACAP (never needed in normal use) |
-| `npx tsx scripts/rank-cli.ts [--lat … --lon … --time ISO --top N --es]` | Print the ranking for a place and time (same code path as the app) |
+| `npx tsx scripts/rank-cli.ts [--lat … --lon … --time ISO --top N --es --uncertain]` | Print the ranking for a place and time (same code path as the app) |
+| `npx tsx scripts/diagnose-cli.ts [--lat … --lon … --time ISO --match "Name,Name"]` | Step-by-step breakdown of the estimate for chosen stations, including hidden listings |
 | `npx tsx scripts/voacap-probe.ts txLat txLon rxLat rxLon month ssn MHz` | Raw VOACAP output for one circuit over 24 h |
 
 Raw downloads go to `data-raw/`, which is git-ignored.
@@ -140,8 +141,8 @@ schedule stops, re-enable it in the Actions tab.
 | Suite | Covers |
 |---|---|
 | `tests/schedule.test.ts` | Day rules, midnight crossing, validity dates, seasons |
-| `tests/eibi.test.ts` | EiBi parsing, site resolution, classification, file round trip |
-| `tests/ranking.test.ts` | Selection, run extension, grouping, ranking, unknown sites |
+| `tests/eibi.test.ts` | EiBi parsing, site resolution and precision, season-only entries, classification, file round trip |
+| `tests/ranking.test.ts` | Selection, run extension, grouping, ranking; irregular, unconfirmed and unknown-site listings |
 | `tests/engine.test.ts` | End to end with the real coefficients (poles, antimeridian, sea, antipodes, no space-weather data) |
 | `tests/propagation/voacap.test.ts` | Engine against VOACAP/DVOACAP reference output |
 | `tests/spaceweather.test.ts` | R12 conversion, fallbacks, Kp, update parsing |

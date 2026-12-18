@@ -71,14 +71,30 @@ describe('prediction host', () => {
     expect(p.alternatives.map((a) => a.khz)).toEqual([29500]);
   });
 
-  it('keeps transmissions with unknown sites, without inventing an estimate', async () => {
+  it('hides transmissions with unknown sites by default and never invents an estimate for them', async () => {
     const h = host();
     h.setInputs(data, sw);
-    const r = await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential', includeOther: false });
+    const req = { type: 'rank' as const, reqId: 1, timeMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential' as const, includeOther: false };
+    const hidden = await h.rank(req);
+    expect(hidden.programmes.some((p) => p.best.entryId === 3)).toBe(false);
+
+    const r = await h.rank({ ...req, includeUncertain: true });
     const unknown = r.programmes.find((p) => p.best.entryId === 3)!;
+    expect(unknown.best.locationKnown).toBe(false);
     expect(unknown.best.estimate).toBeNull();
     expect(r.assumptions[3]).toBeUndefined();
     expect(r.programmes.at(-1)!.best.entryId).toBe(3);
+  });
+
+  it('does not propagate from a site whose location is only known as a vast country', async () => {
+    const h = host();
+    const vast = dataset([entry({ id: 0, khz: 9650, startMin: 0, endMin: 1440, siteId: 0 })], {
+      sites: [{ id: 0, country: 'B', code: '*', name: 'Brazil', lat: -15, lon: -48, precision: 'country', radiusKm: 2100 }],
+    });
+    h.setInputs(vast, sw);
+    const r = await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx: MDP, noise: 'residential', includeOther: false, includeUncertain: true });
+    expect(r.programmes[0].best.estimate).toBeNull();
+    expect(r.assumptions[0]).toBeUndefined();
   });
 
   it('works for arbitrary coordinates: poles, antimeridian, open sea, antipodes', async () => {

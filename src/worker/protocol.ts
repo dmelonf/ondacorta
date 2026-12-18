@@ -11,6 +11,8 @@ export interface RankRequest {
   rx: { lat: number; lon: number };
   noise: NoiseEnvironment;
   includeOther: boolean;
+  /** Also list irregular, long-unconfirmed and unknown-location transmissions. */
+  includeUncertain?: boolean;
 }
 
 export interface ForecastRequest {

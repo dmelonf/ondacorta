@@ -33,27 +33,35 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
      `updatedAt`.
 4. **Build.**
    - Keep 1,700–30,000 kHz. Drop inactive entries (persistence code 8) and exact duplicates.
+   - **Persistence codes 4 and 5.** EiBi keeps both daylight-saving variants of some schedules
+     in the same file: 4 = active only in the winter (B) season, 5 = only in the summer (A)
+     season. Only the variant for the file's season is kept (`activeInSeason` in
+     `src/data/build.ts`); B26 has 345 summer-only rows. Utility entries may add 90 to the code.
    - Times are UTC minutes. An end ≤ start means the transmission crosses midnight; `2400` is
      the end of the day.
    - **Days** (EiBi field 3) are kept raw and parsed at run time (`src/schedule/days.ts`):
      - weekday lists and ranges (`Mo-Fr`, `Sa,Su`) and ISO-number forms (`1245`);
      - "n-th weekday of the month" and "last …";
      - specific dates;
-     - `irr`/`tent`/`test` (shown, marked irregular);
+     - `irr`/`tent`/`test` (marked irregular: hidden by default, shown on request with a label);
      - `alt` and unrecognised forms: never shown, so nothing is guessed.
    - Day restrictions apply to the UTC day on which a transmission **starts**.
    - **Validity dates** (EiBi `DDMM` start/stop) are placed inside the season. A start date
      outside the season is treated as already passed, a stop date as still to come.
-   - **Last heard** markers (`[MMYY]`) are kept and shown in the details.
+   - **Last heard** markers (`[MMYY]`) are kept and shown in the details. Entries last confirmed
+     more than 24 months ago are "unconfirmed" and hidden by default (see MODEL.md).
    - **Sites:** EiBi's `/CCC-code` remark is resolved against the README site table (section IV).
      Order:
-     1. exact code;
-     2. the country's default site;
-     3. the country's only site;
-     4. the mean of the country's sites;
-     5. the country's most populous place.
+     1. code `xx` ("unknown site"): `precision: "unknown"`, never an approximation;
+     2. exact code;
+     3. the country's default site;
+     4. the country's only site;
+     5. the mean of the country's sites: `precision: "country"`, with `radiusKm`, the largest
+        distance from that mean to any of the sites;
+     6. a country without listed sites: `precision: "unknown"` (its centre is kept only for
+        display).
 
-     Steps 4 and 5 are marked `precision: "country"` (approximate).
+     Only exact sites, and approximate ones with `radiusKm` ≤ 500 km, are used for propagation.
    - **Categories** (`src/data/classify.ts`): broadcast, digital (DRM), utility, time signal,
      numbers, jammer, pirate.
      - Rules combine EiBi's own markers (language codes `-CW`, `-TY`, `-TS`, `-HF`, `-EC`;

@@ -175,6 +175,13 @@ export function AdvancedSheet({
           <input type="checkbox" className="switch" checked={settings.includeOther} onChange={(e) => onChange({ includeOther: e.target.checked })} />
         </label>
         <label className="switch-row">
+          <span>
+            {A.includeUncertain}
+            <p>{A.includeUncertainHint}</p>
+          </span>
+          <input type="checkbox" className="switch" checked={settings.includeUncertain} onChange={(e) => onChange({ includeUncertain: e.target.checked })} />
+        </label>
+        <label className="switch-row">
           <span>{A.includeUnlikely}</span>
           <input type="checkbox" className="switch" checked={settings.includeUnlikely} onChange={(e) => onChange({ includeUnlikely: e.target.checked })} />
         </label>

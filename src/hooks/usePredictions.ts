@@ -97,6 +97,7 @@ export interface RankParams {
   rx: { lat: number; lon: number };
   noise: NoiseEnvironment;
   includeOther: boolean;
+  includeUncertain: boolean;
 }
 
 /** Latest ranking for the given parameters; stale responses are discarded. */

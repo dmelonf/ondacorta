@@ -7,6 +7,9 @@ export const CSV = [
   '6000;2300-0100;Mo-Fr;CUB;Radio Habana Cuba;S;CAm;;1;0111;2802',
   '4775;0900-1100;;PRU;Radio Tarma;S;PRU;;1;;',
   '5000;0000-2400;;ARG;LOL Buenos Aires;-TS;SAm;;1;;',
+  '5835;0000-2400;;ARG;Radio Fantasma;S;SAm;xx;1;;', // site explicitly unknown
+  '3955;2100-0459;;D;Channel 292;D,E;Eu;n;5;;', // summer-only variant: skipped in a B season
+  '3955;2200-0459;;D;Channel 292;D,E;Eu;n;4;;', // winter-only variant: kept in a B season
   '7000;0000-2400;;XUU;Mystery;E;Eu;;8;;', // inactive
   '153;0000-2400;;D;Longwave;D;Eu;;1;;', // below range
 ].join('\r\n');

@@ -93,9 +93,15 @@ export default function App() {
   const params = useMemo(
     () =>
       data
-        ? { timeMs, rx: { lat: loc.lat, lon: loc.lon }, noise: settings.noise, includeOther: settings.includeOther }
+        ? {
+            timeMs,
+            rx: { lat: loc.lat, lon: loc.lon },
+            noise: settings.noise,
+            includeOther: settings.includeOther,
+            includeUncertain: settings.includeUncertain,
+          }
         : null,
-    [data, timeMs, loc.lat, loc.lon, settings.noise, settings.includeOther],
+    [data, timeMs, loc.lat, loc.lon, settings.noise, settings.includeOther, settings.includeUncertain],
   );
   const { result, busy, error: rankError } = useRanking(params);
   const requestForecast = useForecast();
@@ -108,8 +114,8 @@ export default function App() {
   }, [toast]);
 
   const showUnlikely = settings.includeUnlikely || revealUnlikely;
-  const { filtered, hiddenUnlikely } = useMemo(() => {
-    if (!result || !data) return { filtered: [], hiddenUnlikely: 0 };
+  const { filtered, hiddenUnlikely, uncertainCount } = useMemo(() => {
+    if (!result || !data) return { filtered: [], hiddenUnlikely: 0, uncertainCount: 0 };
     const q = normalizeForSearch(query);
     let hidden = 0;
     const list = result.programmes.filter((p) => {
@@ -122,13 +128,17 @@ export default function App() {
         if (!hay.includes(q)) return false;
       }
       const q0 = p.best.estimate?.quality;
-      if (!showUnlikely && (!q0 || q0 === 'unlikely')) {
+      // A transmitter of unknown location has no estimate: that is "sin estimar", not
+      // "improbable". Such listings are only present when the user asked for uncertain ones.
+      const unlikely = q0 === 'unlikely' || (!q0 && p.best.locationKnown);
+      if (!showUnlikely && unlikely) {
         hidden++;
         return false;
       }
       return true;
     });
-    return { filtered: list, hiddenUnlikely: hidden };
+    const uncertain = list.filter((p) => p.best.onAir !== 'scheduled' || !p.best.locationKnown).length;
+    return { filtered: list, hiddenUnlikely: hidden, uncertainCount: uncertain };
   }, [result, data, query, settings.language, showUnlikely]);
 
   const onCopy = useCallback(async (khz: number) => {
@@ -181,7 +191,8 @@ export default function App() {
           )}
           {result && !dataError && (
             <p className="subtitle" aria-live="polite">
-              {showUnlikely ? es.countAll(filtered.length) : es.countLikely(filtered.length)}, {es.sortedHint}
+              {showUnlikely ? es.countAll(filtered.length) : es.countLikely(filtered.length - uncertainCount)}
+              {!showUnlikely && uncertainCount > 0 ? es.countUncertain(uncertainCount) : ''}, {es.sortedHint}
               {busy ? ` · ${es.updating}` : ''}
             </p>
           )}

@@ -5,12 +5,12 @@
     "season": "B26",
     "seasonStart": "2026-10-25T01:00:00.000Z",
     "seasonEnd": "2027-03-28T01:00:00.000Z",
-    "updatedAt": "2026-12-18T17:02:26.381Z",
-    "lastAttempt": "2026-12-18T17:02:26.381Z",
+    "updatedAt": "2026-12-18T21:35:47.321Z",
+    "lastAttempt": "2026-12-18T21:35:47.321Z",
     "sources": [
       "eibi"
     ],
-    "entries": 7913
+    "entries": 7568
   },
   "spaceWeather": {
     "status": "ok",

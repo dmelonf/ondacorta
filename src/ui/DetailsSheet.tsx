@@ -4,10 +4,11 @@ import { flagForItu } from '../data/codes/countries';
 import type { ScheduleData } from '../data/types';
 import { distanceKm, greatCirclePoints } from '../geo/geodesy';
 import { es } from '../i18n/es';
-import { dayOffset, formatDec1, formatInt, formatKhz, formatKm, formatTime, meterBand } from '../i18n/format';
+import { dayOffset, formatDec1, formatInt, formatKhz, formatKm, formatMonth, formatTime, meterBand } from '../i18n/format';
 import { countryName, languageList, stationDisplayName, targetName } from '../i18n/names';
 import type { NoiseEnvironment } from '../propagation/reception';
 import { QUALITY_THRESHOLDS_DB, SNR_DISPLAY_FLOOR_DB } from '../propagation/reception';
+import { locationUsable } from '../ranking/certainty';
 import type { Programme, RankedTransmission } from '../ranking/rank';
 import { isContinuous, occurrenceAt, occurrencesBetween } from '../schedule/occurrence';
 import type { ForecastHour, ForecastResponse, RankResponse } from '../worker/protocol';
@@ -65,11 +66,12 @@ export function DetailsSheet({
   const assumptions = tx && rank ? rank.assumptions[tx.entryId] : undefined;
   const est = tx?.estimate ?? null;
 
+  const siteKnown = locationUsable(site ?? undefined);
   const pathPts = useMemo(() => {
-    if (!site) return undefined;
+    if (!site || !siteKnown) return undefined;
     const rx = { lat: location.lat, lon: location.lon };
     return greatCirclePoints({ lat: site.lat, lon: site.lon }, rx, 96, est?.path === 'long');
-  }, [site, location.lat, location.lon, est?.path]);
+  }, [site, siteKnown, location.lat, location.lon, est?.path]);
 
   /**
    * Upcoming schedule of this programme (same station and languages) on all its frequencies:
@@ -128,6 +130,9 @@ export function DetailsSheet({
           <SignalBars quality={est?.quality ?? null} />
           <span>{es.estimatedReception}: {qualityText(est?.quality ?? null)}</span>
         </div>
+        {tx.onAir === 'irregular' && <p className="status-note">{D.statusIrregular}</p>}
+        {tx.onAir === 'unconfirmed' && entry.lastHeard && <p className="status-note">{D.statusUnconfirmed(formatMonth(entry.lastHeard))}</p>}
+        {!tx.locationKnown && <p className="status-note">{D.statusNoLocation}</p>}
       </div>
 
       {all.length > 1 && (
@@ -151,11 +156,13 @@ export function DetailsSheet({
         </section>
       )}
 
-      <section className="sheet-section">
-        <h3>{D.forecast}</h3>
-        <Forecast hours={forecast} tz={tz} nowMs={timeMs} />
-        <p className="map-caption">{D.forecastHint}</p>
-      </section>
+      {tx.locationKnown && (
+        <section className="sheet-section">
+          <h3>{D.forecast}</h3>
+          <Forecast hours={forecast} tz={tz} nowMs={timeMs} />
+          <p className="map-caption">{D.forecastHint}</p>
+        </section>
+      )}
 
       <section className="sheet-section">
         <h3>{D.scheduleAll}</h3>
@@ -201,11 +208,18 @@ export function DetailsSheet({
           <dd>
             {site ? (
               <>
-                {site.precision === 'site' ? site.name : D.approxSite}, {flagForItu(site.country)} {countryName(site.country)}
+                {site.precision === 'site'
+                  ? site.name
+                  : site.precision === 'country' && siteKnown && site.radiusKm !== undefined
+                    ? D.approxRadius(formatKm(site.radiusKm))
+                    : site.precision === 'country'
+                      ? D.approxSite
+                      : D.noSite}
+                , {flagForItu(site.country)} {countryName(site.country)}
               </>
             ) : D.noSite}
           </dd>
-          {site && (
+          {site && siteKnown && (
             <>
               <dt>{D.distance}</dt>
               <dd>
@@ -310,11 +324,20 @@ export function DetailsSheet({
                 <dt>{D.sources}</dt>
                 <dd>
                   {entry.sources.map((s) => (s === 'eibi' ? 'EiBi' : s.toUpperCase())).join(', ')}
-                  {entry.lastHeard ? ` · ${D.lastHeard}: ${entry.lastHeard}` : ''}
+                  {entry.lastHeard ? ` · ${D.lastHeard}: ${formatMonth(entry.lastHeard)}` : ''}
                 </dd>
               </dl>
             ) : (
-              <p>No se pudo estimar la propagación para esta transmisión (falta la ubicación del transmisor o no hay un modo de propagación posible).</p>
+              <>
+                <p>{tx.locationKnown ? D.noEstimateMode : D.noEstimateLocation}</p>
+                <dl className="kv">
+                  <dt>{D.sources}</dt>
+                  <dd>
+                    {entry.sources.map((s) => (s === 'eibi' ? 'EiBi' : s.toUpperCase())).join(', ')}
+                    {entry.lastHeard ? ` · ${D.lastHeard}: ${formatMonth(entry.lastHeard)}` : ''}
+                  </dd>
+                </dl>
+              </>
             )}
           </div>
         </details>

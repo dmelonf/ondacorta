@@ -12,7 +12,7 @@ const LOCALE = 'es-419';
 
 /** Curated Spanish names for EiBi language codes (most frequent first). */
 const LANG_ES: Record<string, string> = {
-  M: 'Chino mandarín', E: 'Inglés', S: 'Español', F: 'Francés', R: 'Ruso', VN: 'Vietnamita',
+  M: 'Chino mandarín', E: 'Inglés', S: 'Castellano', F: 'Francés', R: 'Ruso', VN: 'Vietnamita',
   K: 'Coreano', TB: 'Tibetano', J: 'Japonés', D: 'Alemán', A: 'Árabe', PS: 'Pastún', UI: 'Uigur',
   DR: 'Darí', P: 'Portugués', FS: 'Persa', CA: 'Cantonés', MO: 'Mongol', NL: 'Neerlandés',
   AM: 'Chino amoy', KZ: 'Kazajo', T: 'Tailandés', HA: 'Hausa', RO: 'Rumano', BR: 'Birmano',
@@ -72,7 +72,7 @@ export function languageName(code: string, info?: LanguageInfo): string {
   return code;
 }
 
-/** "Inglés y francés", "Español, quechua y aimara". */
+/** "Inglés y francés", "Castellano, quechua y aimara". */
 export function languageList(codes: string[], table: Record<string, LanguageInfo>): string {
   const names = codes.map((c, i) => {
     const n = languageName(c, table[c]);

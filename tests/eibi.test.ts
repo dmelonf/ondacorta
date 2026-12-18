@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFromEibi } from '../src/data/build';
+import { activeInSeason, buildFromEibi } from '../src/data/build';
 import { classifyEntry } from '../src/data/classify';
 import { decodeSchedule, encodeSchedule } from '../src/data/schedule-file';
 import { seasonByCode } from '../src/data/season';
@@ -41,7 +41,7 @@ describe('EiBi parsing', () => {
 
   it('builds a normalised dataset, resolving sites and validity', () => {
     const { rows } = parseEibiCsv(CSV);
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(11);
     const readme = parseEibiReadme(README);
     const { data, stats } = buildFromEibi(rows, readme, {
       season: seasonByCode('B26'),
@@ -50,8 +50,13 @@ describe('EiBi parsing', () => {
     });
     expect(stats.duplicates).toBe(1);
     expect(stats.inactive).toBe(1);
+    expect(stats.otherSeason).toBe(1);
     expect(stats.outOfRange).toBe(1);
-    expect(data.entries).toHaveLength(5);
+    expect(data.entries).toHaveLength(7);
+
+    // Only the winter variant of a daylight-saving schedule pair is kept in a B season.
+    const ch292 = data.entries.filter((e) => e.khz === 3955);
+    expect(ch292.map((e) => e.startMin)).toEqual([22 * 60]);
 
     const rri = data.entries[0];
     const site = data.sites[rri.siteId];
@@ -73,8 +78,18 @@ describe('EiBi parsing', () => {
 
     const lol = data.entries.find((e) => e.khz === 5000)!;
     expect(lol.category).toBe('time');
-    // ARG has two coded sites and no default: country-level approximation.
-    expect(data.sites[lol.siteId].precision).toBe('country');
+    // ARG has two coded sites and no default: country-level approximation, with the largest
+    // distance to a listed site as its uncertainty (Buenos Aires–Mar del Plata ≈ 390 km apart).
+    const approx = data.sites[lol.siteId];
+    expect(approx.precision).toBe('country');
+    expect(approx.radiusKm).toBeGreaterThan(150);
+    expect(approx.radiusKm).toBeLessThan(250);
+
+    // "xx": the source says the site is unknown. Never an approximation, whatever the country.
+    const ghost = data.entries.find((e) => e.khz === 5835)!;
+    expect(data.sites[ghost.siteId].precision).toBe('unknown');
+    expect(data.sites[ghost.siteId].radiusKm).toBeUndefined();
+    expect(stats.siteUnknown).toBe(1);
 
     // Round trip through the compact file format.
     const back = decodeSchedule(JSON.parse(JSON.stringify(encodeSchedule(data))));
@@ -115,5 +130,18 @@ describe('classification', () => {
     expect(cat('China Radio Int.DIGITAL', 'M')).toBe('digital');
     expect(classifyEntry('China Radio Int.DIGITAL', ['M'], '').mode).toBe('DRM');
     expect(cat('Various pirates')).toBe('pirate');
+  });
+});
+
+describe('EiBi persistence codes', () => {
+  it('keeps each daylight-saving variant only in its own season', () => {
+    expect(activeInSeason(1, 'B26')).toBe(true);
+    expect(activeInSeason(4, 'B26')).toBe(true); // winter only
+    expect(activeInSeason(5, 'B26')).toBe(false); // summer only
+    expect(activeInSeason(4, 'A27')).toBe(false);
+    expect(activeInSeason(5, 'A27')).toBe(true);
+    expect(activeInSeason(8, 'B26')).toBe(false);
+    expect(activeInSeason(95, 'B26')).toBe(false); // utility variant of 5
+    expect(activeInSeason(2, 'B26')).toBe(true); // DST note only
   });
 });

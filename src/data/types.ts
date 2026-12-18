@@ -30,9 +30,16 @@ export interface TransmitterSite {
   /**
    * 'site': coordinates of the actual site from the source.
    * 'country': the source gives only the country; coordinates are the mean of that country's
-   * listed sites and are therefore approximate.
+   * listed sites and are therefore approximate (see radiusKm).
+   * 'unknown': the source says the site is unknown (EiBi "xx"), or the country has no listed
+   * sites. The coordinates are only the country's centre and must not be used for propagation.
    */
-  precision: 'site' | 'country';
+  precision: 'site' | 'country' | 'unknown';
+  /**
+   * For 'country' precision: largest distance (km) from the mean position to any of the
+   * country's listed sites, i.e. how far off the approximation can be.
+   */
+  radiusKm?: number;
 }
 
 export interface Station {
