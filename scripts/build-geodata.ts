@@ -1,0 +1,168 @@
+/**
+ * Builds the offline geographic data used by the location dialog and maps:
+ *
+ *   public/geo/cities-<k>.json   place-search shards (by the first two letters of the normalised name)
+ *   public/geo/index.json        shard list, admin-1 names and attribution
+ *   public/geo/world.json        land outlines as SVG path data (equirectangular, degrees)
+ *   src/data/codes/country-centers.json  most populous place per country (fallback transmitter
+ *                                     location when a schedule gives only the country)
+ *
+ * Sources:
+ *   GeoNames cities1000 + admin1CodesASCII (https://www.geonames.org/, CC BY 4.0)
+ *   Natural Earth land polygons via the world-atlas package (public domain data, ISC package)
+ *
+ * Run:  npm run data:geo   (downloads GeoNames into data-raw/geonames/ if missing)
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { feature } from 'topojson-client';
+import type { Topology, GeometryCollection } from 'topojson-specification';
+import { normalizeForSearch, shardKeyFor } from '../src/geo/search-normalize';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const RAW = join(ROOT, 'data-raw/geonames');
+const OUT = join(ROOT, 'public/geo');
+const GN = 'https://download.geonames.org/export/dump/';
+
+async function download(name: string): Promise<void> {
+  const target = join(RAW, name);
+  if (existsSync(target)) return;
+  mkdirSync(RAW, { recursive: true });
+  const res = await fetch(GN + name, { signal: AbortSignal.timeout(300_000) });
+  if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+  writeFileSync(target, Buffer.from(await res.arrayBuffer()));
+}
+
+/** Latin-script check for alternate names (keeps the index small and useful in Spanish). */
+const LATIN = /^[\p{Script=Latin}\s'’.\-()]+$/u;
+
+async function main(): Promise<void> {
+  await download('cities1000.zip');
+  await download('admin1CodesASCII.txt');
+  if (!existsSync(join(RAW, 'cities1000.txt'))) {
+    execFileSync('unzip', ['-o', '-q', join(RAW, 'cities1000.zip'), '-d', RAW]);
+  }
+
+  // admin1: "AR.07\tBuenos Aires\tBuenos Aires\t3435907"
+  const admin1 = new Map<string, string>();
+  for (const line of readFileSync(join(RAW, 'admin1CodesASCII.txt'), 'utf8').split('\n')) {
+    const f = line.split('\t');
+    if (f.length >= 2) admin1.set(f[0], f[1]);
+  }
+  const adminNames: string[] = [];
+  const adminIndex = new Map<string, number>();
+  const adminId = (key: string): number => {
+    const name = admin1.get(key);
+    if (!name) return -1;
+    let id = adminIndex.get(name);
+    if (id === undefined) {
+      id = adminNames.length;
+      adminNames.push(name);
+      adminIndex.set(name, id);
+    }
+    return id;
+  };
+
+  type Rec = [string, number, string, number, number, number]; // name, admin, cc, lat, lon, pop(k)
+  const shards = new Map<string, { keys: string[]; recs: Rec[] }>();
+  const centers: Record<string, { pop: number; lat: number; lon: number }> = {};
+  const add = (key: string, rec: Rec) => {
+    const k = shardKeyFor(key);
+    let s = shards.get(k);
+    if (!s) shards.set(k, (s = { keys: [], recs: [] }));
+    s.keys.push(key);
+    s.recs.push(rec);
+  };
+
+  let count = 0;
+  for (const line of readFileSync(join(RAW, 'cities1000.txt'), 'utf8').split('\n')) {
+    const f = line.split('\t');
+    if (f.length < 19) continue;
+    const [, name, ascii, alternates, latS, lonS, , , cc, , a1] = f;
+    const pop = Number(f[14]) || 0;
+    const lat = Math.round(Number(latS) * 100) / 100;
+    const lon = Math.round(Number(lonS) * 100) / 100;
+    const rec: Rec = [name, adminId(`${cc}.${a1}`), cc, lat, lon, Math.round(pop / 1000)];
+    const keys = new Set<string>([normalizeForSearch(name), normalizeForSearch(ascii)]);
+    if (pop >= 300_000 && alternates) {
+      for (const alt of alternates.split(',').slice(0, 200)) {
+        if (alt.length >= 3 && LATIN.test(alt)) keys.add(normalizeForSearch(alt));
+        if (keys.size > 40) break;
+      }
+    }
+    for (const k of keys) if (k) add(k, rec);
+    if (!centers[cc] || pop > centers[cc].pop) centers[cc] = { pop, lat, lon };
+    count++;
+  }
+
+  mkdirSync(OUT, { recursive: true });
+  const shardKeys = [...shards.keys()].sort();
+  for (const k of shardKeys) {
+    const s = shards.get(k)!;
+    // Store records once per shard and reference them from the keys.
+    const recIndex = new Map<Rec, number>();
+    const recs: Rec[] = [];
+    const keys: [string, number][] = [];
+    s.keys.forEach((key, i) => {
+      const r = s.recs[i];
+      let id = recIndex.get(r);
+      if (id === undefined) {
+        id = recs.length;
+        recs.push(r);
+        recIndex.set(r, id);
+      }
+      keys.push([key, id]);
+    });
+    keys.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    writeFileSync(join(OUT, `cities-${k}.json`), JSON.stringify({ recs, keys }));
+  }
+  writeFileSync(
+    join(OUT, 'index.json'),
+    JSON.stringify({
+      formatVersion: 1,
+      shards: shardKeys,
+      admin1: adminNames,
+      attribution: 'GeoNames (https://www.geonames.org/), CC BY 4.0',
+      places: count,
+    }),
+  );
+
+  const centersOut: Record<string, [number, number]> = {};
+  for (const [cc, c] of Object.entries(centers).sort()) centersOut[cc] = [c.lat, c.lon];
+  mkdirSync(join(ROOT, 'src/data/codes'), { recursive: true });
+  writeFileSync(join(ROOT, 'src/data/codes/country-centers.json'), JSON.stringify(centersOut, null, 0));
+
+  // World outlines (Natural Earth 50m land) as SVG path strings in lon/lat degrees (y = -lat).
+  const topo = JSON.parse(
+    readFileSync(join(ROOT, 'node_modules/world-atlas/land-50m.json'), 'utf8'),
+  ) as Topology<{ land: GeometryCollection }>;
+  const land = feature(topo, topo.objects.land) as unknown as GeoJSON.FeatureCollection;
+  const paths: string[] = [];
+  const q = (x: number) => Math.round(x * 10) / 10;
+  for (const f of land.features) {
+    const g = f.geometry;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    for (const poly of polys) {
+      for (const ring of poly) {
+        let d = '';
+        let prev = '';
+        for (let i = 0; i < ring.length; i++) {
+          const p = `${q(ring[i][0])} ${q(-ring[i][1])}`;
+          if (p === prev) continue;
+          d += (d ? 'L' : 'M') + p;
+          prev = p;
+        }
+        if (d.split('L').length > 3) paths.push(d + 'Z');
+      }
+    }
+  }
+  writeFileSync(
+    join(OUT, 'world.json'),
+    JSON.stringify({ attribution: 'Natural Earth (public domain) via world-atlas', d: paths.join('') }),
+  );
+  console.log(`GeoNames places: ${count}; shards: ${shardKeys.length}; world path chars: ${paths.join('').length}`);
+}
+
+void main();

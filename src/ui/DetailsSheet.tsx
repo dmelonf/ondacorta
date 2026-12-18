@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { ReceiverLocation } from '../config/app';
+import { flagForItu } from '../data/codes/countries';
+import type { ScheduleData } from '../data/types';
+import { distanceKm, greatCirclePoints } from '../geo/geodesy';
+import { es } from '../i18n/es';
+import { dayOffset, formatDec1, formatInt, formatKhz, formatKm, formatTime, meterBand } from '../i18n/format';
+import { countryName, languageList, stationDisplayName, targetName } from '../i18n/names';
+import type { NoiseEnvironment } from '../propagation/reception';
+import { QUALITY_THRESHOLDS_DB, SNR_DISPLAY_FLOOR_DB } from '../propagation/reception';
+import type { Programme, RankedTransmission } from '../ranking/rank';
+import { isContinuous, occurrenceAt, occurrencesBetween } from '../schedule/occurrence';
+import type { ForecastHour, ForecastResponse, RankResponse } from '../worker/protocol';
+import { Icon, Sheet, SignalBars, qualityText } from './primitives';
+import { modeLabel } from './StationCard';
+import { WorldMap, fitView } from './WorldMap';
+
+const D = es.details;
+
+export function DetailsSheet({
+  programme,
+  data,
+  rank,
+  location,
+  noise,
+  onClose,
+  onCopy,
+  requestForecast,
+}: {
+  programme: Programme | null;
+  data: ScheduleData;
+  rank: RankResponse | null;
+  location: ReceiverLocation;
+  noise: NoiseEnvironment;
+  onClose: () => void;
+  onCopy: (khz: number) => void;
+  requestForecast: (entryId: number, fromMs: number, rx: { lat: number; lon: number }, noise: NoiseEnvironment) => Promise<ForecastResponse>;
+}) {
+  const open = programme !== null;
+  const [selected, setSelected] = useState<RankedTransmission | null>(null);
+  const [forecast, setForecast] = useState<ForecastHour[] | null>(null);
+
+  useEffect(() => {
+    setSelected(programme?.best ?? null);
+  }, [programme]);
+
+  const tx = selected ?? programme?.best ?? null;
+  const timeMs = rank?.timeMs ?? Date.now();
+
+  useEffect(() => {
+    if (!tx) return;
+    let alive = true;
+    setForecast(null);
+    requestForecast(tx.entryId, timeMs, { lat: location.lat, lon: location.lon }, noise)
+      .then((r) => alive && setForecast(r.hours))
+      .catch(() => alive && setForecast([]));
+    return () => {
+      alive = false;
+    };
+  }, [tx, timeMs, location.lat, location.lon, noise, requestForecast]);
+
+  const entry = tx ? data.entries[tx.entryId] : null;
+  const station = programme ? data.stations[programme.stationId] : null;
+  const site = entry && entry.siteId >= 0 ? data.sites[entry.siteId] : null;
+  const assumptions = tx && rank ? rank.assumptions[tx.entryId] : undefined;
+  const est = tx?.estimate ?? null;
+
+  const pathPts = useMemo(() => {
+    if (!site) return undefined;
+    const rx = { lat: location.lat, lon: location.lon };
+    return greatCirclePoints({ lat: site.lat, lon: site.lon }, rx, 96, est?.path === 'long');
+  }, [site, location.lat, location.lon, est?.path]);
+
+  /**
+   * Upcoming schedule of this programme (same station and languages) on all its frequencies:
+   * 24-hour services once, other transmissions for the next 24 hours with back-to-back blocks
+   * on the same frequency merged.
+   */
+  const schedule = useMemo(() => {
+    if (!programme) return { continuous: [] as number[], rows: [] as { start: number; end: number; khz: number }[] };
+    const from = new Date(timeMs - 2 * 3600_000);
+    const until = timeMs + 24 * 3600_000;
+    const continuous = new Set<number>();
+    const rows: { start: number; end: number; khz: number }[] = [];
+    const category = data.entries[programme.best.entryId].category;
+    for (const e of data.entries) {
+      if (e.stationId !== programme.stationId || e.languages.join(',') !== programme.languages.join(',')) continue;
+      if (e.category !== category) continue;
+      if (isContinuous(e)) {
+        if (occurrenceAt(e, new Date(timeMs))) continuous.add(e.khz);
+        continue;
+      }
+      for (const o of occurrencesBetween(e, from, 26)) {
+        const start = o.start.getTime();
+        const end = o.end.getTime();
+        if (end > timeMs && start < until) rows.push({ start, end, khz: e.khz });
+      }
+    }
+    rows.sort((a, b) => a.khz - b.khz || a.start - b.start);
+    const merged: typeof rows = [];
+    for (const r of rows) {
+      const last = merged[merged.length - 1];
+      if (last && last.khz === r.khz && r.start <= last.end) last.end = Math.max(last.end, r.end);
+      else merged.push({ ...r });
+    }
+    merged.sort((a, b) => a.start - b.start || a.khz - b.khz);
+    return { continuous: [...continuous].sort((a, b) => a - b), rows: merged.slice(0, 40) };
+  }, [programme, data, timeMs]);
+
+  if (!programme || !station || !tx || !entry) return <Sheet open={false} title="" onClose={onClose}>{null}</Sheet>;
+
+  const name = stationDisplayName(station.name);
+  const all = [programme.best, ...programme.alternatives];
+  const band = meterBand(tx.khz);
+  const tz = location.timeZone;
+  const txCountryDiffers = site && site.country !== station.country;
+
+  return (
+    <Sheet open={open} title={<span><span aria-hidden="true">{flagForItu(station.country)} </span>{name}</span>} onClose={onClose} labelledBy="details-title">
+      <div className="detail-top">
+        <button type="button" className="freq" onClick={() => onCopy(tx.khz)} aria-label={`${formatKhz(tx.khz)} kHz. ${es.copyHint}`}>
+          <span>{formatKhz(tx.khz)}</span>
+          <span className="unit">kHz</span>
+          <span className="copy-icon"><Icon name="copy" size={18} /></span>
+        </button>
+        <div className="meta">
+          <span className="chip">{es.band} · {modeLabel(entry.mode)}</span>
+          <SignalBars quality={est?.quality ?? null} />
+          <span>{es.estimatedReception}: {qualityText(est?.quality ?? null)}</span>
+        </div>
+      </div>
+
+      {all.length > 1 && (
+        <section className="sheet-section">
+          <h3>{D.alternatives}</h3>
+          <ul className="alt-list">
+            {all.map((t, i) => (
+              <li key={t.entryId}>
+                <button type="button" className="freq" onClick={() => { setSelected(t); onCopy(t.khz); }} aria-label={`${formatKhz(t.khz)} kHz`}>
+                  <span>{formatKhz(t.khz)}</span>
+                  <span className="unit">kHz</span>
+                </button>
+                <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
+                  {i === 0 && <span className="badge">{D.best}</span>}
+                  <SignalBars quality={t.estimate?.quality ?? null} />
+                  <span className="quality-label">{qualityText(t.estimate?.quality ?? null)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="sheet-section">
+        <h3>{D.forecast}</h3>
+        <Forecast hours={forecast} tz={tz} nowMs={timeMs} />
+        <p className="map-caption">{D.forecastHint}</p>
+      </section>
+
+      <section className="sheet-section">
+        <h3>{D.scheduleAll}</h3>
+        <ul className="schedule-list">
+          {schedule.continuous.map((khz) => (
+            <li key={`c-${khz}`} className="on-air">
+              {es.allDay} · {formatKhz(khz)} kHz
+            </li>
+          ))}
+          {schedule.rows.map((r) => {
+            const tomorrow = dayOffset(r.start, timeMs, tz) > 0;
+            return (
+              <li key={`${r.start}-${r.khz}`} className={r.start <= timeMs && timeMs < r.end ? 'on-air' : undefined}>
+                {tomorrow && <span className="schedule-day">{D.scheduleTomorrow} </span>}
+                {formatTime(r.start, tz)}–{formatTime(r.end, tz)} · {formatKhz(r.khz)} kHz
+              </li>
+            );
+          })}
+        </ul>
+        {schedule.continuous.length === 0 && schedule.rows.length === 0 && <p className="map-caption">{D.scheduleNone}</p>}
+        <p className="map-caption">{D.scheduleNote(location.label)}</p>
+      </section>
+
+      <section className="sheet-section">
+        <h3>{D.transmitter}</h3>
+        {pathPts && site && (
+          <>
+            <WorldMap
+              key={`${tx.entryId}-${location.lat}-${location.lon}`}
+              initial={fitView(pathPts)}
+              path={pathPts}
+              night={new Date(timeMs)}
+              markers={[
+                { at: { lat: site.lat, lon: site.lon }, color: '#ffb951', label: site.name },
+                { at: { lat: location.lat, lon: location.lon }, color: '#80d5ca', label: D.receiver },
+              ]}
+            />
+            <p className="map-caption">{D.mapCaption}{est?.path === 'long' ? ` · ${D.longPath}` : ''}. {D.nightNote}</p>
+          </>
+        )}
+        <dl className="kv" style={{ marginTop: 12 }}>
+          <dt>{D.transmitterIn}</dt>
+          <dd>
+            {site ? (
+              <>
+                {site.precision === 'site' ? site.name : D.approxSite}, {flagForItu(site.country)} {countryName(site.country)}
+              </>
+            ) : D.noSite}
+          </dd>
+          {site && (
+            <>
+              <dt>{D.distance}</dt>
+              <dd>
+                {formatKm(est?.path === 'long' && est ? est.distanceKm : distanceKm({ lat: site.lat, lon: site.lon }, location))}
+                {site.precision !== 'site' ? ` (${es.approximate})` : ''}
+              </dd>
+            </>
+          )}
+          <dt>{D.power}</dt>
+          <dd>
+            {assumptions
+              ? assumptions.power.assumed
+                ? D.powerAssumed(assumptions.power.kw)
+                : `${formatInt(assumptions.power.kw)} kW`
+              : D.powerUnknown}
+          </dd>
+          <dt>{D.language}</dt>
+          <dd>{languageList(entry.languages, data.languages) || '—'}</dd>
+          {entry.target && (
+            <>
+              <dt>{D.target}</dt>
+              <dd>{targetName(entry.target)}</dd>
+            </>
+          )}
+          <dt>{D.mode}</dt>
+          <dd>
+            {es.bandLong}
+            {band ? `, ${es.meterBand(band)}` : ''} · {modeLabel(entry.mode)}
+          </dd>
+        </dl>
+        {txCountryDiffers && <p style={{ marginTop: 10 }}>{D.differentCountry(name, countryName(site.country))}</p>}
+      </section>
+
+      <section className="sheet-section">
+        <details className="disclosure">
+          <summary>{D.howEstimated}</summary>
+          <div className="disclosure-body">
+            <p>
+              Calculamos cómo viaja la señal desde el transmisor hasta tu ubicación rebotando en la ionosfera, la capa de la
+              atmósfera que refleja la onda corta. El cálculo usa el modelo VOACAP, que tiene en cuenta la distancia, la
+              frecuencia, la hora del día en todo el trayecto, la actividad del Sol, la absorción durante el día y el ruido
+              radioeléctrico natural y de las ciudades.
+            </p>
+            <p>
+              Es un pronóstico estadístico (lo que pasa en un día típico del mes), no una medición. Una antena externa, un
+              lugar sin ruido eléctrico o una tormenta solar pueden cambiar mucho el resultado.
+            </p>
+          </div>
+        </details>
+      </section>
+
+      <section className="sheet-section">
+        <details className="disclosure">
+          <summary>{D.technical}</summary>
+          <div className="disclosure-body">
+            {est && Number.isFinite(est.snrDb) ? (
+              <dl className="kv">
+                <dt>{D.snr}</dt>
+                <dd>
+                  {est.snrDb < SNR_DISPLAY_FLOOR_DB ? (
+                    <>menos de {formatDec1(SNR_DISPLAY_FLOOR_DB)} dB en 5 kHz (la señal queda muy por debajo del ruido)</>
+                  ) : (
+                    <>
+                      {formatDec1(est.snrDb)} dB en 5 kHz ({formatDec1(est.snrDbHz)} dB-Hz); deciles −{formatDec1(est.snrLowerDecileDb)} / +
+                      {formatDec1(est.snrUpperDecileDb)} dB
+                    </>
+                  )}
+                </dd>
+                <dt>{D.reliability}</dt>
+                <dd>{formatInt(est.reliability * 100)} % (umbral “{es.quality.fair}”: {QUALITY_THRESHOLDS_DB.fair} dB en 5 kHz)</dd>
+                <dt>{D.signal}</dt>
+                <dd>
+                  {est.snrDb < SNR_DISPLAY_FLOOR_DB ? '—' : `${formatDec1(est.signalDbw)} dBW`} · ruido {formatDec1(est.noiseDbw)} dBW/Hz
+                </dd>
+                <dt>{D.field}</dt>
+                <dd>{est.snrDb < SNR_DISPLAY_FLOOR_DB ? '—' : `${formatDec1(est.fieldDbuV)} dBµV/m`}</dd>
+                <dt>{D.muf}</dt>
+                <dd>{formatDec1(est.mufMHz)} MHz · frecuencia por debajo de la MUF el {formatInt(est.mufDay * 100)} % de los días</dd>
+                <dt>{D.mode2}</dt>
+                <dd>
+                  {est.mode || '—'} · {D.hops(est.hops)} · ángulo de salida {formatDec1(est.takeoffDeg)}° · {est.path === 'long' ? D.longPath : D.shortPath}
+                </dd>
+                <dt>{D.antenna}</dt>
+                <dd>
+                  {assumptions?.antenna.kind === 'directional'
+                    ? `Direccional, ${formatInt(assumptions.antenna.gainDbi)} dBi, rumbo ${formatInt(assumptions.antenna.azimuthDeg ?? 0)}° (${
+                        assumptions.antenna.basis === 'source' ? 'dato de la fuente' : 'deducido de la zona de destino'
+                      }); ganancia hacia vos ${formatDec1(est.txGainDbi)} dBi`
+                    : `No direccional, ${formatInt(assumptions?.antenna.gainDbi ?? 0)} dBi`}
+                </dd>
+                {rank && (
+                  <>
+                    <dt>{es.info.solar}</dt>
+                    <dd>
+                      R12 ≈ {formatInt(rank.solar.r12)}
+                      {rank.solar.f107 ? ` (flujo solar 10,7 cm: ${formatInt(rank.solar.f107)})` : ''}
+                      {rank.solar.basis === 'assumed' ? ` · ${es.info.solarAssumed}` : ''}
+                      {rank.kp !== null ? ` · Kp ${formatDec1(rank.kp)}` : ''}
+                    </dd>
+                  </>
+                )}
+                <dt>{D.sources}</dt>
+                <dd>
+                  {entry.sources.map((s) => (s === 'eibi' ? 'EiBi' : s.toUpperCase())).join(', ')}
+                  {entry.lastHeard ? ` · ${D.lastHeard}: ${entry.lastHeard}` : ''}
+                </dd>
+              </dl>
+            ) : (
+              <p>No se pudo estimar la propagación para esta transmisión (falta la ubicación del transmisor o no hay un modo de propagación posible).</p>
+            )}
+          </div>
+        </details>
+      </section>
+    </Sheet>
+  );
+}
+
+function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: string; nowMs: number }) {
+  if (!hours) return <div className="progress" role="progressbar" aria-label={es.loading} />;
+  if (!hours.length) return <p>—</p>;
+  const h = (snr: number | null) => (snr === null ? 3 : Math.max(3, Math.min(84, ((snr + 3) / 48) * 84)));
+  return (
+    <div>
+      <div className="forecast" role="img" aria-label={es.details.forecast}>
+        {hours.map((x) => (
+          <span
+            key={x.timeMs}
+            className={`${x.onAir ? 'on' : ''} ${x.quality === 'weak' || x.quality === 'unlikely' ? 'weak' : ''} ${
+              nowMs >= x.timeMs && nowMs < x.timeMs + 3600_000 ? 'now' : ''
+            }`}
+            style={{ height: h(x.snrDb) }}
+            title={`${formatTime(x.timeMs, tz)} · ${x.onAir ? qualityText(x.quality) : 'fuera del aire'}`}
+          />
+        ))}
+      </div>
+      <div className="forecast-axis">
+        {hours.filter((_, i) => i % 3 === 0).map((x) => (
+          <span key={x.timeMs}>{formatTime(x.timeMs, tz)}</span>
+        ))}
+      </div>
+    </div>
+  );
+}

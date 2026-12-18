@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { buildSnapshot, metaAfterSpaceWeather, parseKp } from '../scripts/lib/space-weather-update';
+import { ASSUMED_R12, f107FromR12, kpAt, r12FromF107, solarIndexFor, type SpaceWeatherSnapshot } from '../src/spaceweather';
+
+const snap = (over: Partial<SpaceWeatherSnapshot> = {}): SpaceWeatherSnapshot => ({
+  formatVersion: 1,
+  retrievedAt: '2026-12-15T00:00:00Z',
+  source: { name: 'test', url: '', license: '' },
+  observed: [
+    { month: '2026-10', ssn: 100, f107: 120 },
+    { month: '2026-11', ssn: 90, f107: 110 },
+  ],
+  predicted: [
+    { month: '2026-12', ssn: 80, f107: 121 },
+    { month: '2027-01', ssn: 78, f107: 119 },
+  ],
+  daily: { time: '2026-12-14T20:00:00', flux: 105, mean90: 109 },
+  kp: [
+    { time: '2026-12-14T18:00:00', kp: 2.33 },
+    { time: '2026-12-14T21:00:00', kp: 4 },
+  ],
+  ...over,
+});
+
+describe('solar index', () => {
+  it('inverts the ITU-R P.371 flux relation', () => {
+    for (const r of [0, 25, 72, 150, 200]) expect(r12FromF107(f107FromR12(r))).toBeCloseTo(r, 6);
+    expect(r12FromF107(50)).toBe(0); // below the quiet-Sun flux
+    expect(r12FromF107(1000)).toBe(250); // clamped to the model range
+  });
+
+  it('prefers the measured 90-day mean near the measurement', () => {
+    const s = solarIndexFor(new Date('2026-12-18T00:00:00Z'), snap());
+    expect(s.basis).toBe('observed-f107-90d');
+    expect(s.f107).toBe(109);
+    expect(s.r12).toBeCloseTo(r12FromF107(109), 1);
+  });
+
+  it('uses the predicted month far from the measurement, then the nearest prediction', () => {
+    const later = solarIndexFor(new Date('2027-01-31T00:00:00Z'), snap());
+    expect(later.basis).toBe('predicted-f107');
+    expect(later.f107).toBe(119);
+    const beyond = solarIndexFor(new Date('2027-05-15T00:00:00Z'), snap({ daily: undefined }));
+    expect(beyond.basis).toBe('predicted-f107');
+    expect(beyond.month).toBe('2027-01');
+    expect(beyond.stale).toBe(true);
+  });
+
+  it('falls back to observations, then to a labelled assumption', () => {
+    const obs = solarIndexFor(new Date('2026-12-18T00:00:00Z'), snap({ daily: undefined, predicted: [] }));
+    expect(obs.basis).toBe('observed-f107');
+    expect(obs.f107).toBe(115);
+    const none = solarIndexFor(new Date('2026-12-18T00:00:00Z'), null);
+    expect(none).toMatchObject({ basis: 'assumed', r12: ASSUMED_R12, f107: null });
+    const empty = solarIndexFor(new Date(), snap({ daily: undefined, predicted: [], observed: [] }));
+    expect(empty.basis).toBe('assumed');
+  });
+
+  it('reports the latest Kp only when recent', () => {
+    expect(kpAt(new Date('2026-12-14T22:00:00Z'), snap())).toBe(4);
+    expect(kpAt(new Date('2026-12-14T19:00:00Z'), snap())).toBe(2.33);
+    expect(kpAt(new Date('2026-12-15T06:00:00Z'), snap())).toBeNull();
+  });
+});
+
+describe('space-weather update', () => {
+  const observed = Array.from({ length: 30 }, (_, i) => ({ 'time-tag': `2024-${i}`, ssn: 100 + i, 'f10.7': 150 }));
+  const predicted = [{ 'time-tag': '2026-12', predicted_ssn: 80, 'predicted_f10.7': 121 }];
+
+  it('builds a snapshot and never invents missing values', () => {
+    const s = buildSnapshot(
+      {
+        observed: [...observed.slice(0, 29), { 'time-tag': '2026-11', ssn: -1, 'f10.7': null }],
+        predicted,
+        flux: [{ time_tag: '2026-12-14T20:00:00', flux: 105, ninety_day_mean: 109 }],
+        kp: [{ time_tag: '2026-12-14T21:00:00', Kp: 4 }],
+      },
+      '2026-12-15T00:00:00Z',
+    );
+    expect(s.observed).toHaveLength(24);
+    expect(s.observed.at(-1)).toEqual({ month: '2026-11', ssn: null, f107: null });
+    expect(s.daily).toEqual({ time: '2026-12-14T20:00:00', flux: 105, mean90: 109 });
+    expect(s.kp).toEqual([{ time: '2026-12-14T21:00:00', kp: 4 }]);
+  });
+
+  it('rejects implausible solar-cycle documents', () => {
+    expect(() => buildSnapshot({ observed: [], predicted, flux: [], kp: [] }, '')).toThrow();
+    expect(() => buildSnapshot({ observed: { error: 'x' }, predicted, flux: [], kp: [] }, '')).toThrow();
+  });
+
+  it('reads both Kp formats and skips empty values', () => {
+    expect(
+      parseKp([
+        ['time_tag', 'Kp', 'a_running', 'station_count'],
+        ['2026-12-14 21:00:00.000', '4.00', '27', '8'],
+        ['2026-12-15 00:00:00.000', null, '27', '8'],
+      ]),
+    ).toEqual([{ time: '2026-12-14T21:00:00.000', kp: 4 }]);
+    expect(parseKp('nonsense')).toEqual([]);
+  });
+
+  it('records failures without losing the last successful update', () => {
+    const ok = metaAfterSpaceWeather({ formatVersion: 1 }, '2026-12-01T00:00:00Z');
+    const failed = metaAfterSpaceWeather(ok, '2026-12-02T00:00:00Z', 'HTTP 503');
+    expect(failed.spaceWeather).toEqual({
+      status: 'failed',
+      updatedAt: '2026-12-01T00:00:00Z',
+      lastAttempt: '2026-12-02T00:00:00Z',
+      lastError: 'HTTP 503',
+    });
+  });
+});

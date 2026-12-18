@@ -1,0 +1,4 @@
+# Project sites cannot set a site-wide robots.txt (it is only read at the domain root),
+# so indexing is discouraged with <meta name="robots"> on every page. Kept for completeness.
+User-agent: *
+Disallow: /

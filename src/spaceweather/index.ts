@@ -1,0 +1,133 @@
+/**
+ * Solar and geomagnetic indices used by the propagation model.
+ *
+ * The ionospheric coefficient maps used by VOACAP (CCIR/URSI numerical maps) are parameterised by
+ * the 12-month smoothed sunspot number R12 on the original (version 1) Zürich scale. SILSO revised
+ * the sunspot series in 2015 (version 2), which inflates modern values by roughly 40 %. To avoid
+ * mixing scales we derive R12 from the 12-month smoothed 10.7 cm solar radio flux Φ12 using the
+ * ITU-R P.371 relation, which was established on the version-1 scale:
+ *
+ *     Φ12 = 63.7 + 0.728·R12 + 0.00089·R12²
+ *
+ * For dates within 45 days of a recent measurement the flux used is the measured 90-day mean
+ * F10.7 (a nowcast proxy that follows the actual state of the solar cycle better than a forecast);
+ * otherwise NOAA SWPC's predicted smoothed F10.7 for the month in question, or the observed
+ * monthly means when no prediction exists. If no snapshot is available at all the model
+ * falls back to an explicitly labelled assumption (R12 = 50, moderate activity).
+ */
+
+export interface SpaceWeatherSnapshot {
+  formatVersion: 1;
+  retrievedAt: string;
+  source: { name: string; url: string; license: string };
+  /** Observed monthly means (most recent last). */
+  observed: { month: string; ssn: number | null; f107: number | null }[];
+  /** Predicted smoothed values (SWPC solar-cycle prediction). */
+  predicted: { month: string; ssn: number | null; f107: number | null }[];
+  /** Latest daily 10.7 cm flux and its 90-day mean. */
+  daily?: { time: string; flux: number; mean90: number | null };
+  /** Planetary Kp index, 3-hour values, most recent last. */
+  kp: { time: string; kp: number }[];
+}
+
+export type SolarBasis = 'observed-f107-90d' | 'predicted-f107' | 'observed-f107' | 'assumed';
+
+export interface SolarIndex {
+  /** 12-month smoothed sunspot number on the scale expected by the coefficient maps. */
+  r12: number;
+  /** 10.7 cm flux used (sfu), if any. */
+  f107: number | null;
+  basis: SolarBasis;
+  /** Month the value refers to ("YYYY-MM"). */
+  month: string | null;
+  /** True when the snapshot is older than 45 days relative to the prediction time. */
+  stale: boolean;
+}
+
+export const ASSUMED_R12 = 50;
+
+/** Invert Φ12 = 63.7 + 0.728·R + 0.00089·R² (ITU-R P.371). Clamped to the model range 0..250. */
+export function r12FromF107(phi: number): number {
+  const a = 0.00089;
+  const b = 0.728;
+  const c = 63.7 - phi;
+  const disc = b * b - 4 * a * c;
+  const r = disc <= 0 ? 0 : (-b + Math.sqrt(disc)) / (2 * a);
+  return Math.min(250, Math.max(0, r));
+}
+
+export function f107FromR12(r: number): number {
+  return 63.7 + 0.728 * r + 0.00089 * r * r;
+}
+
+function monthKey(d: Date): string {
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+export function solarIndexFor(date: Date, snap: SpaceWeatherSnapshot | null): SolarIndex {
+  if (!snap) return { r12: ASSUMED_R12, f107: null, basis: 'assumed', month: null, stale: true };
+  const key = monthKey(date);
+  const stale = date.getTime() - Date.parse(snap.retrievedAt) > 45 * 86400_000;
+
+  if (snap.daily?.mean90 != null && snap.daily.mean90 > 0) {
+    const t = Date.parse(snap.daily.time.endsWith('Z') ? snap.daily.time : `${snap.daily.time}Z`);
+    if (Math.abs(date.getTime() - t) <= 45 * 86400_000) {
+      return {
+        r12: round1(r12FromF107(snap.daily.mean90)),
+        f107: snap.daily.mean90,
+        basis: 'observed-f107-90d',
+        month: key,
+        stale: false,
+      };
+    }
+  }
+
+  const pred = snap.predicted.find((p) => p.month === key);
+  if (pred?.f107 != null && pred.f107 > 0) {
+    return { r12: round1(r12FromF107(pred.f107)), f107: pred.f107, basis: 'predicted-f107', month: key, stale };
+  }
+  // Closest month with a predicted flux (e.g. the date is past the end of the prediction table).
+  const withFlux = snap.predicted.filter((p) => p.f107 != null && p.f107 > 0);
+  if (withFlux.length) {
+    const nearest = withFlux.reduce((best, p) =>
+      Math.abs(monthDiff(p.month, key)) < Math.abs(monthDiff(best.month, key)) ? p : best,
+    );
+    if (Math.abs(monthDiff(nearest.month, key)) <= 6) {
+      return {
+        r12: round1(r12FromF107(nearest.f107 as number)),
+        f107: nearest.f107,
+        basis: 'predicted-f107',
+        month: nearest.month,
+        stale,
+      };
+    }
+  }
+  // Average of the last observed monthly fluxes (up to 6) as a rough smoothed value.
+  const obs = snap.observed.filter((o) => o.f107 != null && o.f107 > 0).slice(-6);
+  if (obs.length) {
+    const mean = obs.reduce((s, o) => s + (o.f107 as number), 0) / obs.length;
+    return { r12: round1(r12FromF107(mean)), f107: round1(mean), basis: 'observed-f107', month: obs[obs.length - 1].month, stale };
+  }
+  return { r12: ASSUMED_R12, f107: null, basis: 'assumed', month: null, stale: true };
+}
+
+/** Most recent Kp at or before the given time (null if none within 6 hours). */
+export function kpAt(date: Date, snap: SpaceWeatherSnapshot | null): number | null {
+  if (!snap?.kp.length) return null;
+  let best: { time: string; kp: number } | null = null;
+  for (const k of snap.kp) {
+    const t = Date.parse(k.time.endsWith('Z') ? k.time : `${k.time}Z`);
+    if (t <= date.getTime() && date.getTime() - t < 6 * 3600_000) best = k;
+  }
+  return best ? best.kp : null;
+}
+
+function monthDiff(a: string, b: string): number {
+  const [ya, ma] = a.split('-').map(Number);
+  const [yb, mb] = b.split('-').map(Number);
+  return (ya - yb) * 12 + (ma - mb);
+}
+
+function round1(x: number): number {
+  return Math.round(x * 10) / 10;
+}

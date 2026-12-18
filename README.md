@@ -1,0 +1,157 @@
+# Onda Corta
+
+*Emisoras disponibles ahora.* A shortwave listening guide for portable radios. It lists the
+broadcasts on air right now for the listener's location, ranked by **predicted reception**,
+not by distance. The interface is in Argentine Spanish. The code and developer documentation
+are in English.
+
+- **Default location:** Mar del Plata, Argentina. Any place can be chosen by city search, map,
+  coordinates or browser geolocation.
+- **Schedules:** EiBi, the current season, updated daily.
+- **Propagation:** VOACAP method 30 (a TypeScript port of DVOACAP), run in a Web Worker, with
+  solar activity from NOAA SWPC.
+- **Hosting:** a static site for GitHub Pages. No backend, accounts, cookies, analytics or
+  third-party requests at run time.
+
+> **Status:** private development version. Not deployed. Search-engine indexing is disabled
+> (see [Publishing](#publishing)).
+
+## Quick start
+
+Requirements: Node.js ≥ 22.12 (Vite 8).
+
+```sh
+npm install
+npm run dev          # http://localhost:5173/ondacorta/
+npm test             # unit and end-to-end tests (Vitest)
+npm run build        # type-check and build into dist/
+npm run preview      # serve dist/ at http://localhost:4173/ondacorta/
+```
+
+The repository already contains processed data, so the app works right after `npm install`.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run data:schedules` | Download the current EiBi season, validate it, write `public/data/schedule.json` |
+| `npm run data:spaceweather` | Download NOAA SWPC indices into `public/data/space-weather.json` |
+| `npm run data:all` | Both of the above |
+| `npm run data:geo` | Rebuild the place-search shards and world map from GeoNames and Natural Earth (rarely needed) |
+| `npm run data:iono` | Rebuild the ionospheric coefficient files from DVOACAP (never needed in normal use) |
+| `npx tsx scripts/rank-cli.ts [--lat … --lon … --time ISO --top N --es]` | Print the ranking for a place and time (same code path as the app) |
+| `npx tsx scripts/voacap-probe.ts txLat txLon rxLat rxLon month ssn MHz` | Raw VOACAP output for one circuit over 24 h |
+
+Raw downloads go to `data-raw/`, which is git-ignored.
+
+## Project layout
+
+```
+src/
+  config/app.ts        app name, default location, list sizes, data paths
+  data/                schedule model, EiBi parser, classification, seasons, compact file format
+  schedule/            day rules, occurrences, midnight crossing (UTC)
+  propagation/         reception model, antenna/power assumptions
+    voacap/            VOACAP method 30 engine (port of DVOACAP, MIT)
+  spaceweather/        solar index (R12 from F10.7) and Kp
+  ranking/             selection, grouping by programme, ranking by SNR
+  worker/              Web Worker and the testable EngineHost
+  geo/                 geodesy, offline place search, time zones
+  i18n/                Spanish strings (es.ts), names, number/time formatting
+  state/               settings in localStorage
+  ui/                  React components (cards, sheets, map)
+scripts/               data update and build scripts (Node)
+tests/                 Vitest suites and fixtures
+docs/                  MODEL.md, DATA.md, PROPAGATION_ENGINE.md
+public/                static data served with the site
+```
+
+## Documentation
+
+- [docs/MODEL.md](docs/MODEL.md): how reception is estimated, with thresholds, assumptions,
+  validation and limitations.
+- [docs/DATA.md](docs/DATA.md): data sources, processing, update and failure handling.
+- [docs/PROPAGATION_ENGINE.md](docs/PROPAGATION_ENGINE.md): the VOACAP port and its validation.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): licenses, attribution, and sources that
+  were investigated and excluded.
+
+## Customising
+
+- **Name:**
+  - `APP.name` in `src/config/app.ts`;
+  - `<title>` in `index.html`;
+  - `name`/`short_name` in `public/manifest.webmanifest`.
+
+  The logo is the `Logo` component in `src/ui/primitives.tsx` and `public/favicon.svg`.
+- **Look:** `src/styles.css` follows Material Design 3 (colour roles as `--md-*` variables).
+  The first, darker design is archived in `docs/design/v1-dark/` with instructions to restore it.
+- **URL path:** `base` in `vite.config.ts`. It defaults to `/ondacorta/` and can be
+  overridden with the `BASE_PATH` environment variable at build time. The workflow sets it
+  from the repository name, so renaming the repository needs no code change.
+- **Default location:** `DEFAULT_LOCATION` in `src/config/app.ts`.
+- **Language:** all interface text is in `src/i18n/es.ts`. Number and date formats use `es-AR`
+  through `Intl`. To localise, add a sibling file with the same keys and select it at start-up.
+- **Thresholds and assumptions:**
+  - `QUALITY_THRESHOLDS_DB` and `NOISE_ENVIRONMENTS` in `src/propagation/reception.ts`;
+  - antenna and power constants in `src/propagation/antenna.ts`.
+
+  Document any change in `docs/MODEL.md`.
+
+## Privacy
+
+- **No tracking.** No accounts, cookies, analytics or external scripts. Text uses the
+  device's own fonts, and the flag font for Windows is self-hosted.
+- **Location stays local.** The chosen location and filters are stored only in the browser's
+  `localStorage`. Place search runs on static files from the site itself, so typed text and
+  coordinates are not sent anywhere.
+- **Geolocation** is requested only when the user taps "Usar mi ubicación actual", and the
+  result stays in the browser.
+- The page sets `referrer: no-referrer`.
+
+## Publishing
+
+Publishing is **opt-in** and has not been done. When approved:
+
+1. Create a **new, dedicated** GitHub repository (here `ondacorta`) and push this repository
+   to it. Do not use the personal-site repository.
+2. In the new repository:
+   - Settings → Pages → Source: **GitHub Actions**;
+   - Settings → Secrets and variables → Actions → Variables:
+     - `PAGES_ENABLED = true` to deploy on every push to `main`;
+     - `DATA_UPDATES_ENABLED = true` to refresh EiBi and NOAA data daily.
+
+     The workflow commits only changed files in `public/data/`.
+3. The site will be at `https://<user>.github.io/<repository>/`, here
+   `https://dmelonf.github.io/ondacorta/`.
+
+**Search engines.** A project site cannot set the domain's `robots.txt`, because that belongs
+to the user site. Every page therefore carries
+`<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">`. Don't
+link the app from other sites, and don't submit it to search engines or directories.
+
+**Scheduled workflows.** In public repositories GitHub disables scheduled workflows after 60
+days without repository activity. The daily data commits normally count as activity. If the
+schedule stops, re-enable it in the Actions tab.
+
+## Tests
+
+`npm test` runs these suites:
+
+| Suite | Covers |
+|---|---|
+| `tests/schedule.test.ts` | Day rules, midnight crossing, validity dates, seasons |
+| `tests/eibi.test.ts` | EiBi parsing, site resolution, classification, file round trip |
+| `tests/ranking.test.ts` | Selection, run extension, grouping, ranking, unknown sites |
+| `tests/engine.test.ts` | End to end with the real coefficients (poles, antimeridian, sea, antipodes, no space-weather data) |
+| `tests/propagation/voacap.test.ts` | Engine against VOACAP/DVOACAP reference output |
+| `tests/spaceweather.test.ts` | R12 conversion, fallbacks, Kp, update parsing |
+| `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data |
+| `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" labels |
+| `tests/geo.test.ts` | Distances, bearings, great circles, dateline |
+| `tests/antenna.test.ts` | Antenna and power assumptions |
+| `tests/settings.test.ts` | Stored preferences and validation |
+
+## License
+
+The code is MIT-licensed ([LICENSE](LICENSE)). Data, fonts and other third-party material keep
+their own licenses ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).

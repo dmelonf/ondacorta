@@ -1,0 +1,95 @@
+import { memo } from 'react';
+import type { ScheduleData } from '../data/types';
+import { flagForItu } from '../data/codes/countries';
+import { es } from '../i18n/es';
+import { endLabel, formatKhz } from '../i18n/format';
+import { countryName, languageList, stationDisplayName } from '../i18n/names';
+import type { Programme } from '../ranking/rank';
+import { Icon, SignalBars, qualityText } from './primitives';
+
+export interface CardProps {
+  programme: Programme;
+  data: ScheduleData;
+  nowMs: number;
+  timeZone: string;
+  onCopy: (khz: number) => void;
+  onOpen: (p: Programme) => void;
+}
+
+export function modeLabel(mode: string): string {
+  return mode === 'DATA' ? 'Datos' : mode;
+}
+
+export const StationCard = memo(function StationCard({ programme, data, nowMs, timeZone, onCopy, onOpen }: CardProps) {
+  const best = programme.best;
+  const entry = data.entries[best.entryId];
+  const station = data.stations[programme.stationId];
+  const name = stationDisplayName(station.name);
+  const quality = best.estimate?.quality ?? null;
+  const langs = languageList(programme.languages, data.languages);
+  const end = endLabel(best.endUtc, nowMs, timeZone);
+  const alts = programme.alternatives.length;
+
+  return (
+    <li>
+      <article
+        className="card"
+        aria-label={`${name}, ${formatKhz(best.khz)} kilohercios`}
+      >
+        <div className="card-head">
+          <div className="station">
+            <span className="flag" role="img" aria-label={countryName(station.country)}>
+              {flagForItu(station.country)}
+            </span>
+            <span className="station-name">{name}</span>
+          </div>
+          <div className="quality" title={es.estimatedReception}>
+            <SignalBars quality={quality} />
+            <span className="quality-label">
+              <span className="visually-hidden">{es.estimatedReception}: </span>
+              {qualityText(quality)}
+            </span>
+          </div>
+        </div>
+
+        <div className="freq-row">
+          <button
+            type="button"
+            className="freq"
+            onClick={() => onCopy(best.khz)}
+            aria-label={`${formatKhz(best.khz)} kHz. ${es.copyHint}`}
+          >
+            <span>{formatKhz(best.khz)}</span>
+            <span className="unit">kHz</span>
+            <span className="copy-icon">
+              <Icon name="copy" size={18} />
+            </span>
+          </button>
+        </div>
+
+        <div className="meta">
+          <span className="chip">
+            {es.band} · {modeLabel(entry.mode)}
+          </span>
+          {langs && <span>{langs}</span>}
+          {langs && <span className="dot" aria-hidden="true">·</span>}
+          <span>{end}</span>
+          {best.irregular && (
+            <>
+              <span className="dot" aria-hidden="true">·</span>
+              <span>{es.irregular}</span>
+            </>
+          )}
+        </div>
+
+        <div className="more-row">
+          <span className="alt-hint">{alts > 0 ? es.alsoOn(alts) : ''}</span>
+          <button type="button" className="more-link" onClick={() => onOpen(programme)}>
+            {es.moreInfo}
+            <Icon name="chevron" size={16} />
+          </button>
+        </div>
+      </article>
+    </li>
+  );
+});

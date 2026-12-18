@@ -1,0 +1,104 @@
+# Data updates and GitHub Pages deployment for Onda Corta.
+#
+# Both outward-facing actions are OFF by default and must be switched on deliberately with
+# repository variables (Settings → Secrets and variables → Actions → Variables):
+#
+#   DATA_UPDATES_ENABLED = true   daily download of EiBi schedules and NOAA SWPC indices,
+#                                 committing only the processed files in public/data/
+#   PAGES_ENABLED        = true   publish the site with GitHub Pages
+#                                 (also set Settings → Pages → Source: "GitHub Actions")
+#
+# Without them, the workflow only type-checks, tests and builds the site.
+# If a download fails or looks wrong, the scripts keep the last valid data and record the
+# failure in public/data/meta.json; the site then shows that its data may be outdated.
+
+name: Data and deployment
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 5 * * *' # daily, 05:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-and-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.DATA_UPDATES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Update broadcast schedules (EiBi)
+        run: npm run data:schedules
+      - name: Update solar and geomagnetic indices (NOAA SWPC)
+        run: npm run data:spaceweather
+      - name: Test
+        run: npm test
+      - name: Commit processed data if it changed
+        run: |
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "No data changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update schedule and space-weather data"
+          git push
+
+  build:
+    needs: update-data
+    # Runs after a successful data update, or when that job was skipped (push, pull request).
+    if: always() && (needs.update-data.result == 'success' || needs.update-data.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # On scheduled runs, build the commit that the data job may just have pushed.
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          # A Pages project site is served from /<repository-name>/.
+          BASE_PATH: /${{ github.event.repository.name }}/
+      - name: Upload site
+        if: vars.PAGES_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: vars.PAGES_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,124 @@
+# Data
+
+All data the app uses are static files under `public/`, served by GitHub Pages. Nothing is
+fetched from third parties at run time, and the user's location never leaves the browser.
+
+| File | Built by | Updated |
+|---|---|---|
+| `public/data/schedule.json` | `npm run data:schedules` | Daily, by the workflow (if enabled) |
+| `public/data/space-weather.json` | `npm run data:spaceweather` | Daily, by the workflow (if enabled) |
+| `public/data/meta.json` | both of the above | With each update attempt |
+| `public/iono/month01.bin` … `month12.bin`, `manifest.json` | `npm run data:iono` | Never (static coefficients) |
+| `public/geo/index.json`, `cities-*.json`, `world.json`; `src/data/codes/country-centers.json` | `npm run data:geo` | Manually, rarely |
+
+Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+
+## Schedules (EiBi)
+
+`scripts/update-schedules.ts` → `scripts/lib/schedule-update.ts` → `src/data/build.ts`.
+
+1. **Season.** Broadcasting seasons follow HFCC/EiBi:
+   - A runs from the last Sunday of March, B from the last Sunday of October, both at 01:00 UTC.
+   - The current season is used. Within 7 days of a change, the next season's file is tried
+     first, with a fallback to the current one.
+2. **Download.**
+   - Files: `sked-<season>.csv` and `README.TXT` from `http://www.eibispace.de/dx/`.
+   - Plain HTTP, because the site's TLS certificate has expired. The content is validated
+     structurally instead.
+   - Encoding: ISO-8859-1.
+3. **Validate.**
+   - At least 1,000 rows, 200 transmitter sites and 100 languages.
+   - Otherwise nothing is written, the previous files stay, and `meta.json` records
+     `status: "failed"`, `lastError` and `lastAttempt` while keeping the last successful
+     `updatedAt`.
+4. **Build.**
+   - Keep 1,700–30,000 kHz. Drop inactive entries (persistence code 8) and exact duplicates.
+   - Times are UTC minutes. An end ≤ start means the transmission crosses midnight; `2400` is
+     the end of the day.
+   - **Days** (EiBi field 3) are kept raw and parsed at run time (`src/schedule/days.ts`):
+     - weekday lists and ranges (`Mo-Fr`, `Sa,Su`) and ISO-number forms (`1245`);
+     - "n-th weekday of the month" and "last …";
+     - specific dates;
+     - `irr`/`tent`/`test` (shown, marked irregular);
+     - `alt` and unrecognised forms: never shown, so nothing is guessed.
+   - Day restrictions apply to the UTC day on which a transmission **starts**.
+   - **Validity dates** (EiBi `DDMM` start/stop) are placed inside the season. A start date
+     outside the season is treated as already passed, a stop date as still to come.
+   - **Last heard** markers (`[MMYY]`) are kept and shown in the details.
+   - **Sites:** EiBi's `/CCC-code` remark is resolved against the README site table (section IV).
+     Order:
+     1. exact code;
+     2. the country's default site;
+     3. the country's only site;
+     4. the mean of the country's sites;
+     5. the country's most populous place.
+
+     Steps 4 and 5 are marked `precision: "country"` (approximate).
+   - **Categories** (`src/data/classify.ts`): broadcast, digital (DRM), utility, time signal,
+     numbers, jammer, pirate.
+     - Rules combine EiBi's own markers (language codes `-CW`, `-TY`, `-TS`, `-HF`, `-EC`;
+       `USB`/`LSB`) with conservative name patterns.
+     - Unknown cases default to **broadcast**, so a real broadcaster is never hidden by a
+       missing rule.
+     - Only broadcast is shown by default.
+5. **Write** `schedule.json` in a compact tuple format (`src/data/schedule-file.ts`): about
+   720 KB, 115 KB gzipped. Each file records its source, season and retrieval time.
+
+`npm run data:schedules -- --from data-raw/eibi` builds from local copies. `--season B26`
+forces a season.
+
+## Space weather (NOAA SWPC)
+
+`scripts/update-space-weather.ts` → `scripts/lib/space-weather-update.ts`.
+
+- **Sources** (https://services.swpc.noaa.gov/):
+  - observed monthly indices;
+  - predicted smoothed indices;
+  - daily F10.7 with its 90-day mean;
+  - 3-hourly planetary Kp.
+- **Validation:** missing, negative or non-numeric values become `null`; nothing is filled in.
+  If the solar-cycle files look wrong, the previous snapshot is kept and the failure is
+  recorded.
+- **Use:** see "Solar activity" in [MODEL.md](MODEL.md).
+
+## Place search (GeoNames)
+
+`scripts/build-geodata.ts` downloads `cities1000.zip` and `admin1CodesASCII.txt` into
+`data-raw/geonames/` (git-ignored) and writes:
+
+- `public/geo/cities-<k>.json`:
+  - one shard per two-letter prefix of the normalised name (accents removed, lower case);
+  - records: name, administrative division, country, coordinates, population;
+  - a sorted key list for prefix search, with the alternate Latin names of large places
+    (≥ 300,000 inhabitants).
+
+  The largest shard is about 200 KB gzipped, and only the shard for what the user types is
+  loaded.
+- `public/geo/index.json`: the list of shards.
+- `public/geo/world.json`: Natural Earth 1:50m land as a single SVG path (0.1° precision, about
+  130 KB gzipped), loaded only when a map is shown.
+- `src/data/codes/country-centers.json`: the most populous place per country, used as an
+  approximate location when a schedule gives no site.
+
+Time zones come from `@photostructure/tz-lookup`, bundled with the location dialog. Oceanic
+`Etc/GMT±N` results are treated as "no civil time zone". The user then picks a zone or uses UTC.
+
+## Ionospheric coefficients
+
+`scripts/build-iono-data.ts` packs DVOACAP's `CoeffMM.dat` and `FOF2CCIRMM.dat` for each month
+into `public/iono/monthMM.bin` (46,400 bytes each, about 39 KB gzipped). The worker loads only
+the month it needs. Layout and checksums: `src/propagation/voacap/ionodata.ts`,
+`public/iono/manifest.json`, [PROPAGATION_ENGINE.md](PROPAGATION_ENGINE.md).
+
+## Adding another schedule source
+
+Only EiBi is used today, so no merging is implemented yet. The data model is prepared for it:
+every entry has a `sources` list, optional `powerKw` and `azimuthDeg`, and a `conflicts` list.
+To add a source:
+
+1. Write an adapter that produces `ScheduleEntry` objects.
+2. Merge them in `src/data/build.ts`. Same frequency, overlapping time and same station → one
+   entry with both sources listed, and any disagreement recorded in `conflicts`.
+3. Where a source gives power or azimuth, the model uses it instead of the assumptions. Add the
+source to `THIRD_PARTY_NOTICES.md` and the in-app credits. **Do not add a source until its
+redistribution terms are clear.** HFCC, AOKI and other websites are excluded for that reason.

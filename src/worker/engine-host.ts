@@ -1,0 +1,190 @@
+/**
+ * Prediction host: owns the schedule, the space-weather snapshot and the propagation model, and
+ * answers rank/forecast requests. Independent of the Worker API so it can be tested in Node.
+ */
+import { DATA_PATHS } from '../config/app';
+import { decodeSchedule, type ScheduleFile } from '../data/schedule-file';
+import type { ScheduleData, ScheduleEntry } from '../data/types';
+import { inferAntenna, powerFor, type TransmissionContext } from '../propagation/antenna';
+import {
+  NOISE_ENVIRONMENTS,
+  ReceptionModel,
+  estimateFromReference,
+  type NoiseEnvironment,
+  type ReferencePrediction,
+} from '../propagation/reception';
+import { parseIonoMonth } from '../propagation/voacap';
+import { activeTransmissions, groupProgrammes, toRanked, type RankedTransmission } from '../ranking/rank';
+import { occurrenceAt } from '../schedule/occurrence';
+import { kpAt, solarIndexFor, type SpaceWeatherSnapshot } from '../spaceweather';
+import type {
+  ForecastHour,
+  ForecastRequest,
+  ForecastResponse,
+  RankRequest,
+  RankResponse,
+  TransmissionAssumptions,
+} from './protocol';
+
+export type BinaryLoader = (path: string) => Promise<ArrayBuffer>;
+export type JsonLoader = <T>(path: string) => Promise<T>;
+
+const HOUR = 3600_000;
+
+export class EngineHost {
+  data: ScheduleData | null = null;
+  spaceWeather: SpaceWeatherSnapshot | null = null;
+  private readonly model = new ReceptionModel();
+  private readonly cache = new Map<string, ReferencePrediction>();
+
+  constructor(
+    private readonly loadJson: JsonLoader,
+    private readonly loadBinary: BinaryLoader,
+  ) {}
+
+  async init(): Promise<void> {
+    const [file, sw] = await Promise.all([
+      this.loadJson<ScheduleFile>(DATA_PATHS.schedule),
+      this.loadJson<SpaceWeatherSnapshot>(DATA_PATHS.spaceWeather).catch(() => null),
+    ]);
+    this.data = decodeSchedule(file);
+    this.spaceWeather = sw;
+  }
+
+  /** For tests and tooling: provide already-loaded inputs. */
+  setInputs(data: ScheduleData, sw: SpaceWeatherSnapshot | null): void {
+    this.data = data;
+    this.spaceWeather = sw;
+    this.cache.clear();
+  }
+
+  private async ensureMonth(month: number): Promise<void> {
+    if (this.model.hasMonth(month)) return;
+    const buf = await this.loadBinary(DATA_PATHS.iono(month));
+    this.model.addMonth(parseIonoMonth(buf));
+  }
+
+  private context(e: ScheduleEntry): TransmissionContext | null {
+    const data = this.data!;
+    const site = e.siteId >= 0 ? data.sites[e.siteId] : undefined;
+    if (!site) return null;
+    return {
+      tx: { lat: site.lat, lon: site.lon },
+      txCountry: site.country,
+      homeCountry: data.stations[e.stationId].country,
+      target: e.target,
+      category: e.category,
+      azimuthDeg: e.azimuthDeg,
+      powerKw: e.powerKw,
+    };
+  }
+
+  assumptionsFor(e: ScheduleEntry): TransmissionAssumptions | null {
+    const ctx = this.context(e);
+    if (!ctx) return null;
+    const antenna = inferAntenna(ctx);
+    return { antenna, power: powerFor(ctx, antenna) };
+  }
+
+  private reference(
+    siteId: number,
+    rx: { lat: number; lon: number },
+    month: number,
+    ssn: number,
+    utcHour: number,
+    freqsMHz: number[],
+    noise: NoiseEnvironment,
+  ): ReferencePrediction {
+    const site = this.data!.sites[siteId];
+    const key = [siteId, rx.lat.toFixed(3), rx.lon.toFixed(3), month, ssn, utcHour, noise, freqsMHz.join(',')].join('|');
+    let ref = this.cache.get(key);
+    if (!ref) {
+      ref = this.model.reference({
+        tx: { lat: site.lat, lon: site.lon },
+        rx,
+        month,
+        ssn,
+        utcHour,
+        freqsMHz,
+        noiseDbwAt3MHz: NOISE_ENVIRONMENTS[noise],
+      });
+      if (this.cache.size > 4000) this.cache.clear();
+      this.cache.set(key, ref);
+    }
+    return ref;
+  }
+
+  async rank(req: RankRequest): Promise<RankResponse> {
+    const t0 = performance.now();
+    const data = this.data;
+    if (!data) throw new Error('not initialised');
+    const time = new Date(req.timeMs);
+    const month = time.getUTCMonth() + 1;
+    await this.ensureMonth(month);
+    const solar = solarIndexFor(time, this.spaceWeather);
+    // Quarter-hour resolution keeps results stable for caching while following the day cycle.
+    const utcHour = Math.round((time.getUTCHours() + time.getUTCMinutes() / 60) * 4) / 4;
+
+    const active = activeTransmissions(data, { time, includeOther: req.includeOther });
+    const bySite = new Map<number, number[]>();
+    for (const a of active) {
+      if (a.entry.siteId < 0) continue;
+      const f = bySite.get(a.entry.siteId) ?? [];
+      f.push(a.entry.khz / 1000);
+      bySite.set(a.entry.siteId, f);
+    }
+    const refs = new Map<number, ReferencePrediction>();
+    for (const [siteId, freqs] of bySite) {
+      const uniq = [...new Set(freqs)].sort((a, b) => a - b);
+      refs.set(siteId, this.reference(siteId, req.rx, month, solar.r12, utcHour, uniq, req.noise));
+    }
+    const assumptions: Record<number, TransmissionAssumptions> = {};
+    const ranked: RankedTransmission[] = active.map((a) => {
+      const as = this.assumptionsFor(a.entry);
+      const ref = refs.get(a.entry.siteId);
+      if (!as || !ref) return toRanked(a, null);
+      assumptions[a.entry.id] = as;
+      return toRanked(a, estimateFromReference(ref, a.entry.khz / 1000, as.antenna, as.power.kw));
+    });
+    return {
+      type: 'rank',
+      reqId: req.reqId,
+      timeMs: req.timeMs,
+      programmes: groupProgrammes(ranked, data),
+      assumptions,
+      solar,
+      kp: kpAt(time, this.spaceWeather),
+      elapsedMs: performance.now() - t0,
+    };
+  }
+
+  async forecast(req: ForecastRequest): Promise<ForecastResponse> {
+    const data = this.data;
+    if (!data) throw new Error('not initialised');
+    const e = data.entries[req.entryId];
+    const as = this.assumptionsFor(e);
+    const first = Math.floor(req.fromMs / HOUR) * HOUR;
+    const hours: ForecastHour[] = [];
+    for (let i = 0; i < 24; i++) {
+      const t = new Date(first + i * HOUR + HOUR / 2);
+      const onAir = occurrenceAt(e, t) !== null;
+      if (!as) {
+        hours.push({ timeMs: first + i * HOUR, onAir, snrDb: null, quality: null });
+        continue;
+      }
+      const month = t.getUTCMonth() + 1;
+      await this.ensureMonth(month);
+      const solar = solarIndexFor(t, this.spaceWeather);
+      const utcHour = t.getUTCHours() + 0.5;
+      const ref = this.reference(e.siteId, req.rx, month, solar.r12, utcHour, [e.khz / 1000], req.noise);
+      const est = estimateFromReference(ref, e.khz / 1000, as.antenna, as.power.kw);
+      hours.push({
+        timeMs: first + i * HOUR,
+        onAir,
+        snrDb: est && Number.isFinite(est.snrDb) ? est.snrDb : null,
+        quality: est ? est.quality : null,
+      });
+    }
+    return { type: 'forecast', reqId: req.reqId, entryId: req.entryId, hours };
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "source": "https://github.com/VE3NEA/DVOACAP (DVoaData)",
+  "commit": "5acb7cea9a316a46f4576ec12516918afe900de5",
+  "license": "MIT (DVOACAP, (c) 2013-2025 Alex Shovkoplyas); data originate from VOACAP (NTIA/ITS) and CCIR maps",
+  "format": "see src/propagation/voacap/ionodata.ts",
+  "files": [
+    {
+      "month": 1,
+      "file": "month01.bin",
+      "bytes": 46400,
+      "sha256": "d4d55a4d144dcfb12c8eb17ac0568deb835053f3918a9fdd31f6cbbd7efe0f9b"
+    },
+    {
+      "month": 2,
+      "file": "month02.bin",
+      "bytes": 46400,
+      "sha256": "0d65af90c592f15946c03d113468b11cb01c6128ed04cd5aaafe5c59459fd29c"
+    },
+    {
+      "month": 3,
+      "file": "month03.bin",
+      "bytes": 46400,
+      "sha256": "a1ff7d91895b1f049c4f83a4d60055223e80c5f9df136aa54f56f5462d84a713"
+    },
+    {
+      "month": 4,
+      "file": "month04.bin",
+      "bytes": 46400,
+      "sha256": "02cf35c20646a29ab0c85da4d8a8a1378f51ff7fe2925750ec267c27b6a11660"
+    },
+    {
+      "month": 5,
+      "file": "month05.bin",
+      "bytes": 46400,
+      "sha256": "fda02ba550a1219ec3fb3c345c375051d249237037b9b6152e6f110ee85af4c7"
+    },
+    {
+      "month": 6,
+      "file": "month06.bin",
+      "bytes": 46400,
+      "sha256": "a52819efee410b9522453eb1dd14509c8f519f4ada9e7dfe775ec623d7b3d4c8"
+    },
+    {
+      "month": 7,
+      "file": "month07.bin",
+      "bytes": 46400,
+      "sha256": "8eca7bfe42b693406e59e0e583c133c1f0976491b433e6fdd1e5dc226d9292a1"
+    },
+    {
+      "month": 8,
+      "file": "month08.bin",
+      "bytes": 46400,
+      "sha256": "151e4242b118cd4afeab1f8cc915acee7e957e9dd65e0f2ebf24edb98e0268fe"
+    },
+    {
+      "month": 9,
+      "file": "month09.bin",
+      "bytes": 46400,
+      "sha256": "2dea560303c099ea5289feb4e2c2d71a453c93372fdf4bbddf3630f9749e5e1d"
+    },
+    {
+      "month": 10,
+      "file": "month10.bin",
+      "bytes": 46400,
+      "sha256": "7450e17cb39a5e2d5b9b948211368b189b8193e08bcea12f94b437e11e3f9147"
+    },
+    {
+      "month": 11,
+      "file": "month11.bin",
+      "bytes": 46400,
+      "sha256": "7c38aef25e4d7af1aac7854575f66ab499c80008573e1a06fc1ab82a12a9b065"
+    },
+    {
+      "month": 12,
+      "file": "month12.bin",
+      "bytes": 46400,
+      "sha256": "712771d28b77617bc383c26bfc9f1528f409f8ac91c29ec99aef4c927ed87669"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+/**
+ * Selection, grouping and ranking of transmissions. Pure functions: the propagation estimate is
+ * injected so this module can be tested without the engine.
+ */
+import { SW_RANGE_KHZ } from '../config/app';
+import type { Category, ScheduleData, ScheduleEntry } from '../data/types';
+import { cachedDaySpec, isContinuous, occurrenceAt } from '../schedule/occurrence';
+import type { ReceptionEstimate } from '../propagation/reception';
+
+export interface SelectOptions {
+  time: Date;
+  /** Include digital, utility, time-signal, numbers, jammer and pirate signals. */
+  includeOther: boolean;
+}
+
+export interface ActiveTransmission {
+  entry: ScheduleEntry;
+  startUtc: number;
+  /** End of the continuous run on this frequency (ms), or null if it never stops. */
+  endUtc: number | null;
+}
+
+const DEFAULT_CATEGORIES: ReadonlySet<Category> = new Set(['broadcast']);
+
+function runKey(e: ScheduleEntry): string {
+  return `${e.stationId}|${e.khz}|${e.languages.join(',')}`;
+}
+
+export function activeTransmissions(data: ScheduleData, opts: SelectOptions): ActiveTransmission[] {
+  const runs = new Map<string, ScheduleEntry[]>();
+  for (const e of data.entries) {
+    const k = runKey(e);
+    const list = runs.get(k);
+    if (list) list.push(e);
+    else runs.set(k, [e]);
+  }
+  const out: ActiveTransmission[] = [];
+  for (const e of data.entries) {
+    if (e.khz < SW_RANGE_KHZ.min || e.khz > SW_RANGE_KHZ.max) continue;
+    if (!opts.includeOther && !DEFAULT_CATEGORIES.has(e.category)) continue;
+    const spec = cachedDaySpec(e.days);
+    if (spec.kind === 'alternative' || spec.kind === 'unknown') continue;
+    const occ = occurrenceAt(e, opts.time);
+    if (!occ) continue;
+    out.push({ entry: e, startUtc: occ.start.getTime(), endUtc: extendRun(e, occ.end, runs.get(runKey(e)) ?? []) });
+  }
+  return out;
+}
+
+/** Follow back-to-back entries of the same programme on the same frequency ("1300-1400", "1400-1500"). */
+function extendRun(e: ScheduleEntry, end: Date, siblings: ScheduleEntry[]): number | null {
+  if (isContinuous(e)) return null;
+  let t = end;
+  for (let i = 0; i < 48; i++) {
+    let next: Date | null = null;
+    for (const s of siblings) {
+      if (isContinuous(s) && occurrenceAt(s, t)) return null;
+      const occ = occurrenceAt(s, t);
+      if (occ && occ.start.getTime() === t.getTime() && occ.end > t) {
+        if (!next || occ.end > next) next = occ.end;
+      }
+    }
+    if (!next) break;
+    t = next;
+    if (t.getTime() - end.getTime() >= 86400_000) return null; // runs for a whole day or more
+  }
+  return t.getTime();
+}
+
+export interface RankedTransmission {
+  entryId: number;
+  khz: number;
+  startUtc: number;
+  endUtc: number | null;
+  estimate: ReceptionEstimate | null;
+  irregular: boolean;
+}
+
+export interface Programme {
+  key: string;
+  stationId: number;
+  languages: string[];
+  best: RankedTransmission;
+  /** Other frequencies carrying the same programme now, best first. */
+  alternatives: RankedTransmission[];
+}
+
+/** Sort key: predicted median SNR; transmissions without an estimate go last. */
+export function rankScore(t: RankedTransmission): number {
+  const s = t.estimate?.snrDb;
+  return s === undefined || !Number.isFinite(s) ? -1e9 : s;
+}
+
+export function toRanked(a: ActiveTransmission, estimate: ReceptionEstimate | null): RankedTransmission {
+  return {
+    entryId: a.entry.id,
+    khz: a.entry.khz,
+    startUtc: a.startUtc,
+    endUtc: a.endUtc,
+    estimate,
+    irregular: cachedDaySpec(a.entry.days).kind === 'irregular',
+  };
+}
+
+/**
+ * Group simultaneous transmissions of the same station in the same language(s) into one
+ * programme; the frequency with the best predicted reception becomes the main entry.
+ */
+export function groupProgrammes(list: RankedTransmission[], data: ScheduleData): Programme[] {
+  const groups = new Map<string, RankedTransmission[]>();
+  for (const t of list) {
+    const e = data.entries[t.entryId];
+    const key = `${e.stationId}|${e.languages.join(',')}`;
+    const g = groups.get(key);
+    if (g) g.push(t);
+    else groups.set(key, [t]);
+  }
+  const programmes: Programme[] = [];
+  for (const [key, items] of groups) {
+    // Same frequency listed twice (e.g. two sites): keep the better estimate.
+    const byKhz = new Map<number, RankedTransmission>();
+    for (const t of items) {
+      const prev = byKhz.get(t.khz);
+      if (!prev || rankScore(t) > rankScore(prev)) byKhz.set(t.khz, t);
+    }
+    const sorted = [...byKhz.values()].sort((a, b) => rankScore(b) - rankScore(a) || a.khz - b.khz);
+    const e = data.entries[sorted[0].entryId];
+    programmes.push({
+      key,
+      stationId: e.stationId,
+      languages: e.languages,
+      best: sorted[0],
+      alternatives: sorted.slice(1),
+    });
+  }
+  programmes.sort((a, b) => rankScore(b.best) - rankScore(a.best) || a.best.khz - b.best.khz);
+  return programmes;
+}

@@ -1,0 +1,331 @@
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { APP, INITIAL_VISIBLE, MORE_STEP, type ReceiverLocation } from './config/app';
+import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
+import { es } from './i18n/es';
+import { formatDec1, formatTime, relativeDayTime } from './i18n/format';
+import { countryName, isSpanish, languageList, stationDisplayName } from './i18n/names';
+import { normalizeForSearch } from './geo/search-normalize';
+import type { Programme } from './ranking/rank';
+import { loadSettings, saveSettings, type Settings } from './state/settings';
+import { DetailsSheet } from './ui/DetailsSheet';
+import { AdvancedSheet, InfoSheet, LaterSheet } from './ui/OtherSheets';
+import { Icon, Logo, Toast } from './ui/primitives';
+import { StationCard } from './ui/StationCard';
+
+// The location dialog carries the time-zone boundary table and the place search; it is loaded
+// only when first needed, which keeps the first load light on old phones.
+/** NOAA G1 (minor geomagnetic storm) threshold. The model uses monthly medians, so storms are flagged, not modelled. */
+const STORM_KP = 5;
+
+const LocationDialog = lazy(() => import('./ui/LocationDialog').then((m) => ({ default: m.LocationDialog })));
+
+const MINUTE = 60_000;
+
+function useMinuteClock(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      setNow(Date.now());
+      t = setTimeout(tick, MINUTE - (Date.now() % MINUTE) + 50);
+    };
+    t = setTimeout(tick, MINUTE - (Date.now() % MINUTE) + 50);
+    const onVisible = () => document.visibilityState === 'visible' && setNow(Date.now());
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+  return now;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+}
+
+export default function App() {
+  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    setSettings((s) => {
+      const next = { ...s, ...patch };
+      saveSettings(next);
+      return next;
+    });
+  }, []);
+
+  const now = useMinuteClock();
+  const [laterMs, setLaterMs] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
+  const [visible, setVisible] = useState(INITIAL_VISIBLE);
+  const [sheet, setSheet] = useState<'location' | 'later' | 'info' | 'advanced' | null>(null);
+  const [locationUsed, setLocationUsed] = useState(false);
+  /** Session-only: show transmissions predicted as unlikely (the persistent switch is in Opciones avanzadas). */
+  const [revealUnlikely, setRevealUnlikely] = useState(false);
+  useEffect(() => {
+    if (sheet === 'location') setLocationUsed(true);
+  }, [sheet]);
+  const [details, setDetails] = useState<Programme | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const { data, meta, error: dataError, retry } = useScheduleData();
+  const loc = settings.location;
+  const timeMs = laterMs ?? Math.floor(now / MINUTE) * MINUTE;
+  const params = useMemo(
+    () =>
+      data
+        ? { timeMs, rx: { lat: loc.lat, lon: loc.lon }, noise: settings.noise, includeOther: settings.includeOther }
+        : null,
+    [data, timeMs, loc.lat, loc.lon, settings.noise, settings.includeOther],
+  );
+  const { result, busy, error: rankError } = useRanking(params);
+  const requestForecast = useForecast();
+
+  useEffect(() => setVisible(INITIAL_VISIBLE), [settings.language, query, loc.lat, loc.lon, laterMs]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const showUnlikely = settings.includeUnlikely || revealUnlikely;
+  const { filtered, hiddenUnlikely } = useMemo(() => {
+    if (!result || !data) return { filtered: [], hiddenUnlikely: 0 };
+    const q = normalizeForSearch(query);
+    let hidden = 0;
+    const list = result.programmes.filter((p) => {
+      if (settings.language === 'es' && !isSpanish(p.languages)) return false;
+      if (q) {
+        const st = data.stations[p.stationId];
+        const hay = normalizeForSearch(
+          [stationDisplayName(st.name), st.name, countryName(st.country), languageList(p.languages, data.languages)].join(' '),
+        );
+        if (!hay.includes(q)) return false;
+      }
+      const q0 = p.best.estimate?.quality;
+      if (!showUnlikely && (!q0 || q0 === 'unlikely')) {
+        hidden++;
+        return false;
+      }
+      return true;
+    });
+    return { filtered: list, hiddenUnlikely: hidden };
+  }, [result, data, query, settings.language, showUnlikely]);
+
+  const onCopy = useCallback(async (khz: number) => {
+    const ok = await copyText(String(khz));
+    setToast(ok ? `${es.copied}: ${khz} kHz` : `${khz} kHz`);
+  }, []);
+
+  const outdated = useMemo(() => {
+    if (!data) return false;
+    const end = Date.parse(data.season.end);
+    const updated = Date.parse(meta?.schedule?.updatedAt ?? data.generatedAt);
+    return now > end + 2 * 86400_000 || now - updated > 21 * 86400_000;
+  }, [data, meta, now]);
+
+  const title = laterMs === null ? es.pageTitle : es.pageTitleAt(relativeDayTime(laterMs, now, loc.timeZone));
+  const loading = !result && !dataError && !rankError;
+  const shown = filtered.slice(0, visible);
+
+  return (
+    <div className="app">
+      <header>
+        <div className="topbar">
+          <a className="brand" href={import.meta.env.BASE_URL} aria-label={APP.name}>
+            <Logo />
+            <span className="brand-name">{APP.name}</span>
+          </a>
+          <button type="button" className="icon-button" onClick={() => setSheet('info')} aria-label={es.info.button}>
+            <Icon name="info" />
+          </button>
+        </div>
+        <div className="location-bar">
+          <span aria-hidden="true">📍</span>
+          <span className="visually-hidden">{es.myLocation}: </span>
+          <span className="location-label">{loc.label}</span>
+          <span className="dot" aria-hidden="true">·</span>
+          <button type="button" className="link-button" onClick={() => setSheet('location')} aria-label={es.changeLocation}>
+            {es.change}
+          </button>
+          <span className="local-time">{es.localTime}: {formatTime(now, loc.timeZone)}</span>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero" aria-labelledby="main-title">
+          <h1 id="main-title">{title}</h1>
+          {laterMs !== null && (
+            <button type="button" className="later-pill" onClick={() => setLaterMs(null)}>
+              <Icon name="back" size={16} /> {es.backToNow}
+            </button>
+          )}
+          {result && !dataError && (
+            <p className="subtitle" aria-live="polite">
+              {showUnlikely ? es.countAll(filtered.length) : es.countLikely(filtered.length)}, {es.sortedHint}
+              {busy ? ` · ${es.updating}` : ''}
+            </p>
+          )}
+          {laterMs === null && result && result.kp !== null && result.kp >= STORM_KP && (
+            <p className="notice storm">{es.stormNotice(formatDec1(result.kp))}</p>
+          )}
+        </section>
+
+        <div className="filters">
+          <div className="segmented" role="group" aria-label={es.languageGroup}>
+            <button type="button" aria-pressed={settings.language === 'all'} onClick={() => updateSettings({ language: 'all' })}>
+              {settings.language === 'all' && <Icon name="check" size={18} />}
+              {es.allLanguages}
+            </button>
+            <button type="button" aria-pressed={settings.language === 'es'} onClick={() => updateSettings({ language: 'es' })}>
+              {settings.language === 'es' && <Icon name="check" size={18} />}
+              {es.inSpanish}
+            </button>
+          </div>
+          <div className="filter-row">
+            <div className="search">
+              <Icon name="search" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={es.searchPlaceholder}
+                aria-label={es.searchLabel}
+                autoComplete="off"
+              />
+              {query && (
+                <button type="button" className="icon-button clear" style={{ border: 0 }} onClick={() => setQuery('')} aria-label={es.clearSearch}>
+                  <Icon name="close" size={18} />
+                </button>
+              )}
+            </div>
+            <button type="button" className="later-button" onClick={() => setSheet('later')} aria-label={es.listenLater}>
+              <Icon name="clock" /> <span className="later-long">{es.listenLater}</span>
+              <span className="later-short" aria-hidden="true">{es.listenLaterShort}</span>
+            </button>
+          </div>
+        </div>
+
+        {dataError && (
+          <div className="status">
+            <p>{es.dataError}</p>
+            <button type="button" className="secondary" onClick={retry}>{es.retry}</button>
+          </div>
+        )}
+        {rankError && !dataError && <div className="status"><p>{es.dataError}</p></div>}
+
+        {loading && (
+          <div aria-busy="true" aria-label={es.loading}>
+            <div className="progress" role="progressbar" aria-label={es.loading} />
+            <p className="status">{data ? es.loading : es.loadingData}</p>
+          </div>
+        )}
+
+        {result && data && (
+          <>
+            {filtered.length === 0 ? (
+              <div className="status">
+                <p>{laterMs === null ? es.noResults : es.noResultsLater}</p>
+                {settings.language === 'es' && (
+                  <button type="button" className="secondary" onClick={() => updateSettings({ language: 'all' })}>
+                    {es.tryAllLanguages}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <ul className="list">
+                {shown.map((p) => (
+                  <StationCard
+                    key={p.key}
+                    programme={p}
+                    data={data}
+                    nowMs={timeMs}
+                    timeZone={loc.timeZone}
+                    onCopy={onCopy}
+                    onOpen={setDetails}
+                  />
+                ))}
+              </ul>
+            )}
+            {filtered.length > visible && (
+              <button type="button" className="show-more" onClick={() => setVisible((v) => v + MORE_STEP)}>
+                {es.moreStations} ({filtered.length - visible})
+              </button>
+            )}
+            {filtered.length <= visible && !settings.includeUnlikely && (hiddenUnlikely > 0 || revealUnlikely) && (
+              <button type="button" className="link-button unlikely-toggle" onClick={() => setRevealUnlikely((v) => !v)}>
+                {revealUnlikely ? es.hideUnlikely : es.showUnlikely(hiddenUnlikely)}
+              </button>
+            )}
+          </>
+        )}
+      </main>
+
+      <footer className="footer">
+        <p>{es.disclaimer}</p>
+        {outdated && <p className="notice">{es.info.outdated}</p>}
+        <div className="footer-links">
+          <button type="button" className="link-button" onClick={() => setSheet('info')}>{es.info.button}</button>
+          <button type="button" className="link-button" onClick={() => setSheet('advanced')}>{es.advanced.title}</button>
+        </div>
+      </footer>
+
+      {(locationUsed || sheet === 'location') && (
+        <Suspense fallback={null}>
+          <LocationDialog
+            open={sheet === 'location'}
+            current={loc}
+            onClose={() => setSheet(null)}
+            onSave={(l: ReceiverLocation) => {
+              updateSettings({ location: l });
+              setSheet(null);
+            }}
+          />
+        </Suspense>
+      )}
+      <LaterSheet
+        open={sheet === 'later'}
+        timeZone={loc.timeZone}
+        onClose={() => setSheet(null)}
+        onPick={(ms) => {
+          setLaterMs(ms);
+          setSheet(null);
+        }}
+      />
+      <InfoSheet open={sheet === 'info'} onClose={() => setSheet(null)} data={data} meta={meta} solar={result?.solar ?? null} outdated={outdated} />
+      <AdvancedSheet open={sheet === 'advanced'} onClose={() => setSheet(null)} settings={settings} onChange={updateSettings} />
+      {data && (
+        <DetailsSheet
+          programme={details}
+          data={data}
+          rank={result}
+          location={loc}
+          noise={settings.noise}
+          onClose={() => setDetails(null)}
+          onCopy={onCopy}
+          requestForecast={requestForecast}
+        />
+      )}
+      <Toast message={toast} />
+    </div>
+  );
+}

@@ -1,0 +1,142 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { es } from '../i18n/es';
+import { qualityBars, type QualityLevel } from '../propagation/reception';
+
+/** Original logo: two ionospheric hops over the curve of the Earth. */
+export function Logo({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M3 25.5 Q16 20.5 29 25.5" fill="none" stroke="#80d5ca" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M6 23.6 Q10.5 7 15.6 22.3 Q20.7 7 25.8 23.6" fill="none" stroke="#e2e2e9" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="6" cy="23.6" r="2" fill="#80d5ca" />
+      <circle cx="25.8" cy="23.6" r="2.3" fill="#ffb951" />
+    </svg>
+  );
+}
+
+export function SignalBars({ quality }: { quality: QualityLevel | null }) {
+  const n = quality ? qualityBars(quality) : 0;
+  return (
+    <span className={`signal${n <= 1 ? ' weak' : ''}`} aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span key={i} className={i <= n ? 'on' : ''} />
+      ))}
+    </span>
+  );
+}
+
+export function qualityText(q: QualityLevel | null): string {
+  if (!q) return es.quality.unknown;
+  return es.quality[q];
+}
+
+type IconName = 'info' | 'close' | 'search' | 'clock' | 'pin' | 'copy' | 'chevron' | 'locate' | 'plus' | 'minus' | 'back' | 'check';
+
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  const p = {
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  switch (name) {
+    case 'info':
+      return (<svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.5h.01" /></svg>);
+    case 'close':
+      return (<svg {...p}><path d="M6 6l12 12M18 6L6 18" /></svg>);
+    case 'search':
+      return (<svg {...p}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></svg>);
+    case 'clock':
+      return (<svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>);
+    case 'pin':
+      return (<svg {...p}><path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z" /><circle cx="12" cy="9.8" r="2.3" /></svg>);
+    case 'copy':
+      return (<svg {...p}><rect x="8.5" y="8.5" width="11" height="11" rx="2.2" /><path d="M15.5 8.5V6.7A2.2 2.2 0 0 0 13.3 4.5H6.7A2.2 2.2 0 0 0 4.5 6.7v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" /></svg>);
+    case 'chevron':
+      return (<svg {...p}><path d="M9 6l6 6-6 6" /></svg>);
+    case 'locate':
+      return (<svg {...p}><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><circle cx="12" cy="12" r="7.5" /></svg>);
+    case 'plus':
+      return (<svg {...p}><path d="M12 5v14M5 12h14" /></svg>);
+    case 'minus':
+      return (<svg {...p}><path d="M5 12h14" /></svg>);
+    case 'back':
+      return (<svg {...p}><path d="M15 6l-6 6 6 6" /></svg>);
+    case 'check':
+      return (<svg {...p}><path d="M5 12.5l4.2 4.2L19 7" /></svg>);
+  }
+}
+
+/** Modal sheet built on <dialog>: focus handling, Escape and backdrop click close it. */
+export function Sheet({
+  open,
+  title,
+  onClose,
+  children,
+  labelledBy,
+}: {
+  open: boolean;
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  labelledBy?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      d.showModal();
+      document.body.style.overflow = 'hidden';
+    } else if (!open && d.open) {
+      d.close();
+    }
+    if (!open) document.body.style.overflow = '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [open]);
+  const id = labelledBy ?? 'sheet-title';
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-labelledby={id}
+      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      {open && (
+        <div className="sheet-inner">
+          <div className="sheet-handle" aria-hidden="true" />
+          <div className="sheet-header">
+            <h2 id={id}>{title}</h2>
+            <button type="button" className="icon-button" onClick={onClose} aria-label={es.location.close}>
+              <Icon name="close" />
+            </button>
+          </div>
+          <div className="sheet-body">{children}</div>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+export function Toast({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <div className="toast" role="status" aria-live="polite" key={message + Date.now()}>
+      {message}
+    </div>
+  );
+}

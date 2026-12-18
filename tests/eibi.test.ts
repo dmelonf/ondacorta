@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { buildFromEibi } from '../src/data/build';
+import { classifyEntry } from '../src/data/classify';
+import { decodeSchedule, encodeSchedule } from '../src/data/schedule-file';
+import { seasonByCode } from '../src/data/season';
+import { parseCoordinates, parseEibiCsv, parseEibiReadme, splitSiteField } from '../src/data/sources/eibi';
+
+import { CSV, README } from './fixtures/eibi-fixture';
+
+describe('EiBi parsing', () => {
+  it('parses coordinates in all observed formats', () => {
+    const a = parseCoordinates(`34S37'19"-58W21'18"`)!;
+    expect(a.lat).toBeCloseTo(-34.6219, 3);
+    expect(a.lon).toBeCloseTo(-58.355, 3);
+    const b = parseCoordinates('26S35-28E08')!;
+    expect(b.lat).toBeCloseTo(-26.5833, 3);
+    expect(b.lon).toBeCloseTo(28.1333, 3);
+    expect(parseCoordinates(`20S 43'31"-139E29'14"`)!.lat).toBeCloseTo(-20.7253, 3);
+    expect(parseCoordinates(`20S09'06"146E15'34"`)!.lon).toBeCloseTo(146.2594, 3);
+    expect(parseCoordinates('no coordinates')).toBeNull();
+  });
+
+  it('splits site fields', () => {
+    expect(splitSiteField('USA', '/BOT')).toEqual({ country: 'BOT', code: '' });
+    expect(splitSiteField('G', '/PHL-t')).toEqual({ country: 'PHL', code: 't' });
+    expect(splitSiteField('KRE', 'k')).toEqual({ country: 'KRE', code: 'k' });
+    expect(splitSiteField('ARG', '')).toEqual({ country: 'ARG', code: '' });
+  });
+
+  it('parses the README tables', () => {
+    const r = parseEibiReadme(README);
+    expect(r.languages.S).toEqual({ code: 'S', en: 'Spanish/Castellano: Spain (30m), Latin America (336m)', iso: 'spa' });
+    expect(r.languages['-TS'].en).toBe('Time Signal Station');
+    expect(r.countries.KRE).toMatch(/Korea, North/);
+    expect(r.countries.CLA).toBe('Clandestine stations');
+    expect(r.targets.SAm).toBe('South America');
+    const rou = r.sites.filter((s) => s.country === 'ROU');
+    expect(rou.map((s) => s.code)).toEqual(['', 's']);
+    expect(r.sites.find((s) => s.country === 'ARG' && s.code === 'mp')?.name).toBe('Mar del Plata, Prov. Buenos Aires');
+  });
+
+  it('builds a normalised dataset, resolving sites and validity', () => {
+    const { rows } = parseEibiCsv(CSV);
+    expect(rows).toHaveLength(8);
+    const readme = parseEibiReadme(README);
+    const { data, stats } = buildFromEibi(rows, readme, {
+      season: seasonByCode('B26'),
+      generatedAt: '2026-12-18T00:00:00Z',
+      sources: [],
+    });
+    expect(stats.duplicates).toBe(1);
+    expect(stats.inactive).toBe(1);
+    expect(stats.outOfRange).toBe(1);
+    expect(data.entries).toHaveLength(5);
+
+    const rri = data.entries[0];
+    const site = data.sites[rri.siteId];
+    expect(site.country).toBe('D');
+    expect(site.name).toBe('Nauen');
+    expect(site.precision).toBe('site');
+
+    const vok = data.entries.find((e) => e.khz === 11735)!;
+    expect(data.sites[vok.siteId].name).toBe('Kujang');
+    expect(vok.lastHeard).toBe('2026-11');
+
+    const rhc = data.entries.find((e) => e.khz === 6000)!;
+    expect(data.sites[rhc.siteId].name).toBe('Bauta'); // single default site
+    expect(rhc.validFrom).toBe('2026-11-01');
+    expect(rhc.validTo).toBe('2027-02-28');
+
+    const tarma = data.entries.find((e) => e.khz === 4775)!;
+    expect(data.sites[tarma.siteId].name).toBe('Tarma');
+
+    const lol = data.entries.find((e) => e.khz === 5000)!;
+    expect(lol.category).toBe('time');
+    // ARG has two coded sites and no default: country-level approximation.
+    expect(data.sites[lol.siteId].precision).toBe('country');
+
+    // Round trip through the compact file format.
+    const back = decodeSchedule(JSON.parse(JSON.stringify(encodeSchedule(data))));
+    expect(back.entries).toEqual(data.entries);
+    expect(back.sites).toEqual(data.sites);
+  });
+});
+
+describe('classification', () => {
+  const cat = (name: string, lang = 'E', days = '') => classifyEntry(name, [lang], days).category;
+  it('keeps ordinary broadcasters', () => {
+    expect(cat('Radio Romania Int.', 'S')).toBe('broadcast');
+    expect(cat('KBS World Radio')).toBe('broadcast');
+    expect(cat('CNR5 Cross-Strait Radio', 'M')).toBe('broadcast');
+    expect(cat('China National Radio 1', 'M')).toBe('broadcast');
+    expect(cat('WWCR 2 Nashville, TN')).toBe('broadcast');
+    expect(cat('Radio Tarma', 'S')).toBe('broadcast');
+    expect(cat('Hope Radio 5')).toBe('broadcast');
+    // Real broadcasters whose names resemble coast stations.
+    expect(cat('Alcaravan Radio')).toBe('broadcast');
+    expect(cat('Radio Blacksmith Knoll', 'FI')).toBe('broadcast');
+  });
+  it('separates other signals', () => {
+    expect(cat('CNR1 Jammer/Firedrake', 'M')).toBe('jammer');
+    expect(cat('E11 Polish Spy Numbers')).toBe('numbers');
+    expect(cat('V07 Russian Spy Numbers', 'S')).toBe('numbers');
+    expect(cat('VMC Charleville Met Fax', '')).toBe('utility');
+    expect(cat('Ezeiza Volmet x01', 'S')).toBe('utility');
+    expect(cat('Gander Radio A')).toBe('utility');
+    expect(cat('CBM Magellanes Radio', 'S')).toBe('utility');
+    expect(cat('KPH Rio Vista, CA')).toBe('utility');
+    expect(cat('Piarco Radio CAR-B')).toBe('utility');
+    expect(cat('Hue Radio', 'VN')).toBe('utility');
+    expect(cat('Seychelles Control')).toBe('utility');
+    expect(cat('Some Station', 'E', 'USB')).toBe('utility');
+    expect(cat('WWV Colorado (m.ann.)')).toBe('time');
+    expect(cat('LOL Buenos Aires', '-TS')).toBe('time');
+    expect(cat('China Radio Int.DIGITAL', 'M')).toBe('digital');
+    expect(classifyEntry('China Radio Int.DIGITAL', ['M'], '').mode).toBe('DRM');
+    expect(cat('Various pirates')).toBe('pirate');
+  });
+});

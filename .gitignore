@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.cache/
+# Raw downloads used only during data processing. Never commit third-party raw files
+# whose redistribution terms are unclear (see THIRD_PARTY_NOTICES.md).
+data-raw/
+
+# TypeScript incremental build info
+*.tsbuildinfo

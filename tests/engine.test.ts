@@ -1,0 +1,134 @@
+/**
+ * End-to-end tests of the prediction host (schedule → propagation → ranking), using the real
+ * ionospheric coefficient files and hand-made schedules.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { SpaceWeatherSnapshot } from '../src/spaceweather';
+import { EngineHost } from '../src/worker/engine-host';
+import { dataset, entry } from './fixtures/dataset';
+
+const PUBLIC = join(__dirname, '..', 'public');
+function host(): EngineHost {
+  return new EngineHost(
+    async () => {
+      throw new Error('not used');
+    },
+    async (p) => {
+      const b = readFileSync(join(PUBLIC, p));
+      return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    },
+  );
+}
+const MDP = { lat: -38.0055, lon: -57.5426 };
+const sw: SpaceWeatherSnapshot = {
+  formatVersion: 1,
+  retrievedAt: '2026-12-15T00:00:00Z',
+  source: { name: 'test', url: '', license: '' },
+  observed: [],
+  predicted: [{ month: '2026-12', ssn: null, f107: 120 }],
+  kp: [],
+};
+
+const data = dataset([
+  // Romania → South America, evening in Argentina: a classic, normally good path at 9–12 MHz.
+  entry({ id: 0, khz: 9650, startMin: 22 * 60, endMin: 23 * 60, stationId: 1, siteId: 1, target: 'SAm' }),
+  // Buenos Aires domestic, 400 km away on 6 MHz.
+  entry({ id: 1, khz: 6060, startMin: 0, endMin: 1440, stationId: 0, siteId: 0, target: 'ARG' }),
+  // Same programme, frequency far above any MUF: must rank below its alternative.
+  entry({ id: 2, khz: 29500, startMin: 0, endMin: 1440, stationId: 0, siteId: 0, target: 'ARG' }),
+  // Unknown transmitter site.
+  entry({ id: 3, khz: 7300, startMin: 0, endMin: 1440, stationId: 1, siteId: -1, languages: ['E'] }),
+]);
+
+describe('prediction host', () => {
+  it('ranks the current transmissions with finite estimates', async () => {
+    const h = host();
+    h.setInputs(data, sw);
+    const r = await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx: MDP, noise: 'residential', includeOther: false });
+    expect(r.solar).toMatchObject({ basis: 'predicted-f107', f107: 120 });
+    const ids = r.programmes.map((p) => p.best.entryId);
+    expect(ids).toContain(0);
+    expect(ids).toContain(1);
+    for (const p of r.programmes) {
+      if (p.best.entryId === 3) continue;
+      expect(Number.isFinite(p.best.estimate!.snrDb)).toBe(true);
+      expect(p.best.estimate!.reliability).toBeGreaterThanOrEqual(0);
+      expect(p.best.estimate!.reliability).toBeLessThanOrEqual(1);
+    }
+    // Sorted by predicted SNR.
+    const snrs = r.programmes.map((p) => p.best.estimate?.snrDb ?? -Infinity);
+    expect([...snrs].sort((a, b) => b - a)).toEqual(snrs);
+  });
+
+  it('groups frequencies and prefers the one that propagates', async () => {
+    const h = host();
+    h.setInputs(data, sw);
+    const r = await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx: MDP, noise: 'residential', includeOther: false });
+    const p = r.programmes.find((x) => x.stationId === 0)!;
+    expect(p.best.khz).toBe(6060);
+    expect(p.alternatives.map((a) => a.khz)).toEqual([29500]);
+  });
+
+  it('keeps transmissions with unknown sites, without inventing an estimate', async () => {
+    const h = host();
+    h.setInputs(data, sw);
+    const r = await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential', includeOther: false });
+    const unknown = r.programmes.find((p) => p.best.entryId === 3)!;
+    expect(unknown.best.estimate).toBeNull();
+    expect(r.assumptions[3]).toBeUndefined();
+    expect(r.programmes.at(-1)!.best.entryId).toBe(3);
+  });
+
+  it('works for arbitrary coordinates: poles, antimeridian, open sea, antipodes', async () => {
+    const h = host();
+    h.setInputs(data, sw);
+    const places = [
+      { lat: 89.9, lon: 0 },
+      { lat: -89.9, lon: 120 },
+      { lat: -17.7, lon: 179.99 },
+      { lat: -17.7, lon: -179.99 },
+      { lat: -50, lon: -30 },
+      { lat: 34.62, lon: 121.64 }, // antipode of Buenos Aires
+    ];
+    for (const rx of places) {
+      const r = await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx, noise: 'quiet', includeOther: false });
+      for (const p of r.programmes) {
+        const e = p.best.estimate;
+        if (!e) continue;
+        expect(Number.isNaN(e.snrDb)).toBe(false);
+        expect(e.distanceKm).toBeGreaterThanOrEqual(0);
+        expect(e.distanceKm).toBeLessThanOrEqual(40100);
+      }
+    }
+  });
+
+  it('is more pessimistic in noisier environments', async () => {
+    const h = host();
+    h.setInputs(data, sw);
+    const snr = async (noise: 'quiet' | 'city') =>
+      (await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx: MDP, noise, includeOther: false })).programmes.find(
+        (p) => p.best.entryId === 1,
+      )!.best.estimate!.snrDb;
+    expect(await snr('quiet')).toBeGreaterThan(await snr('city'));
+  });
+
+  it('forecasts 24 hours with on-air flags', async () => {
+    const h = host();
+    h.setInputs(data, sw);
+    const f = await h.forecast({ type: 'forecast', reqId: 2, entryId: 0, fromMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential' });
+    expect(f.hours).toHaveLength(24);
+    expect(f.hours.filter((x) => x.onAir).map((x) => new Date(x.timeMs).getUTCHours())).toEqual([22]);
+    const none = await h.forecast({ type: 'forecast', reqId: 3, entryId: 3, fromMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential' });
+    expect(none.hours.every((x) => x.snrDb === null)).toBe(true);
+  });
+
+  it('runs without space-weather data, using the labelled assumption', async () => {
+    const h = host();
+    h.setInputs(data, null);
+    const r = await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx: MDP, noise: 'residential', includeOther: false });
+    expect(r.solar.basis).toBe('assumed');
+    expect(r.programmes.length).toBeGreaterThan(0);
+  });
+});

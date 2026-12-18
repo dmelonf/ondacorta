@@ -1,0 +1,82 @@
+/**
+ * Offline place search over the GeoNames index in public/geo (CC BY 4.0). Only the shard for the
+ * first two letters of the query is downloaded; queries never leave the device.
+ */
+import { DATA_PATHS } from '../config/app';
+import { normalizeForSearch, shardKeyFor } from './search-normalize';
+
+type Rec = [string, number, string, number, number, number];
+interface Shard {
+  recs: Rec[];
+  keys: [string, number][];
+}
+interface GeoIndex {
+  shards: string[];
+  admin1: string[];
+}
+
+export interface Place {
+  name: string;
+  admin1: string;
+  country: string; // ISO 3166-1 alpha-2
+  lat: number;
+  lon: number;
+  population: number;
+}
+
+const base = import.meta.env.BASE_URL;
+let indexPromise: Promise<GeoIndex> | null = null;
+const shardPromises = new Map<string, Promise<Shard | null>>();
+
+function loadIndex(): Promise<GeoIndex> {
+  indexPromise ??= fetch(base + DATA_PATHS.geoIndex).then((r) => {
+    if (!r.ok) throw new Error('index');
+    return r.json() as Promise<GeoIndex>;
+  });
+  return indexPromise;
+}
+
+function loadShard(key: string, index: GeoIndex): Promise<Shard | null> {
+  if (!index.shards.includes(key)) return Promise.resolve(null);
+  let p = shardPromises.get(key);
+  if (!p) {
+    p = fetch(base + DATA_PATHS.geoShard(key)).then((r) => (r.ok ? (r.json() as Promise<Shard>) : null));
+    shardPromises.set(key, p);
+  }
+  return p;
+}
+
+/** Places whose name (or a common alternate name) starts with the query, most populous first. */
+export async function searchPlaces(query: string, limit = 8): Promise<Place[]> {
+  const q = normalizeForSearch(query);
+  if (q.length < 2) return [];
+  const index = await loadIndex();
+  const shard = await loadShard(shardKeyFor(q), index);
+  if (!shard) return [];
+  // Keys are sorted: binary search for the first key >= q, then scan the prefix range.
+  let lo = 0;
+  let hi = shard.keys.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (shard.keys[mid][0] < q) lo = mid + 1;
+    else hi = mid;
+  }
+  const seen = new Set<number>();
+  const hits: Rec[] = [];
+  for (let i = lo; i < shard.keys.length && shard.keys[i][0].startsWith(q); i++) {
+    const id = shard.keys[i][1];
+    if (seen.has(id)) continue;
+    seen.add(id);
+    hits.push(shard.recs[id]);
+  }
+  const exact = (r: Rec) => (normalizeForSearch(r[0]) === q ? 1 : 0);
+  hits.sort((a, b) => exact(b) - exact(a) || b[5] - a[5]);
+  return hits.slice(0, limit).map((r) => ({
+    name: r[0],
+    admin1: r[1] >= 0 ? index.admin1[r[1]] ?? '' : '',
+    country: r[2],
+    lat: r[3],
+    lon: r[4],
+    population: r[5] * 1000,
+  }));
+}
