@@ -160,6 +160,38 @@ export function LocationDialog({
         )}
       </section>
 
+      {/* Right below the search: the picked place, its time zone and the buttons to use it. */}
+      {draft && tz && (
+        <section className="sheet-section" aria-live="polite">
+          <h3>{T.selectedPoint}</h3>
+          <p style={{ color: 'var(--md-on-surface)' }}>{draft.label}</p>
+          {tz.nautical || !tz.zone ? (
+            <div className="field">
+              <label htmlFor="tz">{T.timeZone}</label>
+              <select id="tz" value={manualZone} onChange={(e) => setManualZone(e.target.value)}>
+                {zoneChoices(tz.zone).map((z) => (
+                  <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>
+                ))}
+              </select>
+              <span className="hint">{T.timeZoneNone}</span>
+            </div>
+          ) : (
+            <p>
+              {T.timeZone}: {tz.zone.replace(/_/g, ' ')} <span className="hint">({T.timeZoneAuto})</span>
+            </p>
+          )}
+        </section>
+      )}
+
+      <div className="button-row sheet-section">
+        <button type="button" className="primary" disabled={!draft} onClick={confirm}>
+          {T.useThisPlace}
+        </button>
+        <button type="button" className="secondary" onClick={() => onSave(DEFAULT_LOCATION)}>
+          {T.restoreDefault}
+        </button>
+      </div>
+
       <section className="sheet-section">
         <button type="button" className="secondary" style={{ width: '100%' }} onClick={useGeolocation}>
           <Icon name="locate" /> {geoState === 'locating' ? T.locating : T.useMyLocation}
@@ -211,37 +243,6 @@ export function LocationDialog({
           </div>
         </details>
       </section>
-
-      {draft && tz && (
-        <section className="sheet-section" aria-live="polite">
-          <h3>{T.selectedPoint}</h3>
-          <p style={{ color: 'var(--md-on-surface)' }}>{draft.label}</p>
-          {tz.nautical || !tz.zone ? (
-            <div className="field">
-              <label htmlFor="tz">{T.timeZone}</label>
-              <select id="tz" value={manualZone} onChange={(e) => setManualZone(e.target.value)}>
-                {zoneChoices(tz.zone).map((z) => (
-                  <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>
-                ))}
-              </select>
-              <span className="hint">{T.timeZoneNone}</span>
-            </div>
-          ) : (
-            <p>
-              {T.timeZone}: {tz.zone.replace(/_/g, ' ')} <span className="hint">({T.timeZoneAuto})</span>
-            </p>
-          )}
-        </section>
-      )}
-
-      <div className="button-row">
-        <button type="button" className="primary" disabled={!draft} onClick={confirm}>
-          {T.useThisPlace}
-        </button>
-        <button type="button" className="secondary" onClick={() => onSave(DEFAULT_LOCATION)}>
-          {T.restoreDefault}
-        </button>
-      </div>
     </Sheet>
   );
 }
