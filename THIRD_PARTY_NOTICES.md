@@ -50,7 +50,8 @@ your use, ask EiBi or HFCC directly.
 ### NOAA SWPC
 
 Products used: `observed-solar-cycle-indices.json`, `predicted-solar-cycle.json`,
-`f107_cm_flux.json`, `noaa-planetary-k-index.json` from <https://services.swpc.noaa.gov/>.
+`f107_cm_flux.json`, `noaa-planetary-k-index-forecast.json` (with `noaa-planetary-k-index.json`
+as fallback) from <https://services.swpc.noaa.gov/>.
 Information produced by NOAA is in the public domain in the United States; NOAA requests
 acknowledgement, which the app gives.
 

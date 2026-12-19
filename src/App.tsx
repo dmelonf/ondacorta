@@ -14,7 +14,10 @@ import { StationCard } from './ui/StationCard';
 
 // The location dialog carries the time-zone boundary table and the place search; it is loaded
 // only when first needed, which keeps the first load light on old phones.
-/** NOAA G1 (minor geomagnetic storm) threshold. The model uses monthly medians, so storms are flagged, not modelled. */
+/**
+ * NOAA G1 (minor geomagnetic storm) threshold. The model uses monthly medians, so storms are
+ * flagged, not modelled: measured or estimated for the chosen time, or forecast by NOAA.
+ */
 const STORM_KP = 5;
 
 const LocationDialog = lazy(() => import('./ui/LocationDialog').then((m) => ({ default: m.LocationDialog })));
@@ -205,8 +208,10 @@ export default function App() {
               {busy ? ` · ${es.updating}` : ''}
             </p>
           )}
-          {laterMs === null && result && result.kp !== null && result.kp >= STORM_KP && (
-            <p className="notice storm">{es.stormNotice(formatDec1(result.kp))}</p>
+          {result && result.kp !== null && result.kp.kp >= STORM_KP && (
+            <p className="notice storm">
+              {(result.kp.kind === 'predicted' ? es.stormForecast : es.stormNotice)(formatDec1(result.kp.kp))}
+            </p>
           )}
         </section>
 

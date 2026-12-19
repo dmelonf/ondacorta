@@ -88,7 +88,10 @@ forces a season.
   - observed monthly indices;
   - predicted smoothed indices;
   - daily F10.7 with its 90-day mean;
-  - 3-hourly planetary Kp.
+  - 3-hourly planetary Kp with NOAA's forecast (`noaa-planetary-k-index-forecast.json`): the
+    last two days measured, NOAA's estimate for the rest of the current day and the forecast for
+    the next three days, each labelled. If that product fails, the measured-only Kp product is
+    used.
 - **Validation:** missing, negative or non-numeric values become `null`; nothing is filled in.
   If the solar-cycle files look wrong, the previous snapshot is kept and the failure is
   recorded.

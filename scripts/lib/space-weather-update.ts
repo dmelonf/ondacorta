@@ -4,7 +4,7 @@
  * Values that are missing, negative or non-numeric become null; nothing is filled in.
  */
 import type { DataMeta } from '../../src/data/meta';
-import type { SpaceWeatherSnapshot } from '../../src/spaceweather/index';
+import type { KpKind, SpaceWeatherSnapshot } from '../../src/spaceweather/index';
 
 export interface SwpcDocuments {
   observed: unknown;
@@ -17,26 +17,46 @@ const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFi
 const rows = (x: unknown): Record<string, unknown>[] =>
   Array.isArray(x) ? (x.filter((r) => r && typeof r === 'object' && !Array.isArray(r)) as Record<string, unknown>[]) : [];
 
-/** The Kp product is either an array of objects or (older format) rows with a header row. */
-export function parseKp(kp: unknown): { time: string; kp: number }[] {
-  const out: { time: string; kp: number }[] = [];
+type KpRow = SpaceWeatherSnapshot['kp'][number];
+
+const KP_KINDS: readonly unknown[] = ['observed', 'estimated', 'predicted'] satisfies KpKind[];
+const kpKind = (x: unknown): KpKind | undefined => (KP_KINDS.includes(x) ? (x as KpKind) : undefined);
+
+/**
+ * Kp rows from either NOAA product (the measured index, or the measured index with NOAA's
+ * estimate and 3-day forecast), as an array of objects or (older format) rows with a header row.
+ * The forecast product labels each row "observed", "estimated" or "predicted"; that label is kept.
+ */
+export function parseKp(kp: unknown): KpRow[] {
+  const out: KpRow[] = [];
   if (!Array.isArray(kp)) return out;
   for (const row of kp) {
     if (Array.isArray(row)) {
       const k = Number(row[1]);
       if (typeof row[0] === 'string' && row[1] !== null && row[1] !== '' && Number.isFinite(k)) {
-        out.push({ time: row[0].replace(' ', 'T'), kp: k });
+        const kind = kpKind(row[2]);
+        out.push({ time: row[0].replace(' ', 'T'), kp: k, ...(kind ? { kind } : {}) });
       }
     } else if (row && typeof row === 'object') {
       const r = row as Record<string, unknown>;
       const raw = r.Kp ?? r.kp_index ?? r.kp;
       const k = Number(raw);
       if (typeof r.time_tag === 'string' && raw !== null && raw !== undefined && Number.isFinite(k)) {
-        out.push({ time: r.time_tag, kp: k });
+        const kind = kpKind(r.observed);
+        out.push({ time: r.time_tag, kp: k, ...(kind ? { kind } : {}) });
       }
     }
   }
   return out;
+}
+
+/** Measured Kp older than this before the download is dropped; forecasts are all kept. */
+const KP_HISTORY_MS = 48 * 3600_000;
+
+function recentKp(rows: KpRow[], retrievedAt: string): KpRow[] {
+  const ret = Date.parse(retrievedAt);
+  if (!Number.isFinite(ret)) return rows.slice(-40);
+  return rows.filter((r) => Date.parse(r.time.endsWith('Z') ? r.time : `${r.time}Z`) >= ret - KP_HISTORY_MS);
 }
 
 export function buildSnapshot(docs: SwpcDocuments, retrievedAt: string): SpaceWeatherSnapshot {
@@ -62,7 +82,7 @@ export function buildSnapshot(docs: SwpcDocuments, retrievedAt: string): SpaceWe
     ...(daily && num(daily.flux) !== null
       ? { daily: { time: String(daily.time_tag), flux: num(daily.flux) as number, mean90: num(daily.ninety_day_mean) } }
       : {}),
-    kp: parseKp(docs.kp).slice(-16),
+    kp: recentKp(parseKp(docs.kp), retrievedAt),
   };
 }
 

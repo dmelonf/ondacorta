@@ -26,8 +26,20 @@ export interface SpaceWeatherSnapshot {
   predicted: { month: string; ssn: number | null; f107: number | null }[];
   /** Latest daily 10.7 cm flux and its 90-day mean. */
   daily?: { time: string; flux: number; mean90: number | null };
-  /** Planetary Kp index, 3-hour values, most recent last. */
-  kp: { time: string; kp: number }[];
+  /**
+   * Planetary Kp index, 3-hour values in time order; `time` is the start of the interval. Recent
+   * measured values, NOAA's estimate for the current interval and its forecast for the next
+   * three days. Snapshots written before forecasts were kept have no `kind` (all measured).
+   */
+  kp: { time: string; kp: number; kind?: KpKind }[];
+}
+
+/** How a Kp value was obtained, as NOAA SWPC labels it. */
+export type KpKind = 'observed' | 'estimated' | 'predicted';
+
+export interface KpValue {
+  kp: number;
+  kind: KpKind;
 }
 
 export type SolarBasis = 'observed-f107-90d' | 'predicted-f107' | 'observed-f107' | 'assumed';
@@ -111,15 +123,23 @@ export function solarIndexFor(date: Date, snap: SpaceWeatherSnapshot | null): So
   return { r12: ASSUMED_R12, f107: null, basis: 'assumed', month: null, stale: true };
 }
 
-/** Most recent Kp at or before the given time (null if none within 6 hours). */
-export function kpAt(date: Date, snap: SpaceWeatherSnapshot | null): number | null {
+const KP_INTERVAL_MS = 3 * 3600_000;
+
+/**
+ * Kp for the 3-hour interval containing the given time: measured, estimated or forecast. Without
+ * a value for that interval, the most recent value at or before it, if it is less than 6 hours
+ * old; otherwise null.
+ */
+export function kpAt(date: Date, snap: SpaceWeatherSnapshot | null): KpValue | null {
   if (!snap?.kp.length) return null;
-  let best: { time: string; kp: number } | null = null;
+  const now = date.getTime();
+  let best: SpaceWeatherSnapshot['kp'][number] | null = null;
   for (const k of snap.kp) {
     const t = Date.parse(k.time.endsWith('Z') ? k.time : `${k.time}Z`);
-    if (t <= date.getTime() && date.getTime() - t < 6 * 3600_000) best = k;
+    if (t <= now && now < t + KP_INTERVAL_MS) return { kp: k.kp, kind: k.kind ?? 'observed' };
+    if (t <= now && now - t < 6 * 3600_000) best = k;
   }
-  return best ? best.kp : null;
+  return best ? { kp: best.kp, kind: best.kind ?? 'observed' } : null;
 }
 
 function monthDiff(a: string, b: string): number {

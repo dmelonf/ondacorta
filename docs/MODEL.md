@@ -244,9 +244,13 @@ Order of preference (`src/spaceweather/index.ts`):
 3. mean of the last observed monthly F10.7 values;
 4. if nothing is available: **R12 = 50**, labelled as an assumption.
 
-The basis used is shown in "Datos técnicos". Kp is shown for information. When a recent Kp is
-at least 5 (NOAA G1), a storm notice is displayed. Storms are **not** modelled: VOACAP
-predicts monthly medians.
+The basis used is shown in "Datos técnicos". Kp is shown for information: the value for the
+3-hour interval of the chosen time, measured, estimated or forecast by NOAA (forecasts are
+marked "previsto"). Snapshots are refreshed once a day, and NOAA's forecast covers three days,
+so a value exists for "now" and for later times. When it is at least 5 (NOAA G1), a storm
+notice is displayed ("Hay una tormenta geomagnética en curso", or "Se pronostica…" for a
+forecast). Storms are **not** modelled: VOACAP predicts monthly medians, so the ranking and the
+estimates do not change.
 
 ## Validation
 

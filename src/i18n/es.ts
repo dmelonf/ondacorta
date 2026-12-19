@@ -50,6 +50,8 @@ export const es = {
   hideUnlikely: 'Ocultar las de recepción improbable',
   stormNotice: (kp: string) =>
     `Hay una tormenta geomagnética en curso (índice Kp ${kp}). La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
+  stormForecast: (kp: string) =>
+    `Se pronostica una tormenta geomagnética para esta hora (índice Kp previsto: ${kp}). La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
   clearSearch: 'Borrar búsqueda',
   copied: 'Frecuencia copiada',
   copyHint: 'Tocá la frecuencia para copiarla',
@@ -200,6 +202,7 @@ export const es = {
     sources: 'Fuentes',
     solar: 'Actividad solar usada en el cálculo',
     solarAssumed: 'Valor supuesto (sin datos recientes)',
+    kpPredicted: 'previsto',
     privacy:
       'Privacidad: no usamos cuentas, cookies de seguimiento ni analíticas. Tus preferencias se guardan solo en este dispositivo.',
     notices: 'Licencias y avisos completos (en inglés)',

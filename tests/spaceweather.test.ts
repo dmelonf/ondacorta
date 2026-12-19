@@ -57,9 +57,29 @@ describe('solar index', () => {
   });
 
   it('reports the latest Kp only when recent', () => {
-    expect(kpAt(new Date('2026-12-14T22:00:00Z'), snap())).toBe(4);
-    expect(kpAt(new Date('2026-12-14T19:00:00Z'), snap())).toBe(2.33);
+    expect(kpAt(new Date('2026-12-14T22:00:00Z'), snap())).toEqual({ kp: 4, kind: 'observed' });
+    expect(kpAt(new Date('2026-12-14T19:00:00Z'), snap())).toEqual({ kp: 2.33, kind: 'observed' });
+    // Old snapshots (no forecast): the last value still counts for up to 6 hours.
+    expect(kpAt(new Date('2026-12-15T02:00:00Z'), snap())).toEqual({ kp: 4, kind: 'observed' });
     expect(kpAt(new Date('2026-12-15T06:00:00Z'), snap())).toBeNull();
+  });
+
+  it('uses the Kp of the interval containing the time, including NOAA forecasts', () => {
+    const s = snap({
+      kp: [
+        { time: '2026-12-14T21:00:00', kp: 2, kind: 'observed' },
+        { time: '2026-12-15T00:00:00', kp: 3.67, kind: 'estimated' },
+        { time: '2026-12-15T03:00:00', kp: 5.33, kind: 'predicted' },
+        { time: '2026-12-15T06:00:00', kp: 4, kind: 'predicted' },
+      ],
+    });
+    expect(kpAt(new Date('2026-12-15T01:30:00Z'), s)).toEqual({ kp: 3.67, kind: 'estimated' });
+    expect(kpAt(new Date('2026-12-15T03:00:00Z'), s)).toEqual({ kp: 5.33, kind: 'predicted' });
+    expect(kpAt(new Date('2026-12-15T08:59:00Z'), s)).toEqual({ kp: 4, kind: 'predicted' });
+    // After the last forecast interval, a forecast stays valid for up to 6 hours, then nothing.
+    expect(kpAt(new Date('2026-12-15T11:00:00Z'), s)).toEqual({ kp: 4, kind: 'predicted' });
+    expect(kpAt(new Date('2026-12-15T12:00:00Z'), s)).toBeNull();
+    expect(kpAt(new Date('2026-12-14T20:00:00Z'), s)).toBeNull();
   });
 });
 
@@ -97,6 +117,38 @@ describe('space-weather update', () => {
       ]),
     ).toEqual([{ time: '2026-12-14T21:00:00.000', kp: 4 }]);
     expect(parseKp('nonsense')).toEqual([]);
+  });
+
+  it("keeps NOAA's measured, estimated and forecast labels", () => {
+    const rows = parseKp([
+      { time_tag: '2026-12-14T21:00:00', kp: 2.33, observed: 'observed', noaa_scale: null },
+      { time_tag: '2026-12-15T00:00:00', kp: 3, observed: 'estimated', noaa_scale: null },
+      { time_tag: '2026-12-15T03:00:00', kp: 5.33, observed: 'predicted', noaa_scale: 'G1' },
+      { time_tag: '2026-12-15T06:00:00', kp: 4, observed: 'something else', noaa_scale: null },
+    ]);
+    expect(rows).toEqual([
+      { time: '2026-12-14T21:00:00', kp: 2.33, kind: 'observed' },
+      { time: '2026-12-15T00:00:00', kp: 3, kind: 'estimated' },
+      { time: '2026-12-15T03:00:00', kp: 5.33, kind: 'predicted' },
+      { time: '2026-12-15T06:00:00', kp: 4 },
+    ]);
+    expect(
+      parseKp([
+        ['time_tag', 'kp', 'observed', 'noaa_scale'],
+        ['2026-12-15 03:00:00', '5.33', 'predicted', 'G1'],
+      ]),
+    ).toEqual([{ time: '2026-12-15T03:00:00', kp: 5.33, kind: 'predicted' }]);
+  });
+
+  it('keeps two days of measured Kp and the whole forecast', () => {
+    const kp = Array.from({ length: 30 }, (_, i) => ({
+      time_tag: new Date(Date.parse('2026-12-12T00:00:00Z') + i * 3 * 3600_000).toISOString().slice(0, 19),
+      kp: 1,
+      observed: i < 20 ? 'observed' : 'predicted',
+    }));
+    const s = buildSnapshot({ observed: Array.from({ length: 12 }, (_, i) => ({ 'time-tag': `2026-${i + 1}`, 'f10.7': 110 })), predicted: [{ 'time-tag': '2026-12', 'predicted_f10.7': 110 }], flux: [], kp }, '2026-12-14T12:00:00Z');
+    expect(s.kp[0].time).toBe('2026-12-12T12:00:00');
+    expect(s.kp.at(-1)).toEqual({ time: '2026-12-15T15:00:00', kp: 1, kind: 'predicted' });
   });
 
   it('records failures without losing the last successful update', () => {

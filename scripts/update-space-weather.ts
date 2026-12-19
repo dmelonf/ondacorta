@@ -6,7 +6,10 @@
  *   json/solar-cycle/observed-solar-cycle-indices.json  monthly observed SSN and F10.7
  *   json/solar-cycle/predicted-solar-cycle.json         predicted smoothed SSN and F10.7
  *   json/f107_cm_flux.json                              daily F10.7 with 90-day mean
- *   products/noaa-planetary-k-index.json                3-hourly planetary Kp
+ *   products/noaa-planetary-k-index-forecast.json       3-hourly planetary Kp: the last week
+ *                                                       measured, NOAA's estimate for the current
+ *                                                       interval and its 3-day forecast
+ *   products/noaa-planetary-k-index.json                measured Kp only (fallback)
  *
  * On failure the previous snapshot is kept and the failure is recorded in meta.json.
  * The parsing logic lives in scripts/lib/space-weather-update.ts (unit-tested).
@@ -37,7 +40,9 @@ async function main(): Promise<void> {
       getJson('json/solar-cycle/observed-solar-cycle-indices.json'),
       getJson('json/solar-cycle/predicted-solar-cycle.json'),
       getJson('json/f107_cm_flux.json').catch(() => []),
-      getJson('products/noaa-planetary-k-index.json').catch(() => []),
+      getJson('products/noaa-planetary-k-index-forecast.json')
+        .catch(() => getJson('products/noaa-planetary-k-index.json'))
+        .catch(() => []),
     ]);
     const snap = buildSnapshot({ observed, predicted, flux, kp }, now);
     mkdirSync(dirname(OUT), { recursive: true });

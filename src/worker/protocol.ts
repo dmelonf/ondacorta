@@ -1,7 +1,7 @@
 /** Messages exchanged between the UI and the prediction worker. */
 import type { NoiseEnvironment, QualityLevel } from '../propagation/reception';
 import type { Programme } from '../ranking/rank';
-import type { SolarIndex } from '../spaceweather';
+import type { KpValue, SolarIndex } from '../spaceweather';
 import type { AntennaModel, PowerAssumption } from '../propagation/antenna';
 
 export interface RankRequest {
@@ -44,7 +44,8 @@ export interface RankResponse {
   /** Assumptions per entry id used for the programmes above. */
   assumptions: Record<number, TransmissionAssumptions>;
   solar: SolarIndex;
-  kp: number | null;
+  /** Kp for the requested time (measured, estimated or forecast), if known. */
+  kp: KpValue | null;
   elapsedMs: number;
 }
 

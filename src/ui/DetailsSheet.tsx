@@ -371,7 +371,9 @@ export function DetailsSheet({
                       R12 ≈ {formatInt(rank.solar.r12)}
                       {rank.solar.f107 ? ` (flujo solar 10,7 cm: ${formatInt(rank.solar.f107)})` : ''}
                       {rank.solar.basis === 'assumed' ? ` · ${es.info.solarAssumed}` : ''}
-                      {rank.kp !== null ? ` · Kp ${formatDec1(rank.kp)}` : ''}
+                      {rank.kp !== null
+                        ? ` · Kp ${formatDec1(rank.kp.kp)}${rank.kp.kind === 'predicted' ? ` (${es.info.kpPredicted})` : ''}`
+                        : ''}
                     </dd>
                   </>
                 )}
