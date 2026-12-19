@@ -1,11 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { APP, INITIAL_VISIBLE, MORE_STEP, type ReceiverLocation } from './config/app';
+import { APP, INITIAL_VISIBLE, MORE_STEP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
 import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
 import { es } from './i18n/es';
 import { formatDec1, formatTime, relativeDayTime } from './i18n/format';
 import { countryName, isSpanish, languageList, stationDisplayName } from './i18n/names';
 import { normalizeForSearch } from './geo/search-normalize';
-import type { Programme } from './ranking/rank';
+import { sortProgrammes, switchingProgramme, type Programme } from './ranking/rank';
 import { loadSettings, saveSettings, type Settings } from './state/settings';
 import { DetailsSheet } from './ui/DetailsSheet';
 import { AdvancedSheet, InfoSheet, LaterSheet } from './ui/OtherSheets';
@@ -118,8 +118,7 @@ export default function App() {
     if (!result || !data) return { filtered: [], hiddenUnlikely: 0, uncertainCount: 0 };
     const q = normalizeForSearch(query);
     let hidden = 0;
-    const list = result.programmes.filter((p) => {
-      if (settings.language === 'es' && !isSpanish(p.languages)) return false;
+    const keep = (p: Programme): boolean => {
       if (q) {
         const st = data.stations[p.stationId];
         const hay = normalizeForSearch(
@@ -136,7 +135,17 @@ export default function App() {
         return false;
       }
       return true;
-    });
+    };
+    const list: Programme[] = [];
+    for (const p of result.programmes) {
+      // "En castellano": also programmes whose frequency switches to Spanish soon, shown on that frequency.
+      const view =
+        settings.language === 'es' && !isSpanish(p.languages)
+          ? switchingProgramme(p, isSpanish, result.timeMs, SWITCH_SOON_MIN * MINUTE)
+          : p;
+      if (view && keep(view)) list.push(view);
+    }
+    sortProgrammes(list);
     const uncertain = list.filter((p) => p.best.onAir !== 'scheduled' || !p.best.locationKnown).length;
     return { filtered: list, hiddenUnlikely: hidden, uncertainCount: uncertain };
   }, [result, data, query, settings.language, showUnlikely]);

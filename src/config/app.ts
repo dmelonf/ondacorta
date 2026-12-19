@@ -31,6 +31,12 @@ export const DEFAULT_LOCATION: ReceiverLocation = {
   timeZone: 'America/Argentina/Buenos_Aires',
 };
 
+/**
+ * With the "En castellano" filter, a programme in another language is listed too if one of its
+ * frequencies switches to Spanish within this many minutes (shown as "Cambia a castellano a las …").
+ */
+export const SWITCH_SOON_MIN = 60;
+
 /** How many programmes are shown before "Ver más emisoras". */
 export const INITIAL_VISIBLE = 12;
 export const MORE_STEP = 12;

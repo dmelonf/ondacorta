@@ -19,6 +19,10 @@ export const es = {
   untilMidnight: 'Hasta la medianoche',
   allDay: 'Las 24 horas',
   untilWeekday: (weekday: string, time: string) => `Hasta el ${weekday} a las ${time}`,
+  /** The station continues on the same frequency in another language: "Cambia a castellano a las 22:30". */
+  switchesTo: (language: string, when: string) => `Cambia a ${language} ${when}`,
+  atTime: (time: string) => `a las ${time}`,
+  atMidnight: 'a la medianoche',
   atToday: (time: string) => `hoy a las ${time}`,
   atTomorrow: (time: string) => `mañana a las ${time}`,
   atWeekday: (weekday: string, time: string) => `el ${weekday} a las ${time}`,
@@ -130,6 +134,10 @@ export const es = {
     scheduleNote: (place: string) => `Próximas 24 horas, en hora local de ${place}.`,
     scheduleTomorrow: 'mañana',
     scheduleNone: 'No hay más emisiones de este programa en las próximas 24 horas.',
+    languagesOn: (khz: string) => `Idiomas en ${khz} kHz`,
+    languagesNote: (place: string) =>
+      `Qué idioma transmite la emisora en esta frecuencia en las próximas 24 horas, en hora local de ${place}.`,
+    fromSite: (site: string) => `desde ${site}`,
     alternatives: 'Frecuencias de este programa',
     best: 'mejor recepción',
     transmitter: 'Transmisor',

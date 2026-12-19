@@ -7,6 +7,7 @@ import type { Category, ScheduleData, ScheduleEntry } from '../data/types';
 import { cachedDaySpec, isContinuous, occurrenceAt } from '../schedule/occurrence';
 import type { ReceptionEstimate } from '../propagation/reception';
 import { hiddenByDefault, listingFlags, locationUsable, onAirStatus, type OnAirStatus } from './certainty';
+import { nextLanguage, type LanguageSwitch } from './languages';
 
 export interface SelectOptions {
   time: Date;
@@ -24,6 +25,8 @@ export interface ActiveTransmission {
   startUtc: number;
   /** End of the continuous run on this frequency (ms), or null if it never stops. */
   endUtc: number | null;
+  /** The station continues on this frequency in another language at endUtc (see ./languages.ts). */
+  next: LanguageSwitch | null;
   onAir: OnAirStatus;
   /** False when the transmitter location is unknown, so no reception estimate is possible. */
   locationKnown: boolean;
@@ -55,10 +58,12 @@ export function activeTransmissions(data: ScheduleData, opts: SelectOptions): Ac
     const onAir = onAirStatus(e, opts.time, flags);
     const locationKnown = locationUsable(e.siteId >= 0 ? data.sites[e.siteId] : undefined);
     if (!opts.includeUncertain && hiddenByDefault(onAir, locationKnown)) continue;
+    const endUtc = extendRun(e, occ.end, runs.get(runKey(e)) ?? []);
     out.push({
       entry: e,
       startUtc: occ.start.getTime(),
-      endUtc: extendRun(e, occ.end, runs.get(runKey(e)) ?? []),
+      endUtc,
+      next: nextLanguage(data, e, endUtc),
       onAir,
       locationKnown,
     });
@@ -91,6 +96,7 @@ export interface RankedTransmission {
   khz: number;
   startUtc: number;
   endUtc: number | null;
+  next: LanguageSwitch | null;
   estimate: ReceptionEstimate | null;
   onAir: OnAirStatus;
   locationKnown: boolean;
@@ -120,10 +126,36 @@ export function toRanked(a: ActiveTransmission, estimate: ReceptionEstimate | nu
     khz: a.entry.khz,
     startUtc: a.startUtc,
     endUtc: a.endUtc,
+    next: a.next,
     estimate,
     onAir: a.onAir,
     locationKnown: a.locationKnown,
   };
+}
+
+function byScore(a: Programme, b: Programme): number {
+  return rankScore(b.best) - rankScore(a.best) || a.best.khz - b.best.khz;
+}
+
+/** Sort programmes as the list shows them: best predicted reception first. */
+export function sortProgrammes(list: Programme[]): Programme[] {
+  return list.sort(byScore);
+}
+
+/**
+ * For a language filter: the programme reduced to those of its frequencies on which the station
+ * switches to a wanted language within `withinMs` of `nowMs` (best reception first), or null if
+ * none does.
+ */
+export function switchingProgramme(
+  p: Programme,
+  wanted: (languages: string[]) => boolean,
+  nowMs: number,
+  withinMs: number,
+): Programme | null {
+  const hits = [p.best, ...p.alternatives].filter((t) => t.next && wanted(t.next.languages) && t.next.startUtc - nowMs <= withinMs);
+  if (!hits.length) return null;
+  return { ...p, best: hits[0], alternatives: hits.slice(1) };
 }
 
 /**
@@ -157,6 +189,5 @@ export function groupProgrammes(list: RankedTransmission[], data: ScheduleData):
       alternatives: sorted.slice(1),
     });
   }
-  programmes.sort((a, b) => rankScore(b.best) - rankScore(a.best) || a.best.khz - b.best.khz);
-  return programmes;
+  return sortProgrammes(programmes);
 }

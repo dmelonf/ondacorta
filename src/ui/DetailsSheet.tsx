@@ -9,6 +9,7 @@ import { countryName, languageList, stationDisplayName, targetName } from '../i1
 import type { NoiseEnvironment } from '../propagation/reception';
 import { QUALITY_THRESHOLDS_DB, SNR_DISPLAY_FLOOR_DB } from '../propagation/reception';
 import { listingFlags, locationUsable } from '../ranking/certainty';
+import { frequencyTimeline, hasLanguageChange } from '../ranking/languages';
 import type { Programme, RankedTransmission } from '../ranking/rank';
 import { isContinuous, occurrenceAt, occurrencesBetween } from '../schedule/occurrence';
 import type { ForecastHour, ForecastResponse, RankResponse } from '../worker/protocol';
@@ -109,6 +110,13 @@ export function DetailsSheet({
     return { continuous: [...continuous].sort((a, b) => a - b), rows: merged.slice(0, 40) };
   }, [programme, data, timeMs]);
 
+  /** Which language the station carries on the selected frequency over the next 24 hours. */
+  const languageRows = useMemo(() => {
+    if (!tx) return [];
+    const rows = frequencyTimeline(data, data.entries[tx.entryId], timeMs, 24);
+    return hasLanguageChange(rows) ? rows.slice(0, 40) : [];
+  }, [tx, data, timeMs]);
+
   if (!programme || !station || !tx || !entry) return <Sheet open={false} title="" onClose={onClose}>{null}</Sheet>;
 
   const name = stationDisplayName(station.name);
@@ -175,6 +183,41 @@ export function DetailsSheet({
         </section>
       )}
 
+      {languageRows.length > 0 && (
+        <section className="sheet-section">
+          <h3>{D.languagesOn(formatKhz(tx.khz))}</h3>
+          <ul className="schedule-list">
+            {languageRows.map((r) => {
+              const tomorrow = dayOffset(r.start, timeMs, tz) > 0;
+              const wholeWindow = r.start <= timeMs && r.end >= timeMs + 24 * 3600_000;
+              const otherSite = r.siteId !== entry.siteId && r.siteId >= 0 ? data.sites[r.siteId]?.name : undefined;
+              const status = !r.locationKnown
+                ? es.locationUnknown
+                : r.onAir === 'irregular'
+                  ? es.irregular
+                  : r.onAir === 'scheduled'
+                    ? null
+                    : es.unconfirmed;
+              return (
+                <li key={`${r.start}-${r.entryId}`} className={r.start <= timeMs && timeMs < r.end ? 'on-air' : undefined}>
+                  {wholeWindow ? (
+                    es.allDay
+                  ) : (
+                    <>
+                      {tomorrow && <span className="schedule-day">{D.scheduleTomorrow} </span>}
+                      {formatTime(r.start, tz)}–{formatTime(r.end, tz)}
+                    </>
+                  )}{' '}
+                  · {languageList(r.languages, data.languages) || '—'}
+                  {otherSite ? ` (${D.fromSite(otherSite)})` : ''}
+                  {status && <span className="status-tag"> · {status}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="map-caption">{D.languagesNote(location.label)}</p>
+        </section>
+      )}
       <section className="sheet-section">
         <h3>{D.scheduleAll}</h3>
         <ul className="schedule-list">

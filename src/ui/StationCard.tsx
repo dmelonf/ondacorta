@@ -2,7 +2,7 @@ import { memo } from 'react';
 import type { ScheduleData } from '../data/types';
 import { flagForItu } from '../data/codes/countries';
 import { es } from '../i18n/es';
-import { endLabel, formatKhz } from '../i18n/format';
+import { endLabel, formatKhz, switchLabel } from '../i18n/format';
 import { countryName, languageList, stationDisplayName } from '../i18n/names';
 import type { Programme } from '../ranking/rank';
 import { Icon, SignalBars, qualityText } from './primitives';
@@ -27,7 +27,10 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
   const name = stationDisplayName(station.name);
   const quality = best.estimate?.quality ?? null;
   const langs = languageList(programme.languages, data.languages);
-  const end = endLabel(best.endUtc, nowMs, timeZone);
+  // When the station continues on this frequency in another language, say so instead of the end time.
+  const end = best.next
+    ? switchLabel(languageList(best.next.languages, data.languages, true), best.next.startUtc, nowMs, timeZone)
+    : endLabel(best.endUtc, nowMs, timeZone);
   const alts = programme.alternatives.length;
 
   return (
@@ -73,7 +76,7 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
           </span>
           {langs && <span>{langs}</span>}
           {/* Separators are drawn by CSS (.sep::before) and hidden at the start of a wrapped line. */}
-          <span className={langs ? 'sep' : undefined}>{end}</span>
+          <span className={[langs ? 'sep' : '', best.next ? 'switch' : ''].join(' ').trim() || undefined}>{end}</span>
           {(best.onAir !== 'scheduled' || !best.locationKnown) && (
             <span className="sep status-tag">
               {!best.locationKnown ? es.locationUnknown : best.onAir === 'irregular' ? es.irregular : es.unconfirmed}

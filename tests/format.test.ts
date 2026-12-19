@@ -11,8 +11,10 @@ import {
   localDateParts,
   meterBand,
   relativeDayTime,
+  switchLabel,
   zonedTimeToUtc,
 } from '../src/i18n/format';
+import { languageList } from '../src/i18n/names';
 
 const AR = 'America/Argentina/Buenos_Aires';
 const ms = (iso: string) => Date.parse(iso);
@@ -63,6 +65,27 @@ describe('local time', () => {
     // Ends exactly at local midnight; and a midnight crossing in local time but not in UTC.
     expect(endLabel(ms('2026-12-19T03:00:00Z'), ms('2026-12-19T01:30:00Z'), AR)).toBe('Hasta la medianoche');
     expect(endLabel(ms('2026-12-19T04:00:00Z'), ms('2026-12-19T01:30:00Z'), AR)).toBe('Hasta mañana a las 01:00');
+  });
+
+  it('describes a change of language on the same frequency', () => {
+    const now = ms('2026-12-18T20:00:00Z'); // 17:00 in Argentina
+    expect(switchLabel('castellano', ms('2026-12-18T21:30:00Z'), now, AR)).toBe('Cambia a castellano a las 18:30');
+    expect(switchLabel('castellano', ms('2026-12-19T03:00:00Z'), ms('2026-12-19T01:30:00Z'), AR)).toBe(
+      'Cambia a castellano a la medianoche',
+    );
+    expect(switchLabel('inglés', ms('2026-12-19T04:00:00Z'), ms('2026-12-19T01:30:00Z'), AR)).toBe(
+      'Cambia a inglés mañana a las 01:00',
+    );
+  });
+
+  it('names languages at the start and in the middle of a sentence', () => {
+    const table = {};
+    expect(languageList(['S'], table)).toBe('Castellano');
+    expect(languageList(['S'], table, true)).toBe('castellano');
+    expect(languageList(['E', 'F'], table)).toBe('Inglés y francés');
+    expect(languageList(['F', 'E'], table)).toBe('Francés e inglés');
+    expect(languageList(['A', 'HI'], table, true)).toBe('árabe e hindi');
+    expect(languageList(['S', 'YUN'], table)).toBe('Castellano y lenguas de Yunnan');
   });
 
   it('describes later listening times', () => {

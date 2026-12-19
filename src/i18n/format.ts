@@ -117,6 +117,19 @@ export function endLabel(endUtc: number | null, nowMs: number, tz: string): stri
   return es.untilWeekday(weekday(endUtc, tz), hhmm);
 }
 
+/**
+ * A language change on the same frequency: "Cambia a castellano a las 22:30", "… a la medianoche",
+ * "… mañana a las 00:30", "… el sábado a las 10:00". `language` is already mid-sentence case.
+ */
+export function switchLabel(language: string, startUtc: number, nowMs: number, tz: string): string {
+  const days = dayNumber(startUtc, tz) - dayNumber(nowMs, tz);
+  const hhmm = formatTime(startUtc, tz);
+  if (days <= 0) return es.switchesTo(language, es.atTime(hhmm));
+  if (days === 1 && hhmm === '00:00') return es.switchesTo(language, es.atMidnight);
+  if (days === 1) return es.switchesTo(language, es.atTomorrow(hhmm));
+  return es.switchesTo(language, es.atWeekday(weekday(startUtc, tz), hhmm));
+}
+
 /** "hoy a las 22:00" / "mañana a las 07:00" relative to now, in the location's time zone. */
 export function relativeDayTime(ms: number, nowMs: number, tz: string): string {
   const days = dayNumber(ms, tz) - dayNumber(nowMs, tz);

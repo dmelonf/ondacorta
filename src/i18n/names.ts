@@ -72,14 +72,26 @@ export function languageName(code: string, info?: LanguageInfo): string {
   return code;
 }
 
-/** "Inglés y francés", "Castellano, quechua y aimara". */
-export function languageList(codes: string[], table: Record<string, LanguageInfo>): string {
+function lowerFirst(s: string): string {
+  return s ? s.charAt(0).toLocaleLowerCase(LOCALE) + s.slice(1) : s;
+}
+
+/**
+ * "Inglés y francés", "Castellano, quechua y aimara", "Francés e inglés"; with `midSentence`,
+ * "inglés y francés".
+ * Only the first letter of each name is lowered, so names such as "Lenguas de Yunnan" keep their
+ * proper nouns.
+ */
+export function languageList(codes: string[], table: Record<string, LanguageInfo>, midSentence = false): string {
   const names = codes.map((c, i) => {
     const n = languageName(c, table[c]);
-    return i === 0 ? n : n.toLocaleLowerCase(LOCALE);
+    return i === 0 && !midSentence ? n : lowerFirst(n);
   });
   if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+  const last = names[names.length - 1];
+  // "y" becomes "e" before an /i/ sound: "francés e inglés", "árabe e hindi" (but "y hielo").
+  const and = /^(i|hi(?!e))/i.test(last) ? 'e' : 'y';
+  return `${names.slice(0, -1).join(', ')} ${and} ${last}`;
 }
 
 export function isSpanish(codes: string[]): boolean {

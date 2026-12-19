@@ -142,13 +142,14 @@ schedule stops, re-enable it in the Actions tab.
 |---|---|
 | `tests/schedule.test.ts` | Day rules, midnight crossing, validity dates, seasons |
 | `tests/eibi.test.ts` | EiBi parsing, site resolution and precision, season-only entries, classification, file round trip |
-| `tests/ranking.test.ts` | Selection, run extension, grouping, ranking; irregular, unconfirmed and unknown-site listings; contradictions inside the schedule |
+| `tests/ranking.test.ts` | Selection, run extension, grouping, ranking; irregular, unconfirmed and unknown-site listings; contradictions inside the schedule; language changes on one frequency and the "En castellano" filter |
 | `tests/availability.test.ts` | Path availability (MUFday), ITU-R P.533 above-the-MUF loss, tonight's distribution, power uncertainty |
 | `tests/engine.test.ts` | End to end with the real coefficients (poles, antimeridian, sea, antipodes, no space-weather data) |
 | `tests/propagation/voacap.test.ts` | Engine against VOACAP/DVOACAP reference output |
+| `tests/propagation/voacapl.test.ts` | Engine against the original VOACAP 16.1207 (voacapl) on 16 circuits |
 | `tests/spaceweather.test.ts` | R12 conversion, fallbacks, Kp, update parsing |
 | `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data |
-| `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" labels |
+| `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline |
 | `tests/antenna.test.ts` | Antenna assumptions and power ranges |
 | `tests/settings.test.ts` | Stored preferences and validation |

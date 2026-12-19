@@ -4,14 +4,17 @@
  *   npx tsx scripts/rank-cli.ts                          # Mar del Plata, now
  *   npx tsx scripts/rank-cli.ts --lat 52.5 --lon 13.4 --time 2026-12-18T20:00:00Z --top 30 --es
  *   npx tsx scripts/rank-cli.ts --uncertain     # also irregular, unconfirmed and unknown-site listings
+ *   npx tsx scripts/rank-cli.ts --lat 49.4 --lon 8.67 --tz Europe/Berlin   # times of language switches in that zone
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_LOCATION } from '../src/config/app';
+import { DEFAULT_LOCATION, SWITCH_SOON_MIN } from '../src/config/app';
 import { flagForItu } from '../src/data/codes/countries';
-import { languageList, stationDisplayName } from '../src/i18n/names';
+import { switchLabel } from '../src/i18n/format';
+import { isSpanish, languageList, stationDisplayName } from '../src/i18n/names';
 import type { NoiseEnvironment } from '../src/propagation/reception';
+import { sortProgrammes, switchingProgramme } from '../src/ranking/rank';
 import { EngineHost } from '../src/worker/engine-host';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +37,7 @@ async function main() {
   const time = arg('time') ? Date.parse(arg('time')!) : Date.now();
   const top = Number(arg('top') ?? 25);
   const noise = (arg('noise') ?? 'residential') as NoiseEnvironment;
+  const tz = arg('tz') ?? (arg('lat') ? 'UTC' : DEFAULT_LOCATION.timeZone);
   const res = await host.rank({
     type: 'rank',
     reqId: 1,
@@ -49,7 +53,15 @@ async function main() {
       `${res.programmes.length} programmes  ${res.elapsedMs.toFixed(0)} ms`,
   );
   let list = res.programmes;
-  if (process.argv.includes('--es')) list = list.filter((p) => p.languages.includes('S'));
+  // Same rule as the app's "En castellano" filter (src/App.tsx).
+  if (process.argv.includes('--es')) {
+    list = sortProgrammes(
+      list.flatMap((p) => {
+        const v = isSpanish(p.languages) ? p : switchingProgramme(p, isSpanish, time, SWITCH_SOON_MIN * 60_000);
+        return v ? [v] : [];
+      }),
+    );
+  }
   for (const p of list.slice(0, top)) {
     const st = data.stations[p.stationId];
     const e = p.best.estimate;
@@ -68,6 +80,7 @@ async function main() {
         languageList(p.languages, data.languages),
         p.best.onAir !== 'scheduled' ? `[${p.best.onAir}]` : '',
         p.best.locationKnown ? '' : '[site unknown]',
+        p.best.next ? `→ ${switchLabel(languageList(p.best.next.languages, data.languages, true), p.best.next.startUtc, time, tz)}` : '',
       ].join('  '),
     );
   }

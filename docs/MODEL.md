@@ -35,6 +35,17 @@ TypeScript port of VOACAP via DVOACAP) is documented in
 5. **Group and rank.** Simultaneous transmissions of the same station in the same language form
    one programme, and its best frequency is shown first. Programmes are sorted by tonight's
    predicted median SNR. **Distance is never a ranking criterion.**
+6. **Language changes** (`src/ranking/languages.ts`). EiBi lists each time slot with its
+   language, and many stations run several languages back to back on one frequency. If the
+   station continues on the same frequency in another language when the current run ends (at
+   once or within 5 minutes), the card says so ("Cambia a castellano a las 22:30") instead of
+   "Hasta las 22:30". The following slot is taken on the actual date, so weekday-dependent
+   schedules are respected; a slot from the same transmitter site is preferred; nothing is
+   announced if the candidates disagree or if the following slot would itself be hidden
+   (irregular, unconfirmed, unknown site). The details sheet lists the languages on the
+   selected frequency for the next 24 hours, with uncertain slots labelled. With the
+   "En castellano" filter, a programme in another language is listed too if one of its
+   frequencies switches to Spanish within 60 minutes (`SWITCH_SOON_MIN`), shown on that frequency.
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour and noise setting. A full ranking of the ~8,000-entry schedule takes about 50–100 ms on

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ReceptionEstimate } from '../src/propagation/reception';
 import { listingFlags } from '../src/ranking/certainty';
-import { activeTransmissions, groupProgrammes, rankScore, toRanked } from '../src/ranking/rank';
+import { frequencyTimeline, hasLanguageChange } from '../src/ranking/languages';
+import { activeTransmissions, groupProgrammes, rankScore, switchingProgramme, toRanked } from '../src/ranking/rank';
 import { dataset, entry } from './fixtures/dataset';
 
 const at = (iso: string) => new Date(iso);
@@ -203,5 +204,153 @@ describe('grouping and ranking', () => {
   it('puts transmissions without an estimate (unknown site) last', () => {
     expect(programmes.at(-1)!.best.entryId).toBe(5);
     expect(rankScore(programmes.at(-1)!.best)).toBeLessThan(-1e6);
+  });
+});
+
+describe('language changes on one frequency', () => {
+  // 2026-12-18 is a Friday. Times below are UTC.
+  const next = (d: ReturnType<typeof dataset>, iso: string, id = 0) =>
+    activeTransmissions(d, { time: at(iso), includeOther: false }).find((a) => a.entry.id === id)?.next ?? null;
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  it('announces the next language when the station continues on the same frequency', () => {
+    const d = dataset([
+      entry({ id: 0, khz: 7305, startMin: 23 * 60, endMin: 0, languages: ['P'] }), // 2300-2400
+      entry({ id: 1, khz: 7305, startMin: 0, endMin: 30 }), // 0000-0030, Spanish
+      entry({ id: 2, khz: 9500, startMin: 0, endMin: 30, languages: ['E'] }), // other frequency
+    ]);
+    const n = next(d, '2026-12-18T23:10:00Z')!;
+    expect(n.languages).toEqual(['S']);
+    expect(iso(n.startUtc)).toBe('2026-12-19T00:00:00.000Z'); // across midnight
+    expect(next(d, '2026-12-19T00:10:00Z', 1)).toBeNull(); // nothing follows
+  });
+
+  it('follows a run in the same language to its end first', () => {
+    const d = dataset([
+      entry({ id: 0, khz: 9710, startMin: 600, endMin: 660, languages: ['P'] }),
+      entry({ id: 1, khz: 9710, startMin: 660, endMin: 720, languages: ['P'] }),
+      entry({ id: 2, khz: 9710, startMin: 720, endMin: 780 }),
+    ]);
+    const n = next(d, '2026-12-18T10:30:00Z')!;
+    expect(iso(n.startUtc)).toBe('2026-12-18T12:00:00.000Z');
+    expect(n.entryId).toBe(2);
+  });
+
+  it('counts a pause of a few minutes as a change, a longer break not', () => {
+    const withGap = (gap: number) =>
+      dataset([
+        entry({ id: 0, khz: 6050, startMin: 600, endMin: 660, languages: ['Q'] }),
+        entry({ id: 1, khz: 6050, startMin: 660 + gap, endMin: 720 }),
+      ]);
+    expect(iso(next(withGap(3), '2026-12-18T10:30:00Z')!.startUtc)).toBe('2026-12-18T11:03:00.000Z');
+    expect(next(withGap(15), '2026-12-18T10:30:00Z')).toBeNull();
+  });
+
+  it('uses the actual weekday of the following slot', () => {
+    const d = dataset([
+      entry({ id: 0, khz: 9690, startMin: 22 * 60, endMin: 23 * 60 }),
+      entry({ id: 1, khz: 9690, startMin: 23 * 60, endMin: 0, languages: ['E'], days: 'Fr' }),
+      entry({ id: 2, khz: 9690, startMin: 23 * 60, endMin: 0, languages: ['F'], days: 'Sa' }),
+    ]);
+    expect(next(d, '2026-12-18T22:30:00Z')!.languages).toEqual(['E']); // Friday
+    expect(next(d, '2026-12-19T22:30:00Z')!.languages).toEqual(['F']); // Saturday
+    expect(next(d, '2026-12-20T22:30:00Z')).toBeNull(); // Sunday: nothing follows
+  });
+
+  it('prefers the slot from the same transmitter site', () => {
+    const rows = [
+      entry({ id: 0, khz: 5990, startMin: 23 * 60, endMin: 0, languages: ['E'] }),
+      entry({ id: 1, khz: 5990, startMin: 0, endMin: 60, languages: ['R'], siteId: 1 }),
+      entry({ id: 2, khz: 5990, startMin: 0, endMin: 60, siteId: 0 }),
+    ];
+    expect(next(dataset(rows), '2026-12-18T23:30:00Z')!.languages).toEqual(['S']);
+    // Without a slot from the same site, the other site's slot is the one that follows.
+    expect(next(dataset(rows.slice(0, 2)), '2026-12-18T23:30:00Z')!.languages).toEqual(['R']);
+  });
+
+  it('says nothing when the following language is ambiguous or the same', () => {
+    const ambiguous = dataset([
+      entry({ id: 0, khz: 7570, startMin: 600, endMin: 660, languages: ['E'] }),
+      entry({ id: 1, khz: 7570, startMin: 660, endMin: 720 }),
+      entry({ id: 2, khz: 7570, startMin: 660, endMin: 720, languages: ['F'] }),
+    ]);
+    expect(next(ambiguous, '2026-12-18T10:30:00Z')).toBeNull();
+    const same = dataset([
+      entry({ id: 0, khz: 7570, startMin: 600, endMin: 660 }),
+      entry({ id: 1, khz: 7570, startMin: 662, endMin: 720 }), // same language after a short pause
+    ]);
+    expect(next(same, '2026-12-18T10:30:00Z')).toBeNull();
+  });
+
+  it('does not announce a slot that would be hidden by default', () => {
+    const d = (follow: Partial<Parameters<typeof entry>[0]>) =>
+      dataset([
+        entry({ id: 0, khz: 7570, startMin: 600, endMin: 660, languages: ['E'] }),
+        entry({ id: 1, khz: 7570, startMin: 660, endMin: 720, ...follow }),
+      ]);
+    expect(next(d({}), '2026-12-18T10:30:00Z')).not.toBeNull();
+    expect(next(d({ days: 'irr' }), '2026-12-18T10:30:00Z')).toBeNull();
+    expect(next(d({ lastHeard: '2022-12' }), '2026-12-18T10:30:00Z')).toBeNull();
+  });
+
+  it('has nothing to announce for a 24-hour service', () => {
+    const d = dataset([entry({ id: 0, khz: 6000, startMin: 0, endMin: 1440 })]);
+    expect(next(d, '2026-12-18T12:00:00Z')).toBeNull();
+  });
+});
+
+describe('language timeline of one frequency', () => {
+  const d = dataset([
+    entry({ id: 0, khz: 9835, startMin: 20 * 60, endMin: 21 * 60, languages: ['E'] }),
+    entry({ id: 1, khz: 9835, startMin: 21 * 60, endMin: 21 * 60 + 30 }),
+    entry({ id: 2, khz: 9835, startMin: 21 * 60 + 30, endMin: 22 * 60 }), // merged with 1
+    entry({ id: 3, khz: 9835, startMin: 22 * 60, endMin: 23 * 60, languages: ['F'], days: 'Fr' }),
+    entry({ id: 4, khz: 9835, startMin: 23 * 60, endMin: 0, languages: ['D'], days: 'irr' }),
+    entry({ id: 5, khz: 9835, startMin: 12 * 60, endMin: 13 * 60, stationId: 1 }), // other station
+    entry({ id: 6, khz: 9840, startMin: 12 * 60, endMin: 13 * 60 }), // other frequency
+  ]);
+  const hhmm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+
+  it('lists the languages of the next 24 hours, merging back-to-back slots', () => {
+    const rows = frequencyTimeline(d, d.entries[0], at('2026-12-18T20:30:00Z').getTime(), 24);
+    expect(rows.map((r) => `${hhmm(r.start)}-${hhmm(r.end)} ${r.languages.join(',')} ${r.onAir}`)).toEqual([
+      '20:00-21:00 E scheduled', // in progress
+      '21:00-22:00 S scheduled',
+      '22:00-23:00 F scheduled', // Friday only
+      '23:00-00:00 D irregular',
+      '20:00-21:00 E scheduled', // Saturday, still inside the 24 hours
+    ]);
+    expect(hasLanguageChange(rows)).toBe(true);
+  });
+
+  it('reports no change for a frequency with a single language', () => {
+    const one = dataset([entry({ id: 0, khz: 6000, startMin: 600, endMin: 720 }), entry({ id: 1, khz: 6000, startMin: 1200, endMin: 1260 })]);
+    expect(hasLanguageChange(frequencyTimeline(one, one.entries[0], at('2026-12-18T10:30:00Z').getTime()))).toBe(false);
+  });
+});
+
+describe('language filter and switching programmes', () => {
+  const d = dataset([
+    entry({ id: 0, khz: 7305, startMin: 22 * 60, endMin: 22 * 60 + 30, languages: ['P'] }),
+    entry({ id: 1, khz: 7305, startMin: 22 * 60 + 30, endMin: 23 * 60 }),
+    entry({ id: 2, khz: 9645, startMin: 22 * 60, endMin: 23 * 60, languages: ['P'] }), // stays Portuguese
+  ]);
+  const ranked = activeTransmissions(d, { time: at('2026-12-18T22:10:00Z'), includeOther: false }).map((a) =>
+    toRanked(a, est(a.entry.id === 2 ? 30 : 20)),
+  );
+  const [portuguese] = groupProgrammes(ranked, d);
+  const now = at('2026-12-18T22:10:00Z').getTime();
+  const spanish = (codes: string[]) => codes.includes('S');
+
+  it('shows the programme on the frequency that switches, if the switch is soon', () => {
+    expect(portuguese.best.khz).toBe(9645); // better reception, but it stays Portuguese
+    const view = switchingProgramme(portuguese, spanish, now, 60 * 60_000)!;
+    expect(view.best.khz).toBe(7305);
+    expect(view.alternatives).toEqual([]);
+    expect(new Date(view.best.next!.startUtc).toISOString()).toBe('2026-12-18T22:30:00.000Z');
+  });
+
+  it('leaves it out if the switch is too far ahead', () => {
+    expect(switchingProgramme(portuguese, spanish, now, 10 * 60_000)).toBeNull();
   });
 });

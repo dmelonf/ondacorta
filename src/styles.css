@@ -197,6 +197,8 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 .card .meta { column-gap: 12px; overflow: hidden; }
 .sep { position: relative; white-space: nowrap; }
 .sep::before { content: '·'; position: absolute; left: -8px; color: var(--md-outline); }
+/* "Cambia a … a las …" can be long: let it wrap instead of being clipped on narrow screens. */
+.meta .switch { white-space: normal; }
 .more-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-left: 56px; min-height: 40px; }
 .alt-hint { color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; min-width: 0; white-space: nowrap; }
 .more-link {
