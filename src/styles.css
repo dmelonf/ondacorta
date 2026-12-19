@@ -285,18 +285,20 @@ dialog.sheet[open] { animation: sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
 .button-row > * { flex: 1 1 200px; }
 
 /* M3 filled text field */
-.field { display: grid; gap: 4px; }
+.field { display: grid; gap: 4px; min-width: 0; align-content: start; }
 .field label { font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); font-weight: 500; }
 .field input, .field select {
   min-height: 56px; padding: 0 16px; border-radius: 4px 4px 0 0; border: 0; border-bottom: 1px solid var(--md-on-surface-variant);
   background: var(--md-surface-container-highest); color: var(--md-on-surface); font-size: 16px;
+  /* Fill the column: an input's intrinsic width (~20 characters) would overflow two columns on a phone. */
+  width: 100%; min-width: 0;
 }
 .field input:focus, .field select:focus { outline: none; border-bottom: 2px solid var(--md-primary); }
 .field .search input { padding-left: 52px; width: 100%; border-radius: 28px; border: 0; background: var(--md-surface-container-high); }
 .field .search input:focus { outline: 2px solid var(--md-primary); outline-offset: 0; border: 0; }
 .field .hint { font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); }
 .field .error { font-size: 12px; color: var(--md-error); }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
 /* M3 one/two-line list for search results */
 .results { list-style: none; margin: 8px -16px 0; padding: 0; }
