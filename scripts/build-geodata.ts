@@ -9,6 +9,8 @@
  *
  * Sources:
  *   GeoNames cities1000 + admin1CodesASCII (https://www.geonames.org/, CC BY 4.0)
+ *   GeoNames country dumps (EXTRA_COUNTRIES): every populated place of those countries, also the
+ *     small towns and places without a recorded population that cities1000 leaves out
  *   Natural Earth land polygons via the world-atlas package (public domain data, ISC package)
  *
  * Run:  npm run data:geo   (downloads GeoNames into data-raw/geonames/ if missing)
@@ -19,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
-import { normalizeForSearch, shardKeyFor } from '../src/geo/search-normalize';
+import { normalizeForSearch, searchKeys, shardKeyFor } from '../src/geo/search-normalize';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = join(ROOT, 'data-raw/geonames');
@@ -35,6 +37,16 @@ async function download(name: string): Promise<void> {
   writeFileSync(target, Buffer.from(await res.arrayBuffer()));
 }
 
+/**
+ * Countries whose full GeoNames dump is added: the app's main audience. cities1000 lists only places
+ * with more than 1000 inhabitants (or a recorded population at all), which leaves out towns such as
+ * Purmamarca, Uspallata or Villa Pehuenia.
+ */
+const EXTRA_COUNTRIES = ['AR'];
+
+/** Populated-place codes left out of the country dumps: abandoned, historical, destroyed, and sections of a place. */
+const SKIP_FEATURE_CODES = new Set(['PPLQ', 'PPLH', 'PPLW', 'PPLCH', 'PPLX']);
+
 /** Latin-script check for alternate names (keeps the index small and useful in Spanish). */
 const LATIN = /^[\p{Script=Latin}\s'’.\-()]+$/u;
 
@@ -43,6 +55,14 @@ async function main(): Promise<void> {
   await download('admin1CodesASCII.txt');
   if (!existsSync(join(RAW, 'cities1000.txt'))) {
     execFileSync('unzip', ['-o', '-q', join(RAW, 'cities1000.zip'), '-d', RAW]);
+  }
+  for (const cc of EXTRA_COUNTRIES) {
+    await download(`${cc}.zip`);
+    const dir = join(RAW, cc.toLowerCase());
+    if (!existsSync(join(dir, `${cc}.txt`))) {
+      mkdirSync(dir, { recursive: true });
+      execFileSync('unzip', ['-o', '-q', join(RAW, `${cc}.zip`), '-d', dir]);
+    }
   }
 
   // admin1: "AR.07\tBuenos Aires\tBuenos Aires\t3435907"
@@ -77,15 +97,18 @@ async function main(): Promise<void> {
   };
 
   let count = 0;
-  for (const line of readFileSync(join(RAW, 'cities1000.txt'), 'utf8').split('\n')) {
-    const f = line.split('\t');
-    if (f.length < 19) continue;
-    const [, name, ascii, alternates, latS, lonS, , , cc, , a1] = f;
+  const seen = new Set<string>();
+  /** One GeoNames row (same columns in cities1000 and the country dumps). */
+  const addPlace = (f: string[]) => {
+    const [id, name, ascii, alternates, latS, lonS, , , cc, , a1] = f;
+    if (seen.has(id)) return;
+    seen.add(id);
     const pop = Number(f[14]) || 0;
     const lat = Math.round(Number(latS) * 100) / 100;
     const lon = Math.round(Number(lonS) * 100) / 100;
     const rec: Rec = [name, adminId(`${cc}.${a1}`), cc, lat, lon, Math.round(pop / 1000)];
-    const keys = new Set<string>([normalizeForSearch(name), normalizeForSearch(ascii)]);
+    // Whole name and every tail starting at a later word ("bariloche" for San Carlos de Bariloche).
+    const keys = new Set<string>([...searchKeys(name), ...searchKeys(ascii)]);
     if (pop >= 300_000 && alternates) {
       for (const alt of alternates.split(',').slice(0, 200)) {
         if (alt.length >= 3 && LATIN.test(alt)) keys.add(normalizeForSearch(alt));
@@ -95,6 +118,17 @@ async function main(): Promise<void> {
     for (const k of keys) if (k) add(k, rec);
     if (!centers[cc] || pop > centers[cc].pop) centers[cc] = { pop, lat, lon };
     count++;
+  };
+  for (const line of readFileSync(join(RAW, 'cities1000.txt'), 'utf8').split('\n')) {
+    const f = line.split('\t');
+    if (f.length >= 19) addPlace(f);
+  }
+  for (const cc of EXTRA_COUNTRIES) {
+    for (const line of readFileSync(join(RAW, cc.toLowerCase(), `${cc}.txt`), 'utf8').split('\n')) {
+      const f = line.split('\t');
+      // Feature class P (populated place), column 7; code in column 8.
+      if (f.length >= 19 && f[6] === 'P' && !SKIP_FEATURE_CODES.has(f[7])) addPlace(f);
+    }
   }
 
   mkdirSync(OUT, { recursive: true });

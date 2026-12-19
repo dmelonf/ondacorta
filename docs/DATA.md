@@ -96,17 +96,24 @@ forces a season.
 
 ## Place search (GeoNames)
 
-`scripts/build-geodata.ts` downloads `cities1000.zip` and `admin1CodesASCII.txt` into
-`data-raw/geonames/` (git-ignored) and writes:
+`scripts/build-geodata.ts` downloads `cities1000.zip`, `admin1CodesASCII.txt` and the full
+dump of each country in `EXTRA_COUNTRIES` (currently `AR.zip`) into `data-raw/geonames/`
+(git-ignored) and writes:
 
 - `public/geo/cities-<k>.json`:
-  - one shard per two-letter prefix of the normalised name (accents removed, lower case);
+  - places: all of `cities1000` (more than 1000 inhabitants), plus every populated place of
+    Argentina, including small towns without a recorded population (Purmamarca, Uspallata,
+    Villa Pehuenia…). Abandoned, historical and destroyed places and sections of places are
+    left out. About 186,000 places;
+  - one shard per two-letter prefix of the search key (accents removed, lower case);
   - records: name, administrative division, country, coordinates, population;
-  - a sorted key list for prefix search, with the alternate Latin names of large places
-    (≥ 300,000 inhabitants).
+  - a sorted key list for prefix search. Each name is indexed from its start and from the start
+    of every later word that is not a linking word, so "Bariloche" finds San Carlos de
+    Bariloche and "Carlos Paz" finds Villa Carlos Paz. The alternate Latin names of large
+    places (≥ 300,000 inhabitants) are indexed too.
 
-  The largest shard is about 200 KB gzipped, and only the shard for what the user types is
-  loaded.
+  Results: exact names first, then by population. The largest shard ("sa") is about 270 KB
+  gzipped, and only the shard for what the user types is loaded.
 - `public/geo/index.json`: the list of shards.
 - `public/geo/world.json`: Natural Earth 1:50m land as a single SVG path (0.1° precision, about
   130 KB gzipped), loaded only when a map is shown.

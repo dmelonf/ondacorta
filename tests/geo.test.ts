@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { searchPlaces } from '../src/geo/place-search';
+import { searchKeys } from '../src/geo/search-normalize';
 import {
   bearingDiff,
   destination,
@@ -65,5 +68,46 @@ describe('geodesy', () => {
   it('measures bearing differences across north', () => {
     expect(bearingDiff(350, 10)).toBe(20);
     expect(bearingDiff(10, 190)).toBe(180);
+  });
+});
+
+describe('place search', () => {
+  it('indexes every word of a name, except linking words and numbers', () => {
+    expect(searchKeys('San Carlos de Bariloche')).toEqual(['san carlos de bariloche', 'carlos de bariloche', 'bariloche']);
+    expect(searchKeys('Villa Carlos Paz')).toEqual(['villa carlos paz', 'carlos paz', 'paz']);
+    expect(searchKeys('25 de Mayo')).toEqual(['25 de mayo', 'mayo']);
+    expect(searchKeys('Río Gallegos')).toEqual(['rio gallegos', 'gallegos']);
+  });
+
+  describe('with the published index (public/geo)', () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      try {
+        const text = readFileSync(`public/${String(url).replace(/^\/?/, '')}`, 'utf8');
+        return { ok: true, json: async () => JSON.parse(text) };
+      } catch {
+        return { ok: false, json: async () => null };
+      }
+    });
+    const first = async (q: string) => (await searchPlaces(q))[0];
+
+    it('finds places by a later word of their name', async () => {
+      expect((await first('Bariloche')).name).toBe('San Carlos de Bariloche');
+      expect((await first('Jujuy')).name).toBe('San Salvador de Jujuy');
+      expect((await first('Carlos Paz')).name).toBe('Villa Carlos Paz');
+    });
+
+    it('finds small Argentine towns missing from cities1000', async () => {
+      for (const town of ['Purmamarca', 'Uspallata', 'Villa Pehuenia', 'Caviahue', 'Epuyén']) {
+        const hit = await first(town);
+        expect(hit?.country, town).toBe('AR');
+      }
+    });
+
+    it('still puts the place with exactly that name first', async () => {
+      expect(await first('Mar del Plata')).toMatchObject({ name: 'Mar del Plata', country: 'AR' });
+      expect(await first('Ushuaia')).toMatchObject({ name: 'Ushuaia', country: 'AR' });
+      expect(await first('Heidelberg')).toMatchObject({ name: 'Heidelberg', country: 'DE' });
+      expect(await first('Madrid')).toMatchObject({ name: 'Madrid', country: 'ES' });
+    });
   });
 });

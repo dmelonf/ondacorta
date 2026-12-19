@@ -46,7 +46,10 @@ function loadShard(key: string, index: GeoIndex): Promise<Shard | null> {
   return p;
 }
 
-/** Places whose name (or a common alternate name) starts with the query, most populous first. */
+/**
+ * Places with a name word (or a common alternate name) that starts with the query: "bariloche" finds
+ * San Carlos de Bariloche. Exact names first, then most populous first.
+ */
 export async function searchPlaces(query: string, limit = 8): Promise<Place[]> {
   const q = normalizeForSearch(query);
   if (q.length < 2) return [];
@@ -69,8 +72,11 @@ export async function searchPlaces(query: string, limit = 8): Promise<Place[]> {
     seen.add(id);
     hits.push(shard.recs[id]);
   }
+  // Exact name first, then by population; among equally small places, names that start with the
+  // query before names that only contain a word starting with it.
   const exact = (r: Rec) => (normalizeForSearch(r[0]) === q ? 1 : 0);
-  hits.sort((a, b) => exact(b) - exact(a) || b[5] - a[5]);
+  const starts = (r: Rec) => (normalizeForSearch(r[0]).startsWith(q) ? 1 : 0);
+  hits.sort((a, b) => exact(b) - exact(a) || b[5] - a[5] || starts(b) - starts(a));
   return hits.slice(0, limit).map((r) => ({
     name: r[0],
     admin1: r[1] >= 0 ? index.admin1[r[1]] ?? '' : '',

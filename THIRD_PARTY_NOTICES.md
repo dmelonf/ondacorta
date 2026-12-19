@@ -17,7 +17,7 @@ Last reviewed: 2026-12-19.
 | Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
 | VOACAP reference values for tests | `tests/fixtures/voacap-sampleio.json` | DVOACAP `SampleIO` | MIT |
 | VOACAP reference values for tests | `tests/fixtures/voacapl-reference.json` | Output of voacapl 0.7.5 (the VOACAP Fortran program for Linux/macOS, J. A. Watson — <https://github.com/jawatson/voacapl>, commit `c12a98b348c39f36f2659b8b3aa97b86284c8a1d`) for circuits defined in `scripts/voacapl-reference.ts`. The program itself is not included. | VOACAP: U.S. Government work, not subject to copyright in the U.S. (NTIA/ITS disclaimer below); voacapl changes: CC0 |
-| Place names for the location search | `public/geo/cities-*.json`, `public/geo/index.json`, `src/data/codes/country-centers.json` (processed) | GeoNames — <https://www.geonames.org/> (`cities1000`, `admin1CodesASCII`) | CC BY 4.0 |
+| Place names for the location search | `public/geo/cities-*.json`, `public/geo/index.json`, `src/data/codes/country-centers.json` (processed) | GeoNames — <https://www.geonames.org/> (`cities1000`, `admin1CodesASCII`, country dump `AR`) | CC BY 4.0 |
 | World land outlines | `public/geo/world.json` (processed) | Natural Earth 1:50m land, via the `world-atlas` package | Natural Earth: public domain; `world-atlas`: ISC |
 | Time-zone boundaries | bundled from `@photostructure/tz-lookup` | tz-lookup, data from timezone-boundary-builder | Package: CC0-1.0; boundary data derived from OpenStreetMap (ODbL) |
 | Country-flag font | bundled from `country-flag-emoji-polyfill` | Twemoji Country Flags | Code: MIT (© 2022 TalkJS); flag artwork: Twemoji © Twitter, CC BY 4.0 |
@@ -102,9 +102,10 @@ by NTIA/ITS for the Voice of America (a U.S. Government work), and contain the C
 
 Data from GeoNames (<https://www.geonames.org/>), licensed under the Creative Commons
 Attribution 4.0 License (<https://creativecommons.org/licenses/by/4.0/>). **Changes made:**
-places of at least 1000 inhabitants only; reduced to name, ASCII name, a few alternate Latin
+places of at least 1000 inhabitants, plus all populated places of Argentina except abandoned,
+historical and destroyed ones and sections of places; reduced to name, ASCII name, a few alternate Latin
 names of large places, first-level administrative division, country, coordinates and
-population; split into search shards; the most populous place of each country is used as an
+population; split into search shards, indexed by every word of the name; the most populous place of each country is used as an
 approximate country location when a schedule gives no transmitter site.
 
 ### OpenStreetMap / timezone-boundary-builder (ODbL)

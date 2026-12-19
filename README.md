@@ -150,7 +150,7 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/spaceweather.test.ts` | R12 conversion, fallbacks, Kp, update parsing |
 | `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data |
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
-| `tests/geo.test.ts` | Distances, bearings, great circles, dateline |
+| `tests/geo.test.ts` | Distances, bearings, great circles, dateline; place search (word matching, small Argentine towns) |
 | `tests/antenna.test.ts` | Antenna assumptions and power ranges |
 | `tests/settings.test.ts` | Stored preferences and validation |
 
