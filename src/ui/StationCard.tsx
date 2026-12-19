@@ -76,7 +76,7 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
           </span>
           {langs && <span>{langs}</span>}
           {/* Separators are drawn by CSS (.sep::before) and hidden at the start of a wrapped line. */}
-          <span className={[langs ? 'sep' : '', best.next ? 'switch' : ''].join(' ').trim() || undefined}>{end}</span>
+          <span className={[langs ? 'sep' : '', best.next ? 'lang-change' : ''].join(' ').trim() || undefined}>{end}</span>
           {(best.onAir !== 'scheduled' || !best.locationKnown) && (
             <span className="sep status-tag">
               {!best.locationKnown ? es.locationUnknown : best.onAir === 'irregular' ? es.irregular : es.unconfirmed}
