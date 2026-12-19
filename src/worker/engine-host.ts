@@ -164,16 +164,34 @@ export class EngineHost {
     };
   }
 
+  /**
+   * 24 hourly predictions for one frequency of a programme.
+   *
+   * An hour counts as on air when any entry of the same station, frequency and language(s) covers
+   * its middle, the same rule the station card uses to follow back-to-back entries (EiBi often
+   * splits one broadcast into several slots, sometimes from different transmitter sites). That
+   * hour's prediction comes from the entry on air: the selected one if it is, otherwise one from
+   * the same site, otherwise one with a known site. Off-air hours use the selected entry, to show
+   * how the frequency would be heard if it were on air.
+   */
   async forecast(req: ForecastRequest): Promise<ForecastResponse> {
     const data = this.data;
     if (!data) throw new Error('not initialised');
     const e = data.entries[req.entryId];
-    const as = this.assumptionsFor(e);
+    const langs = e.languages.join(',');
+    const programme = data.entries.filter(
+      (s) => s.stationId === e.stationId && s.khz === e.khz && s.languages.join(',') === langs,
+    );
     const first = Math.floor(req.fromMs / HOUR) * HOUR;
     const hours: ForecastHour[] = [];
     for (let i = 0; i < 24; i++) {
       const t = new Date(first + i * HOUR + HOUR / 2);
-      const onAir = occurrenceAt(e, t) !== null;
+      const onAirNow = programme.filter((s) => occurrenceAt(s, t) !== null);
+      const src = onAirNow.includes(e)
+        ? e
+        : (onAirNow.find((s) => s.siteId === e.siteId) ?? onAirNow.find((s) => this.assumptionsFor(s)) ?? onAirNow[0] ?? e);
+      const onAir = onAirNow.length > 0;
+      const as = this.assumptionsFor(src);
       if (!as) {
         hours.push({ timeMs: first + i * HOUR, onAir, snrDb: null, quality: null });
         continue;
@@ -182,7 +200,7 @@ export class EngineHost {
       await this.ensureMonth(month);
       const solar = solarIndexFor(t, this.spaceWeather);
       const utcHour = t.getUTCHours() + 0.5;
-      const ref = this.reference(e.siteId, req.rx, month, solar.r12, utcHour, [e.khz / 1000], req.noise);
+      const ref = this.reference(src.siteId, req.rx, month, solar.r12, utcHour, [e.khz / 1000], req.noise);
       const est = estimateFromReference(ref, e.khz / 1000, as.antenna, as.power);
       hours.push({
         timeMs: first + i * HOUR,

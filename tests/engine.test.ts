@@ -140,6 +140,24 @@ describe('prediction host', () => {
     expect(none.hours.every((x) => x.snrDb === null)).toBe(true);
   });
 
+  it('counts the following slots of the same programme as on air in the forecast', async () => {
+    // One programme split into two EiBi slots from different sites, then another language.
+    const split = dataset([
+      entry({ id: 0, khz: 9650, startMin: 21 * 60, endMin: 22 * 60, stationId: 1, siteId: 1 }),
+      entry({ id: 1, khz: 9650, startMin: 22 * 60, endMin: 23 * 60, stationId: 1, siteId: 0 }),
+      entry({ id: 2, khz: 9650, startMin: 23 * 60, endMin: 24 * 60, stationId: 1, siteId: 1, languages: ['E'] }),
+    ]);
+    const h = host();
+    h.setInputs(split, sw);
+    const req = { type: 'forecast' as const, fromMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential' as const };
+    const f = await h.forecast({ ...req, reqId: 1, entryId: 0 });
+    expect(f.hours.filter((x) => x.onAir).map((x) => new Date(x.timeMs).getUTCHours())).toEqual([21, 22]);
+    // The 22 UTC hour is predicted from the second slot's transmitter (Buenos Aires, not Romania).
+    const second = await h.forecast({ ...req, reqId: 2, entryId: 1 });
+    expect(f.hours[10].snrDb).toBe(second.hours[10].snrDb);
+    expect(f.hours[10].snrDb).not.toBe(f.hours[9].snrDb);
+  });
+
   it('runs without space-weather data, using the labelled assumption', async () => {
     const h = host();
     h.setInputs(data, null);

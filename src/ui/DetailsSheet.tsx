@@ -178,7 +178,7 @@ export function DetailsSheet({
       {tx.locationKnown && (
         <section className="sheet-section">
           <h3>{D.forecast}</h3>
-          <Forecast hours={forecast} tz={tz} nowMs={timeMs} />
+          <Forecast hours={forecast} tz={tz} nowMs={timeMs} otherLanguages={languageRows.length > 0} />
           <p className="map-caption">{D.forecastHint}</p>
         </section>
       )}
@@ -400,7 +400,18 @@ export function DetailsSheet({
   );
 }
 
-function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: string; nowMs: number }) {
+function Forecast({
+  hours,
+  tz,
+  nowMs,
+  otherLanguages,
+}: {
+  hours: ForecastHour[] | null;
+  tz: string;
+  nowMs: number;
+  /** The station also uses this frequency for other languages in the coming 24 hours. */
+  otherLanguages: boolean;
+}) {
   if (!hours) return <div className="progress" role="progressbar" aria-label={es.loading} />;
   if (!hours.length) return <p>—</p>;
   const h = (snr: number | null) => (snr === null ? 3 : Math.max(3, Math.min(84, ((snr + 3) / 48) * 84)));
@@ -414,7 +425,7 @@ function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: stri
               nowMs >= x.timeMs && nowMs < x.timeMs + 3600_000 ? 'now' : ''
             }`}
             style={{ height: h(x.snrDb) }}
-            title={`${formatTime(x.timeMs, tz)} · ${x.onAir ? qualityText(x.quality) : 'fuera del aire'}`}
+            title={`${formatTime(x.timeMs, tz)} · ${x.onAir ? qualityText(x.quality) : es.details.forecastOffTitle}`}
           />
         ))}
       </div>
@@ -423,6 +434,11 @@ function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: stri
           <span key={x.timeMs}>{formatTime(x.timeMs, tz)}</span>
         ))}
       </div>
+      <ul className="forecast-legend">
+        <li><i className="on" />{es.details.forecastOn}</li>
+        <li><i className="weak" />{es.details.forecastWeak}</li>
+        <li><i />{otherLanguages ? es.details.forecastOffOrOther : es.details.forecastOff}</li>
+      </ul>
     </div>
   );
 }
