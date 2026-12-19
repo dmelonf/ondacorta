@@ -70,7 +70,14 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 
 /* ── Top app bar ────────────────────────────────────────── */
 .topbar { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
-.brand { display: flex; align-items: center; gap: 12px; color: var(--md-on-surface); text-decoration: none; }
+/* The logo is as tall as the "O" of the name: the cap height (1cap; 15.5px in the usual system
+   fonts at 22px, for browsers without the unit) plus the small overshoot of round letters above
+   the cap height and below the baseline (about 0.017em each). */
+.brand { display: flex; align-items: baseline; gap: 12px; font-size: 22px; color: var(--md-on-surface); text-decoration: none; }
+.brand-logo {
+  height: 16.25px; height: calc(1cap + 0.034em); width: auto; aspect-ratio: 27.6 / 12.3;
+  position: relative; top: 0.017em; overflow: visible; flex: none;
+}
 .brand-name { font-size: 22px; line-height: 28px; font-weight: 400; }
 .icon-button {
   width: 48px; height: 48px; display: inline-grid; place-items: center; margin-right: -8px;

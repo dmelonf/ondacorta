@@ -171,7 +171,7 @@ export default function App() {
       <header>
         <div className="topbar">
           <a className="brand" href={import.meta.env.BASE_URL} aria-label={APP.name}>
-            <Logo />
+            <Logo wordmark />
             <span className="brand-name">{APP.name}</span>
           </a>
           <button type="button" className="icon-button" onClick={() => setSheet('info')} aria-label={es.info.button}>

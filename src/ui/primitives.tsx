@@ -2,10 +2,16 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { es } from '../i18n/es';
 import { qualityBars, type QualityLevel } from '../propagation/reception';
 
-/** Original logo: two ionospheric hops over the curve of the Earth. */
-export function Logo({ size = 30 }: { size?: number }) {
+/**
+ * Original logo: two ionospheric hops over the curve of the Earth.
+ *
+ * As a square icon by default. With `wordmark`, the view box is cropped to the drawing itself
+ * (strokes included) and CSS sizes it to the capital letters of the name next to it.
+ */
+export function Logo({ size = 30, wordmark = false }: { size?: number; wordmark?: boolean }) {
+  const box = wordmark ? { className: 'brand-logo', viewBox: '2.2 14 27.6 12.3' } : { width: size, height: size, viewBox: '0 0 32 32' };
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <svg {...box} aria-hidden="true">
       <path d="M3 25.5 Q16 20.5 29 25.5" fill="none" stroke="#80d5ca" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
       <path d="M6 23.6 Q10.5 7 15.6 22.3 Q20.7 7 25.8 23.6" fill="none" stroke="#e2e2e9" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx="6" cy="23.6" r="2" fill="#80d5ca" />
