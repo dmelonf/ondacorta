@@ -11,7 +11,7 @@ import {
   localDateParts,
   meterBand,
   relativeDayTime,
-  stormAheadLabel,
+  stormLabel,
   switchLabel,
   zonedTimeToUtc,
 } from '../src/i18n/format';
@@ -45,19 +45,37 @@ describe('storm notice', () => {
   const BER = 'Europe/Berlin';
   const now = ms('2026-12-20T12:48:00Z'); // Sunday 13:48 in Heidelberg
   const tail = '. En esas horas la recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.';
+  const ahead = (start: string, end: string | null, maxKp: number) =>
+    stormLabel({ kind: 'ahead', startMs: ms(start), endMs: end ? ms(end) : null, maxKp }, now, BER);
   it('says when a forecast storm starts and ends, relative to the chosen day', () => {
-    expect(stormAheadLabel(ms('2026-12-20T18:00:00Z'), ms('2026-12-21T06:00:00Z'), 5, now, BER)).toBe(
+    expect(ahead('2026-12-20T18:00:00Z', '2026-12-21T06:00:00Z', 5)).toBe(
       `Se pronostica una tormenta geomagnética desde las 19:00 hasta mañana a las 07:00 (índice Kp previsto: hasta 5,0)${tail}`,
     );
-    expect(stormAheadLabel(ms('2026-12-20T18:00:00Z'), ms('2026-12-20T23:00:00Z'), 4.67, now, BER)).toContain(
+    expect(ahead('2026-12-20T18:00:00Z', '2026-12-20T23:00:00Z', 4.67)).toContain(
       'desde las 19:00 hasta la medianoche (índice Kp previsto: hasta 4,7)',
     );
-    expect(stormAheadLabel(ms('2026-12-20T23:00:00Z'), ms('2026-12-22T02:00:00Z'), 6, now, BER)).toContain(
-      'desde la medianoche hasta el martes a las 03:00',
-    );
+    expect(ahead('2026-12-20T23:00:00Z', '2026-12-22T02:00:00Z', 6)).toContain('desde la medianoche hasta el martes a las 03:00');
     // Lasting until the end of NOAA's forecast: no end time.
-    expect(stormAheadLabel(ms('2026-12-21T09:00:00Z'), null, 5.33, now, BER)).toBe(
+    expect(ahead('2026-12-21T09:00:00Z', null, 5.33)).toBe(
       `Se pronostica una tormenta geomagnética desde mañana a las 10:00 (índice Kp previsto: hasta 5,3)${tail}`,
+    );
+  });
+
+  it('says until when a storm at the chosen time lasts', () => {
+    const t = ms('2026-12-20T18:30:00Z'); // 19:30 in Heidelberg
+    const rest = '. La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.';
+    const end = ms('2026-12-21T06:00:00Z');
+    expect(stormLabel({ kind: 'now', kp: { kp: 4.67, kind: 'predicted' }, endMs: end, maxKp: 5 }, t, BER)).toBe(
+      `Se pronostica una tormenta geomagnética hasta mañana a las 07:00 (índice Kp previsto: hasta 5,0)${rest}`,
+    );
+    expect(stormLabel({ kind: 'now', kp: { kp: 5.33, kind: 'estimated' }, endMs: ms('2026-12-20T21:00:00Z'), maxKp: 5.33 }, t, BER)).toBe(
+      `Hay una tormenta geomagnética en curso (índice Kp 5,3); se pronostica que siga hasta las 22:00${rest}`,
+    );
+    expect(stormLabel({ kind: 'now', kp: { kp: 5, kind: 'observed' }, endMs: null, maxKp: 5 }, t, BER)).toBe(
+      `Hay una tormenta geomagnética en curso (índice Kp 5,0)${rest}`,
+    );
+    expect(stormLabel({ kind: 'now', kp: { kp: 6, kind: 'predicted' }, endMs: null, maxKp: 6 }, t, BER)).toBe(
+      `Se pronostica una tormenta geomagnética para esta hora (índice Kp previsto: hasta 6,0)${rest}`,
     );
   });
 });

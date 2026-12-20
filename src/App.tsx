@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { APP, INITIAL_VISIBLE, MORE_STEP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
 import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
 import { es } from './i18n/es';
-import { formatDec1, formatTime, relativeDayTime, stormAheadLabel } from './i18n/format';
+import { formatTime, relativeDayTime, stormLabel } from './i18n/format';
 import { countryName, isSpanish, languageList, stationDisplayName } from './i18n/names';
 import { normalizeForSearch } from './geo/search-normalize';
 import { sortProgrammes, switchingProgramme, type Programme } from './ranking/rank';
@@ -203,13 +203,7 @@ export default function App() {
             </p>
           )}
           {/* Storms are flagged, not modelled: the model predicts monthly medians (see STORM_MIN_KP). */}
-          {result?.storm && (
-            <p className="notice storm">
-              {result.storm.kind === 'now'
-                ? (result.storm.kp.kind === 'predicted' ? es.stormForecast : es.stormNotice)(formatDec1(result.storm.kp.kp))
-                : stormAheadLabel(result.storm.startMs, result.storm.endMs, result.storm.maxKp, result.timeMs, loc.timeZone)}
-            </p>
-          )}
+          {result?.storm && <p className="notice storm">{stormLabel(result.storm, result.timeMs, loc.timeZone)}</p>}
         </section>
 
         <div className="filters">

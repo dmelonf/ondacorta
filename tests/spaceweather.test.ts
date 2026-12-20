@@ -106,7 +106,21 @@ describe('solar index', () => {
       endMs: Date.parse('2026-12-21T06:00:00Z'),
       maxKp: 5,
     });
-    expect(at('2026-12-20T19:00:00Z')).toEqual({ kind: 'now', kp: { kp: 4.67, kind: 'predicted' } });
+    expect(at('2026-12-20T19:00:00Z')).toEqual({
+      kind: 'now',
+      kp: { kp: 4.67, kind: 'predicted' },
+      endMs: Date.parse('2026-12-21T06:00:00Z'),
+      maxKp: 5,
+    });
+    // From the chosen time on: the 5.0 interval is over by 01:00 UTC.
+    expect(at('2026-12-21T01:00:00Z')).toMatchObject({ kind: 'now', endMs: Date.parse('2026-12-21T06:00:00Z'), maxKp: 4.67 });
+    // An older value still counts for up to 6 hours, but then no end is known.
+    expect(stormNotice(new Date('2026-12-15T02:00:00Z'), snap({ kp: [{ time: '2026-12-14T21:00:00', kp: 5 }] }), 4.5, 24 * 3600_000)).toEqual({
+      kind: 'now',
+      kp: { kp: 5, kind: 'observed' },
+      endMs: null,
+      maxKp: 5,
+    });
     // Kp 4+ (4.33) is not a storm; the next one more than 24 hours ahead is not announced.
     expect(at('2026-12-21T07:00:00Z')).toBeNull();
     expect(at('2026-12-19T17:00:00Z')).toBeNull();

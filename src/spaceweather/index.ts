@@ -152,12 +152,13 @@ export function kpAt(date: Date, snap: SpaceWeatherSnapshot | null): KpValue | n
 
 /**
  * What to tell the listener about geomagnetic storms at a given time: a storm in the 3-hour
- * interval of that time (measured, estimated or forecast), or one forecast to start within
+ * interval of that time (`kp`: measured, estimated or forecast), or one forecast to start within
  * `lookaheadMs`. `endMs` is the end of the run of consecutive storm intervals, or null when the
- * run lasts until the end of NOAA's forecast.
+ * run lasts until the end of NOAA's forecast; `maxKp` is the highest Kp from the chosen time (or
+ * the start) to that end.
  */
 export type StormNotice =
-  | { kind: 'now'; kp: KpValue }
+  | { kind: 'now'; kp: KpValue; endMs: number | null; maxKp: number }
   | { kind: 'ahead'; startMs: number; endMs: number | null; maxKp: number };
 
 export function stormNotice(
@@ -166,19 +167,28 @@ export function stormNotice(
   minKp: number,
   lookaheadMs: number,
 ): StormNotice | null {
-  const current = kpAt(date, snap);
-  if (current && current.kp >= minKp) return { kind: 'now', kp: current };
   if (!snap?.kp.length) return null;
   const now = date.getTime();
   const rows = snap.kp
     .map((k) => ({ t: Date.parse(k.time.endsWith('Z') ? k.time : `${k.time}Z`), kp: k.kp }))
     .sort((a, b) => a.t - b.t);
+  /** The run of consecutive storm intervals starting at rows[first]. */
+  const run = (first: number) => {
+    let last = first;
+    while (last + 1 < rows.length && rows[last + 1].t === rows[last].t + KP_INTERVAL_MS && rows[last + 1].kp >= minKp) last++;
+    return {
+      endMs: last + 1 < rows.length ? rows[last].t + KP_INTERVAL_MS : null,
+      maxKp: Math.max(...rows.slice(first, last + 1).map((r) => r.kp)),
+    };
+  };
+  const current = kpAt(date, snap);
+  if (current && current.kp >= minKp) {
+    const i = rows.findIndex((r) => r.t <= now && now < r.t + KP_INTERVAL_MS);
+    // Without a value for this very interval (an older value still counts), no end is known.
+    return { kind: 'now', kp: current, ...(i >= 0 ? run(i) : { endMs: null, maxKp: current.kp }) };
+  }
   const first = rows.findIndex((r) => r.t > now && r.t < now + lookaheadMs && r.kp >= minKp);
-  if (first < 0) return null;
-  let last = first;
-  while (last + 1 < rows.length && rows[last + 1].t === rows[last].t + KP_INTERVAL_MS && rows[last + 1].kp >= minKp) last++;
-  const maxKp = Math.max(...rows.slice(first, last + 1).map((r) => r.kp));
-  return { kind: 'ahead', startMs: rows[first].t, endMs: last + 1 < rows.length ? rows[last].t + KP_INTERVAL_MS : null, maxKp };
+  return first < 0 ? null : { kind: 'ahead', startMs: rows[first].t, ...run(first) };
 }
 
 function monthDiff(a: string, b: string): number {

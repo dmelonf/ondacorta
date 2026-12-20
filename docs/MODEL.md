@@ -253,11 +253,15 @@ so a value exists for "now" and for later times. NOAA labels the rest of the cur
 A storm notice is displayed from Kp 5− (4.67), which NOAA already counts as a G1 (minor) storm
 (`STORM_MIN_KP`):
 
-- for the chosen time: "Hay una tormenta geomagnética en curso", or "Se pronostica una
-  tormenta geomagnética para esta hora" for a forecast;
+- for the chosen time: "Hay una tormenta geomagnética en curso (índice Kp 5,3); se pronostica
+  que siga hasta las 22:00", or "Se pronostica una tormenta geomagnética hasta mañana a las
+  07:00" for a forecast;
 - for a storm forecast to start within 24 hours (`STORM_LOOKAHEAD_H`): "Se pronostica una
   tormenta geomagnética desde las 19:00 hasta mañana a las 07:00 (índice Kp previsto: hasta
-  5,0)…", the end being where Kp drops below 5−.
+  5,0)…".
+
+The end is where Kp drops below 5−; it is left out when the storm lasts until the end of NOAA's
+forecast.
 
 Storms are **not** modelled: VOACAP predicts monthly medians, so the ranking and the estimates
 do not change.
