@@ -13,7 +13,7 @@ import { frequencyTimeline, hasLanguageChange } from '../ranking/languages';
 import type { Programme, RankedTransmission } from '../ranking/rank';
 import { isContinuous, occurrenceAt, occurrencesBetween } from '../schedule/occurrence';
 import type { ForecastHour, ForecastResponse, RankResponse } from '../worker/protocol';
-import { Icon, Sheet, SignalBars, qualityText } from './primitives';
+import { Icon, InfoTip, Sheet, SignalBars, qualityText } from './primitives';
 import { modeLabel, unconfirmedReason } from './StationCard';
 import { WorldMap, fitView } from './WorldMap';
 
@@ -189,6 +189,7 @@ export function DetailsSheet({
                   : r.onAir === 'scheduled'
                     ? null
                     : es.unconfirmed;
+              const why = r.locationKnown ? unconfirmedReason(data, r.entryId, r.onAir) : null;
               return (
                 <li key={`${r.start}-${r.entryId}`} className={r.start <= timeMs && timeMs < r.end ? 'on-air' : undefined}>
                   {wholeWindow ? (
@@ -201,7 +202,13 @@ export function DetailsSheet({
                   )}{' '}
                   · {languageList(r.languages, data.languages) || '—'}
                   {otherSite ? ` (${D.fromSite(otherSite)})` : ''}
-                  {status && <span className="status-tag"> · {status}</span>}
+                  {status && (
+                    <span className="status-tag">
+                      {' '}
+                      · {status}
+                      {why && <InfoTip label={es.unconfirmedHelp} text={why} />}
+                    </span>
+                  )}
                 </li>
               );
             })}

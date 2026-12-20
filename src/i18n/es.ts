@@ -11,7 +11,7 @@ export const es = {
   listenNow: 'Escuchar ahora',
   listenLater: 'Escuchar más tarde',
   listenLaterShort: 'Más tarde',
-  backToNow: 'Volver a ahora',
+  backToNow: 'Volver al horario actual',
   at: 'a las',
   estimatedReception: 'Recepción estimada',
   until: 'Hasta las',
