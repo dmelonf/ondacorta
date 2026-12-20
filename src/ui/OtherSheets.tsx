@@ -120,23 +120,31 @@ export function InfoSheet({
             la HFCC exclusivamente para las emisiones que también figuran en EiBi.
           </li>
           <li>
-            <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.).
+            <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.),{' '}
+            <a href="https://www.swpc.noaa.gov/" rel="noopener noreferrer">swpc.noaa.gov</a>.
           </li>
           <li>
-            <strong>Modelo de propagación: VOACAP</strong> (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de Alex Shovkoplyas (VE3NEA), licencia MIT,
+            <strong>Modelo de propagación: VOACAP</strong> (NTIA/ITS, Gobierno de EE. UU.),{' '}
+            <a href="https://its.ntia.gov/software/high-frequency/voacap-propagation-model/" rel="noopener noreferrer">its.ntia.gov</a>, en la versión{' '}
+            <a href="https://github.com/VE3NEA/DVOACAP" rel="noopener noreferrer">DVOACAP</a> de Alex Shovkoplyas (VE3NEA), licencia MIT,
             adaptada a TypeScript para este sitio. Incluye los mapas ionosféricos numéricos CCIR/URSI.
           </li>
           <li>
-            <strong>Lugares del buscador: GeoNames</strong>, <a href="https://www.geonames.org/" rel="noopener noreferrer">geonames.org</a>, licencia CC BY 4.0.
+            <strong>Lugares del buscador: GeoNames</strong>, <a href="https://www.geonames.org/" rel="noopener noreferrer">geonames.org</a>, licencia{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>.
           </li>
           <li>
-            <strong>Mapa: Natural Earth</strong> (dominio público), a través del paquete world-atlas.
+            <strong>Mapa: Natural Earth</strong> (dominio público), <a href="https://www.naturalearthdata.com/" rel="noopener noreferrer">naturalearthdata.com</a>, a través del paquete{' '}
+            <a href="https://github.com/topojson/world-atlas" rel="noopener noreferrer">world-atlas</a>.
           </li>
           <li>
-            <strong>Zonas horarias:</strong> tz-lookup (CC0), con límites de timezone-boundary-builder (datos de © colaboradores de OpenStreetMap, ODbL).
+            <strong>Zonas horarias:</strong> <a href="https://github.com/photostructure/tz-lookup" rel="noopener noreferrer">tz-lookup</a> (CC0), con límites de{' '}
+            <a href="https://github.com/evansiroky/timezone-boundary-builder" rel="noopener noreferrer">timezone-boundary-builder</a> (datos de © colaboradores de{' '}
+            <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">OpenStreetMap</a>, <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener noreferrer">ODbL</a>).
           </li>
           <li>
-            <strong>Banderas:</strong> fuente Twemoji Country Flags (gráficos Twemoji © Twitter, CC BY 4.0).
+            <strong>Banderas:</strong> fuente <a href="https://github.com/talkjs/country-flag-emoji-polyfill" rel="noopener noreferrer">Twemoji Country Flags</a> (gráficos{' '}
+            <a href="https://github.com/twitter/twemoji" rel="noopener noreferrer">Twemoji</a> © Twitter, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>).
           </li>
         </ul>
         <p>
