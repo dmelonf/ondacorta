@@ -314,6 +314,7 @@ export default function App() {
         {outdated && <p className="notice">{es.info.outdated}</p>}
         <div className="footer-links">
           <button type="button" className="link-button" onClick={() => setSheet('info')}>{es.info.button}</button>
+          <button type="button" className="link-button" onClick={() => setSheet('advanced')}>{es.advanced.title}</button>
         </div>
       </footer>
 
