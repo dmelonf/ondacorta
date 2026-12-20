@@ -86,6 +86,7 @@ export const es = {
   alsoOn: (n: number) => (n === 1 ? '+1 frecuencia' : `+${n} frecuencias`),
   irregular: 'Horario irregular',
   unconfirmed: 'Sin confirmar',
+  unconfirmedHelp: '¿Qué significa «Sin confirmar»?',
   locationUnknown: 'Transmisor sin ubicar',
   approximate: 'aprox.',
 

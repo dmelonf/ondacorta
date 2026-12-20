@@ -361,6 +361,20 @@ details.disclosure > .disclosure-body { padding: 0 16px 16px; }
 .detail-top .meta { margin-left: 0; }
 /* Listings that may not be on air, or that cannot be estimated (see src/ranking/certainty.ts). */
 .status-tag { color: var(--md-on-surface); font-weight: 500; }
+/* "i" button after a status, and its explanation: a popover that InfoTip places by the button.
+   The button's touch area extends beyond its 20 px circle. */
+.info-btn {
+  position: relative; display: inline-flex; vertical-align: -4px; margin-left: 4px; padding: 1px; border: 0;
+  border-radius: 50%; background: none; color: var(--md-on-surface-variant); cursor: pointer;
+}
+.info-btn::after { content: ''; position: absolute; inset: -10px; }
+.info-btn:focus-visible { outline-offset: -1px; }
+.info-tip {
+  position: fixed; inset: auto; margin: 0; width: min(280px, calc(100vw - 16px)); padding: 12px 16px;
+  border: 0; border-radius: 12px; background: var(--md-surface-container-highest); color: var(--md-on-surface);
+  font-size: 14px; line-height: 20px; font-weight: 400; white-space: normal;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
 .status-note {
   margin: 8px 0 0; padding: 10px 14px; border-radius: 12px;
   background: var(--md-surface-container-high); color: var(--md-on-surface); font-size: 14px; line-height: 20px;

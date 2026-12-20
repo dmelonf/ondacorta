@@ -2,10 +2,11 @@ import { memo } from 'react';
 import type { ScheduleData } from '../data/types';
 import { flagForItu } from '../data/codes/countries';
 import { es } from '../i18n/es';
-import { endLabel, formatKhz, switchLabel } from '../i18n/format';
+import { endLabel, formatKhz, formatMonth, switchLabel } from '../i18n/format';
 import { countryName, languageList, stationDisplayName } from '../i18n/names';
+import { listingFlags, type OnAirStatus } from '../ranking/certainty';
 import type { Programme } from '../ranking/rank';
-import { Icon, SignalBars, qualityText } from './primitives';
+import { Icon, InfoTip, SignalBars, qualityText } from './primitives';
 
 export interface CardProps {
   programme: Programme;
@@ -20,6 +21,24 @@ export function modeLabel(mode: string): string {
   return mode === 'DATA' ? 'Datos' : mode;
 }
 
+/**
+ * Why a transmission is listed as "Sin confirmar" (statuses 'unconfirmed' and 'conflict'), as the
+ * details sheet explains it; null for other statuses.
+ */
+export function unconfirmedReason(data: ScheduleData, entryId: number, onAir: OnAirStatus): string | null {
+  const entry = data.entries[entryId];
+  if (onAir === 'unconfirmed') {
+    return entry.lastHeard ? es.details.statusUnconfirmed(formatMonth(entry.lastHeard)) : es.details.statusRegistration;
+  }
+  if (onAir === 'conflict') {
+    const others = (listingFlags(data).conflicts.get(entryId) ?? []).map((id) =>
+      stationDisplayName(data.stations[data.entries[id].stationId].name),
+    );
+    return es.details.statusConflict([...new Set(others)].join(' y '));
+  }
+  return null;
+}
+
 export const StationCard = memo(function StationCard({ programme, data, nowMs, timeZone, onCopy, onOpen }: CardProps) {
   const best = programme.best;
   const entry = data.entries[best.entryId];
@@ -32,6 +51,7 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
     ? switchLabel(languageList(best.next.languages, data.languages, true), best.next.startUtc, nowMs, timeZone)
     : endLabel(best.endUtc, nowMs, timeZone);
   const alts = programme.alternatives.length;
+  const unconfirmed = best.onAir === 'unconfirmed' || best.onAir === 'conflict' ? unconfirmedReason(data, best.entryId, best.onAir) : null;
 
   return (
     <li>
@@ -80,6 +100,7 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
           {(best.onAir !== 'scheduled' || !best.locationKnown) && (
             <span className="sep status-tag">
               {!best.locationKnown ? es.locationUnknown : best.onAir === 'irregular' ? es.irregular : es.unconfirmed}
+              {best.locationKnown && unconfirmed && <InfoTip label={es.unconfirmedHelp} text={unconfirmed} />}
             </span>
           )}
         </div>

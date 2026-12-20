@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { es } from '../i18n/es';
 import { qualityBars, type QualityLevel } from '../propagation/reception';
 
@@ -144,5 +144,59 @@ export function Toast({ message }: { message: string | null }) {
     <div className="toast" role="status" aria-live="polite" key={message + Date.now()}>
       {message}
     </div>
+  );
+}
+
+/**
+ * A small "i" button that explains a status in a sentence or two. The explanation is a popover
+ * (a tap elsewhere or Escape closes it), placed under the button, or above it in the lower part
+ * of the window, and kept inside the window. It closes on scrolling, since it does not follow
+ * the button.
+ */
+export function InfoTip({ label, text }: { label: string; text: string }) {
+  const id = useId();
+  const btn = useRef<HTMLButtonElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = tip.current;
+    const b = btn.current;
+    if (!el || !b) return;
+    const close = () => el.hidePopover();
+    const onBeforeToggle = (ev: Event) => {
+      if ((ev as ToggleEvent).newState !== 'open') {
+        window.removeEventListener('scroll', close, true);
+        window.removeEventListener('resize', close);
+        return;
+      }
+      const r = b.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const w = Math.min(280, window.innerWidth - 16); // as .info-tip's width in styles.css
+      el.style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - w / 2), vw - w - 8)}px`;
+      if (r.bottom < window.innerHeight * 0.6) {
+        el.style.top = `${r.bottom + 8}px`;
+        el.style.bottom = 'auto';
+      } else {
+        el.style.top = 'auto';
+        el.style.bottom = `${window.innerHeight - r.top + 8}px`;
+      }
+      window.addEventListener('scroll', close, true);
+      window.addEventListener('resize', close);
+    };
+    el.addEventListener('beforetoggle', onBeforeToggle);
+    return () => {
+      el.removeEventListener('beforetoggle', onBeforeToggle);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, []);
+  return (
+    <>
+      <button ref={btn} type="button" className="info-btn" popoverTarget={id} aria-label={label}>
+        <Icon name="info" size={18} />
+      </button>
+      <span ref={tip} id={id} popover="auto" className="info-tip">
+        {text}
+      </span>
+    </>
   );
 }

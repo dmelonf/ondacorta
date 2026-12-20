@@ -8,13 +8,13 @@ import { dayOffset, formatDec1, formatInt, formatKhz, formatKm, formatMonth, for
 import { countryName, languageList, stationDisplayName, targetName } from '../i18n/names';
 import type { NoiseEnvironment } from '../propagation/reception';
 import { QUALITY_THRESHOLDS_DB, SNR_DISPLAY_FLOOR_DB } from '../propagation/reception';
-import { listingFlags, locationUsable } from '../ranking/certainty';
+import { locationUsable } from '../ranking/certainty';
 import { frequencyTimeline, hasLanguageChange } from '../ranking/languages';
 import type { Programme, RankedTransmission } from '../ranking/rank';
 import { isContinuous, occurrenceAt, occurrencesBetween } from '../schedule/occurrence';
 import type { ForecastHour, ForecastResponse, RankResponse } from '../worker/protocol';
 import { Icon, Sheet, SignalBars, qualityText } from './primitives';
-import { modeLabel } from './StationCard';
+import { modeLabel, unconfirmedReason } from './StationCard';
 import { WorldMap, fitView } from './WorldMap';
 
 const D = es.details;
@@ -124,6 +124,7 @@ export function DetailsSheet({
   const band = meterBand(tx.khz);
   const tz = location.timeZone;
   const txCountryDiffers = site && site.country !== station.country;
+  const unconfirmed = unconfirmedReason(data, tx.entryId, tx.onAir);
 
   return (
     <Sheet open={open} title={<span><span aria-hidden="true">{flagForItu(station.country)} </span>{name}</span>} onClose={onClose} labelledBy="details-title">
@@ -140,18 +141,7 @@ export function DetailsSheet({
         </div>
         {(entry.mode === 'USB' || entry.mode === 'LSB') && <p className="status-note">{D.sideband(entry.mode)}</p>}
         {tx.onAir === 'irregular' && <p className="status-note">{D.statusIrregular}</p>}
-        {tx.onAir === 'unconfirmed' && (
-          <p className="status-note">
-            {entry.lastHeard ? D.statusUnconfirmed(formatMonth(entry.lastHeard)) : D.statusRegistration}
-          </p>
-        )}
-        {tx.onAir === 'conflict' && (
-          <p className="status-note">
-            {D.statusConflict(
-              [...new Set((listingFlags(data).conflicts.get(tx.entryId) ?? []).map((id) => stationDisplayName(data.stations[data.entries[id].stationId].name)))].join(' y '),
-            )}
-          </p>
-        )}
+        {unconfirmed && <p className="status-note">{unconfirmed}</p>}
         {!tx.locationKnown && <p className="status-note">{D.statusNoLocation}</p>}
       </div>
 
