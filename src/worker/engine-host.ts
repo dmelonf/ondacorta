@@ -32,6 +32,29 @@ export type JsonLoader = <T>(path: string) => Promise<T>;
 
 const HOUR = 3600_000;
 
+/** The parts of the hour starting at hourStart when an entry is on, as fractions of the hour. */
+function hourSpans(e: ScheduleEntry, hourStart: number): [number, number][] {
+  return occurrencesBetween(e, new Date(hourStart), 1).map((o) => [
+    Math.max(0, (o.start.getTime() - hourStart) / HOUR),
+    Math.min(1, (o.end.getTime() - hourStart) / HOUR),
+  ]);
+}
+
+/** The parts of sorted, merged intervals `from` not covered by sorted, merged intervals `cut`. */
+function subtractSpans(from: [number, number][], cut: [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [a, b] of from) {
+    let pos = a;
+    for (const [c, d] of cut) {
+      if (d <= pos || c >= b) continue;
+      if (c > pos) out.push([pos, c]);
+      pos = Math.max(pos, d);
+    }
+    if (pos < b) out.push([pos, b]);
+  }
+  return out;
+}
+
 /** Sorts intervals and joins those that overlap or touch. */
 function mergeSpans(spans: [number, number][]): [number, number][] {
   const out: [number, number][] = [];
@@ -190,6 +213,10 @@ export class EngineHost {
    * hour's prediction, at its middle, comes from an entry on air during it: the selected one if
    * it is, otherwise one from the same site, otherwise one with a known site. Off-air hours use
    * the selected entry, to show how the frequency would be heard if it were on air.
+   *
+   * The parts of the hour when the station uses the same frequency for another language (same
+   * station, frequency and category, as in the "Idiomas en … kHz" list) are given separately,
+   * so the page can tell them apart from silence.
    */
   async forecast(req: ForecastRequest): Promise<ForecastResponse> {
     const data = this.data;
@@ -199,32 +226,32 @@ export class EngineHost {
     const programme = data.entries.filter(
       (s) => s.stationId === e.stationId && s.khz === e.khz && s.languages.join(',') === langs,
     );
+    const otherLanguages = data.entries.filter(
+      (s) =>
+        s.stationId === e.stationId &&
+        s.khz === e.khz &&
+        s.category === e.category &&
+        s.languages.length > 0 &&
+        s.languages.join(',') !== langs,
+    );
     const first = Math.floor(req.fromMs / HOUR) * HOUR;
     const hours: ForecastHour[] = [];
     for (let i = 0; i < 24; i++) {
       const hourStart = first + i * HOUR;
       const t = new Date(hourStart + HOUR / 2);
-      const spans: [number, number][] = [];
-      const onAirNow: ScheduleEntry[] = [];
-      for (const s of programme) {
-        const occ = occurrencesBetween(s, new Date(hourStart), 1);
-        if (!occ.length) continue;
-        onAirNow.push(s);
-        for (const o of occ) {
-          spans.push([
-            Math.max(0, (o.start.getTime() - hourStart) / HOUR),
-            Math.min(1, (o.end.getTime() - hourStart) / HOUR),
-          ]);
-        }
-      }
-      const onAirSpans = mergeSpans(spans);
+      const onAirNow = programme.filter((s) => hourSpans(s, hourStart).length > 0);
+      const onAirSpans = mergeSpans(onAirNow.flatMap((s) => hourSpans(s, hourStart)));
+      const otherLanguageSpans = subtractSpans(
+        mergeSpans(otherLanguages.flatMap((s) => hourSpans(s, hourStart))),
+        onAirSpans,
+      );
       const src = onAirNow.includes(e)
         ? e
         : (onAirNow.find((s) => s.siteId === e.siteId) ?? onAirNow.find((s) => this.assumptionsFor(s)) ?? onAirNow[0] ?? e);
       const onAir = onAirSpans.length > 0;
       const as = this.assumptionsFor(src);
       if (!as) {
-        hours.push({ timeMs: hourStart, onAir, onAirSpans, snrDb: null, quality: null });
+        hours.push({ timeMs: hourStart, onAir, onAirSpans, otherLanguageSpans, snrDb: null, quality: null });
         continue;
       }
       const month = t.getUTCMonth() + 1;
@@ -237,6 +264,7 @@ export class EngineHost {
         timeMs: hourStart,
         onAir,
         onAirSpans,
+        otherLanguageSpans,
         snrDb: est && Number.isFinite(est.snrDb) ? est.snrDb : null,
         quality: est ? est.quality : null,
       });

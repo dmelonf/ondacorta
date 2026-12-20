@@ -54,8 +54,12 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    left to right. A station that alternates two languages every 30 minutes (VOA Radio Ashna on
    12140 kHz, Dari and Pashto) therefore fills half of each bar in either language, where a
    single check at the middle of the hour had shown the Dari half-hours as off air. An hour is
-   predicted from the transmitter of a slot on air during it. Off-air hours and minutes (dark
-   grey) show the prediction for the selected slot's transmitter, as if it were on air.
+   predicted from the transmitter of a slot on air during it. Minutes when the station uses the
+   frequency for another language (same station, frequency and category, as in the "Idiomas en
+   … kHz" list) are drawn in a muted orange (`--chart-other-language`, checked for colour-vision
+   deficiencies against the other bar colours), apart from minutes off air (dark grey). Hours
+   without the programme show the prediction for the selected slot's transmitter, as if it
+   were on air.
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour and noise setting. A full ranking of the ~8,000-entry schedule takes about 50–100 ms on

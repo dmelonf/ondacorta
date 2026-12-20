@@ -179,7 +179,7 @@ export function DetailsSheet({
       {tx.locationKnown && (
         <section className="sheet-section">
           <h3>{D.forecast}</h3>
-          <Forecast hours={forecast} tz={tz} nowMs={timeMs} otherLanguages={languageRows.length > 0} />
+          <Forecast hours={forecast} tz={tz} nowMs={timeMs} />
           <p className="map-caption">{D.forecastHint}</p>
         </section>
       )}
@@ -403,54 +403,61 @@ export function DetailsSheet({
   );
 }
 
-/**
- * Background of an hour that is on air for only part of it: the on-air colour across those
- * minutes, left to right, and the off-air colour elsewhere (both set in styles.css).
- */
-function partialFill(spans: [number, number][]): string {
-  const pct = (f: number) => `${+(f * 100).toFixed(2)}%`;
-  const stops: string[] = [];
-  let pos = 0;
-  for (const [a, b] of spans) {
-    if (a > pos) stops.push(`var(--off) ${pct(pos)} ${pct(a)}`);
-    stops.push(`var(--on) ${pct(a)} ${pct(b)}`);
-    pos = b;
-  }
-  if (pos < 1) stops.push(`var(--off) ${pct(pos)} 100%`);
-  return `linear-gradient(to right, ${stops.join(', ')})`;
+interface Segment {
+  from: number;
+  to: number;
+  /** This programme on air, the frequency in another language, or neither. */
+  kind: 'on' | 'other' | 'off';
 }
 
-function Forecast({
-  hours,
-  tz,
-  nowMs,
-  otherLanguages,
-}: {
-  hours: ForecastHour[] | null;
-  tz: string;
-  nowMs: number;
-  /** The station also uses this frequency for other languages in the coming 24 hours. */
-  otherLanguages: boolean;
-}) {
+/** The parts of a forecast hour, left to right, as fractions of the hour. */
+function segments(x: ForecastHour): Segment[] {
+  const parts: Segment[] = [
+    ...x.onAirSpans.map(([from, to]) => ({ from, to, kind: 'on' as const })),
+    ...x.otherLanguageSpans.map(([from, to]) => ({ from, to, kind: 'other' as const })),
+  ].sort((a, b) => a.from - b.from);
+  const out: Segment[] = [];
+  let pos = 0;
+  for (const p of parts) {
+    if (p.from > pos) out.push({ from: pos, to: p.from, kind: 'off' });
+    out.push(p);
+    pos = p.to;
+  }
+  if (pos < 1) out.push({ from: pos, to: 1, kind: 'off' });
+  return out;
+}
+
+/** A bar's background: each part of the hour in its colour (--on, --other, --off in styles.css). */
+function barFill(segs: Segment[]): string {
+  if (segs.length === 1) return `var(--${segs[0].kind})`;
+  const pct = (f: number) => `${+(f * 100).toFixed(2)}%`;
+  return `linear-gradient(to right, ${segs.map((g) => `var(--${g.kind}) ${pct(g.from)} ${pct(g.to)}`).join(', ')})`;
+}
+
+function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: string; nowMs: number }) {
   if (!hours) return <div className="progress" role="progressbar" aria-label={es.loading} />;
   if (!hours.length) return <p>—</p>;
   const h = (snr: number | null) => (snr === null ? 3 : Math.max(3, Math.min(84, ((snr + 3) / 48) * 84)));
+  const at = (x: ForecastHour, f: number) => formatTime(x.timeMs + f * 3600_000, tz);
+  const anyOther = hours.some((x) => x.otherLanguageSpans.length > 0);
   return (
     <div>
-      <div className="forecast" role="img" aria-label={es.details.forecast}>
+      <div className="forecast" role="img" aria-label={D.forecast}>
         {hours.map((x) => {
-          const whole = x.onAirSpans.length === 1 && x.onAirSpans[0][0] <= 0 && x.onAirSpans[0][1] >= 1;
-          const when = whole || !x.onAir
-            ? formatTime(x.timeMs, tz)
-            : x.onAirSpans.map(([a, b]) => `${formatTime(x.timeMs + a * 3600_000, tz)}–${formatTime(x.timeMs + b * 3600_000, tz)}`).join(', ');
+          const segs = segments(x);
+          const label = { on: qualityText(x.quality), other: D.forecastOtherTitle, off: D.forecastOffTitle };
+          const title =
+            segs.length === 1
+              ? `${at(x, 0)} · ${label[segs[0].kind]}`
+              : segs.map((g) => `${at(x, g.from)}–${at(x, g.to)} · ${label[g.kind]}`).join('; ');
           return (
             <span
               key={x.timeMs}
-              className={`${x.onAir ? 'on' : ''} ${x.quality === 'weak' || x.quality === 'unlikely' ? 'weak' : ''} ${
+              className={`${x.quality === 'weak' || x.quality === 'unlikely' ? 'weak' : ''} ${
                 nowMs >= x.timeMs && nowMs < x.timeMs + 3600_000 ? 'now' : ''
               }`}
-              style={{ height: h(x.snrDb), background: x.onAir && !whole ? partialFill(x.onAirSpans) : undefined }}
-              title={`${when} · ${x.onAir ? qualityText(x.quality) : es.details.forecastOffTitle}`}
+              style={{ height: h(x.snrDb), background: barFill(segs) }}
+              title={title}
             />
           );
         })}
@@ -461,9 +468,10 @@ function Forecast({
         ))}
       </div>
       <ul className="forecast-legend">
-        <li><i className="on" />{es.details.forecastOn}</li>
-        <li><i className="weak" />{es.details.forecastWeak}</li>
-        <li><i />{otherLanguages ? es.details.forecastOffOrOther : es.details.forecastOff}</li>
+        <li><i className="on" />{D.forecastOn}</li>
+        <li><i className="weak" />{D.forecastWeak}</li>
+        {anyOther && <li><i className="other" />{D.forecastOther}</li>}
+        <li><i />{D.forecastOff}</li>
       </ul>
     </div>
   );

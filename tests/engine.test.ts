@@ -167,6 +167,8 @@ describe('prediction host', () => {
       entry({ id: 1, khz: 12140, startMin: 15 * 60 + 30, endMin: 16 * 60, stationId: 1, siteId: 1, languages: ['PS'] }),
       entry({ id: 2, khz: 12140, startMin: 16 * 60, endMin: 16 * 60 + 30, stationId: 1, siteId: 1, languages: ['DR'] }),
       entry({ id: 3, khz: 12140, startMin: 16 * 60 + 30, endMin: 17 * 60 + 30, stationId: 1, siteId: 1, languages: ['PS'] }),
+      // A third language from another site, overlapping the first Dari and Pashto slots.
+      entry({ id: 4, khz: 12140, startMin: 15 * 60 + 15, endMin: 15 * 60 + 45, stationId: 1, siteId: 0, languages: ['E'] }),
     ]);
     const h = host();
     h.setInputs(alternating, sw);
@@ -174,9 +176,17 @@ describe('prediction host', () => {
     const spans = (f: { hours: { timeMs: number; onAirSpans: [number, number][] }[] }) =>
       f.hours.filter((x) => x.onAirSpans.length).map((x) => [new Date(x.timeMs).getUTCHours(), x.onAirSpans]);
     // The current hour is on air in Dari, although Pashto has taken over by its middle.
-    expect(spans(await h.forecast({ ...req, reqId: 1, entryId: 0 }))).toEqual([
+    const dari = await h.forecast({ ...req, reqId: 1, entryId: 0 });
+    expect(spans(dari)).toEqual([
       [15, [[0, 0.5]]],
       [16, [[0, 0.5]]],
+    ]);
+    // The rest of those hours, and the last Pashto slot, are the frequency in another language;
+    // minutes of the programme itself never count as another language.
+    expect(dari.hours.filter((x) => x.otherLanguageSpans.length).map((x) => [new Date(x.timeMs).getUTCHours(), x.otherLanguageSpans])).toEqual([
+      [15, [[0.5, 1]]],
+      [16, [[0.5, 1]]],
+      [17, [[0, 0.5]]],
     ]);
     expect(spans(await h.forecast({ ...req, reqId: 2, entryId: 1 }))).toEqual([
       [15, [[0.5, 1]]],
