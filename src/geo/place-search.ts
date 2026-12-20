@@ -5,7 +5,8 @@
 import { DATA_PATHS } from '../config/app';
 import { normalizeForSearch, shardKeyFor } from './search-normalize';
 
-type Rec = [string, number, string, number, number, number];
+/** name (in Spanish), admin-1 index, country, lat, lon, population (thousands), GeoNames name if different */
+type Rec = [string, number, string, number, number, number, string?];
 interface Shard {
   recs: Rec[];
   keys: [string, number][];
@@ -72,10 +73,12 @@ export async function searchPlaces(query: string, limit = 8): Promise<Place[]> {
     seen.add(id);
     hits.push(shard.recs[id]);
   }
-  // Exact name first, then by population; among equally small places, names that start with the
-  // query before names that only contain a word starting with it.
-  const exact = (r: Rec) => (normalizeForSearch(r[0]) === q ? 1 : 0);
-  const starts = (r: Rec) => (normalizeForSearch(r[0]).startsWith(q) ? 1 : 0);
+  // Exact name first (the Spanish or the GeoNames name: "londres" and "london" both put London
+  // first), then by population; among equally small places, names that start with the query
+  // before names that only contain a word starting with it.
+  const names = (r: Rec) => (r[6] ? [r[0], r[6]] : [r[0]]).map(normalizeForSearch);
+  const exact = (r: Rec) => (names(r).some((n) => n === q) ? 1 : 0);
+  const starts = (r: Rec) => (names(r).some((n) => n.startsWith(q)) ? 1 : 0);
   hits.sort((a, b) => exact(b) - exact(a) || b[5] - a[5] || starts(b) - starts(a));
   return hits.slice(0, limit).map((r) => ({
     name: r[0],

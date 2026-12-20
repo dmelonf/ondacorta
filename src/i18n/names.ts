@@ -5,7 +5,7 @@
  * the Spanish name they use in their own Spanish-language services or that is customary in
  * Spanish-speaking countries.
  */
-import { ITU_NAME_ES, ITU_TO_ISO } from '../data/codes/countries';
+import { ISO_NAME_ES, ITU_NAME_ES, ITU_TO_ISO } from '../data/codes/countries';
 import { RE_MODE_MARKER } from '../data/classify';
 import type { LanguageInfo } from '../data/types';
 
@@ -99,20 +99,23 @@ export function isSpanish(codes: string[]): boolean {
   return codes.includes('S');
 }
 
+/** Spanish name of an ISO 3166-1 alpha-2 country, as used in Argentina; undefined if unknown. */
+export function isoCountryName(iso: string): string | undefined {
+  const special = ISO_NAME_ES[iso];
+  if (special) return special;
+  try {
+    return displayRegion?.of(iso) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Spanish country name for an ITU-style code. */
 export function countryName(itu: string, fallbackEn?: string): string {
   const special = ITU_NAME_ES[itu];
   if (special) return special;
   const iso = ITU_TO_ISO[itu];
-  if (iso && displayRegion) {
-    try {
-      const n = displayRegion.of(iso);
-      if (n) return n;
-    } catch {
-      /* ignore */
-    }
-  }
-  return fallbackEn ?? itu;
+  return (iso ? isoCountryName(iso) : undefined) ?? fallbackEn ?? itu;
 }
 
 /** Exact EiBi name -> Spanish display name. */

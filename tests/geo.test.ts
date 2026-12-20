@@ -109,5 +109,16 @@ describe('place search', () => {
       expect(await first('Heidelberg')).toMatchObject({ name: 'Heidelberg', country: 'DE' });
       expect(await first('Madrid')).toMatchObject({ name: 'Madrid', country: 'ES' });
     });
+
+    it('shows places and divisions in Spanish, found by either name', async () => {
+      for (const q of ['Múnich', 'Munich', 'München']) {
+        expect(await first(q), q).toMatchObject({ name: 'Múnich', admin1: 'Baviera', country: 'DE' });
+      }
+      for (const q of ['Londres', 'London']) {
+        expect(await first(q), q).toMatchObject({ name: 'Londres', admin1: 'Inglaterra', country: 'GB' });
+      }
+      expect(await first('Heidelberg')).toMatchObject({ admin1: 'Baden-Wurtemberg' });
+      expect(await first('Neuquén')).toMatchObject({ name: 'Neuquén', admin1: 'Neuquén', country: 'AR' });
+    });
   });
 });

@@ -221,9 +221,11 @@ the reasons for not merging the two schedules are in
 
 ## Place search (GeoNames)
 
-`scripts/build-geodata.ts` downloads `cities1000.zip`, `admin1CodesASCII.txt` and the full
-dump of each country in `EXTRA_COUNTRIES` (currently `AR.zip`) into `data-raw/geonames/`
-(git-ignored) and writes:
+`scripts/build-geodata.ts` downloads `cities1000.zip`, `admin1CodesASCII.txt`,
+`alternateNamesV2.zip` and the full dump of each country in `EXTRA_COUNTRIES` (currently
+`AR.zip`) into `data-raw/geonames/` (git-ignored). The Spanish rows of the alternate names
+(about 730,000 of 17 million) are kept there as `alternateNames-es.txt`; delete it to read a
+newer `alternateNamesV2.zip`. It writes:
 
 - `public/geo/cities-<k>.json`:
   - places: all of `cities1000` (more than 1000 inhabitants), plus every populated place of
@@ -231,19 +233,45 @@ dump of each country in `EXTRA_COUNTRIES` (currently `AR.zip`) into `data-raw/ge
     Villa Pehuenia…). Abandoned, historical and destroyed places and sections of places are
     left out. About 186,000 places;
   - one shard per two-letter prefix of the search key (accents removed, lower case);
-  - records: name, administrative division, country, coordinates, population;
+  - records: name in Spanish, administrative division, country, coordinates, population, and
+    the GeoNames name when the Spanish name differs (format version 2);
   - a sorted key list for prefix search. Each name is indexed from its start and from the start
     of every later word that is not a linking word, so "Bariloche" finds San Carlos de
     Bariloche and "Carlos Paz" finds Villa Carlos Paz. The alternate Latin names of large
     places (≥ 300,000 inhabitants) are indexed too.
 
-  Results: exact names first, then by population. The largest shard ("sa") is about 270 KB
+  Results: exact names (Spanish or GeoNames: "Londres" and "London" both put London first),
+  then by population. The largest shard ("sa") is about 270 KB
   gzipped, and only the shard for what the user types is loaded.
-- `public/geo/index.json`: the list of shards.
+- `public/geo/index.json`: the list of shards and the names of first-level divisions.
 - `public/geo/world.json`: Natural Earth 1:50m land as a single SVG path (0.1° precision, about
   130 KB gzipped), loaded only when a map is shown.
 - `src/data/codes/country-centers.json`: the most populous place per country, used as an
   approximate location when a schedule gives no site.
+
+Names are shown in Spanish, for now the only interface language. GeoNames names most places in
+English or the local language ("Munich", "Bavaria", "Cordoba"); `scripts/lib/spanish-place-names.ts`
+chooses a Spanish name from GeoNames' own Spanish alternate names ("Múnich", "Baviera",
+"Córdoba"). Those rows are reliable for large places and noisy for small ones (copies without
+diacritics, Basque or Irish names labelled Spanish, word-for-word translations such as "Sable
+sobre Sarthe"), so:
+
+- places under 15,000 inhabitants (GeoNames' `cities15000` tier) keep their GeoNames name;
+- in Spanish-speaking countries the GeoNames name is already Spanish, and only a row GeoNames
+  marks as preferred replaces it ("Mexico City" → "Ciudad de México");
+- a row is used only in Spanish spelling, without English generic words, not historic, and not
+  colloquial unless preferred;
+- a row that only adds or drops words ("Ciudad de Salta", "Bariloche") is not a translation;
+- divisions lose the word for the kind of unit ("Provincia de Córdoba", "Santa Cruz
+  Department" → "Córdoba", "Santa Cruz");
+- `PLACE_NAME_ES` and `ADMIN1_NAME_ES` correct the errors found when every resulting
+  translation was read once (download of 2026-12-20): old or colonial names (Allahabad,
+  Krasnovodsk), other places (Bahawalpur for Bahawalnagar), other languages (Auschwitz, Sachsen,
+  Girne) and garbled rows. They also give La Habana, which GeoNames does not mark as preferred.
+
+About 890 places and 1,500 of the 3,800 divisions get a Spanish name. Country names come from the browser
+(`Intl.DisplayNames`, Latin American Spanish) with the Argentine forms in `ISO_NAME_ES`
+("Rumania"). A location saved earlier keeps the label it was saved with.
 
 Time zones come from `@photostructure/tz-lookup`, bundled with the location dialog. Oceanic
 `Etc/GMT±N` results are treated as "no civil time zone". The user then picks a zone or uses UTC.

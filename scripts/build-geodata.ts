@@ -9,19 +9,23 @@
  *
  * Sources:
  *   GeoNames cities1000 + admin1CodesASCII (https://www.geonames.org/, CC BY 4.0)
+ *   GeoNames alternateNamesV2: the Spanish names shown for places and divisions, chosen as
+ *     described in scripts/lib/spanish-place-names.ts
  *   GeoNames country dumps (EXTRA_COUNTRIES): every populated place of those countries, also the
  *     small towns and places without a recorded population that cities1000 leaves out
  *   Natural Earth land polygons via the world-atlas package (public domain data, ISC package)
  *
  * Run:  npm run data:geo   (downloads GeoNames into data-raw/geonames/ if missing)
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
 import { normalizeForSearch, searchKeys, shardKeyFor } from '../src/geo/search-normalize';
+import { spanishAdmin1Name, spanishPlaceName, type SpanishAlternate } from './lib/spanish-place-names';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = join(ROOT, 'data-raw/geonames');
@@ -50,9 +54,45 @@ const SKIP_FEATURE_CODES = new Set(['PPLQ', 'PPLH', 'PPLW', 'PPLCH', 'PPLX']);
 /** Latin-script check for alternate names (keeps the index small and useful in Spanish). */
 const LATIN = /^[\p{Script=Latin}\s'’.\-()]+$/u;
 
+/**
+ * The Spanish rows of alternateNamesV2.txt (about 800 MB unzipped), kept in data-raw as
+ * alternateNames-es.txt so that later builds do not read the whole file again.
+ */
+async function extractSpanishAlternates(): Promise<string> {
+  const target = join(RAW, 'alternateNames-es.txt');
+  if (existsSync(target)) return target;
+  const tmp = `${target}.tmp`;
+  const out = createWriteStream(tmp);
+  const unzip = spawn('unzip', ['-p', join(RAW, 'alternateNamesV2.zip'), 'alternateNamesV2.txt']);
+  const exited = new Promise<number | null>((ok) => unzip.on('close', ok));
+  for await (const line of createInterface({ input: unzip.stdout, crlfDelay: Infinity })) {
+    // alternateNameId, geonameid, isolanguage, name, isPreferredName, isShortName, isColloquial, isHistoric, from, to
+    if (line.split('\t', 3)[2] === 'es') out.write(line + '\n');
+  }
+  await new Promise<void>((ok, fail) => out.end((err?: Error | null) => (err ? fail(err) : ok())));
+  if ((await exited) !== 0) throw new Error('unzip alternateNamesV2.zip failed');
+  renameSync(tmp, target);
+  return target;
+}
+
+function readSpanishAlternates(path: string): Map<string, SpanishAlternate[]> {
+  const byId = new Map<string, SpanishAlternate[]>();
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const f = line.split('\t');
+    if (f.length < 8) continue;
+    const alt = { name: f[3], preferred: f[4] === '1', colloquial: f[6] === '1', historic: f[7] === '1' };
+    const list = byId.get(f[1]);
+    if (list) list.push(alt);
+    else byId.set(f[1], [alt]);
+  }
+  return byId;
+}
+
 async function main(): Promise<void> {
   await download('cities1000.zip');
   await download('admin1CodesASCII.txt');
+  await download('alternateNamesV2.zip');
+  const spanish = readSpanishAlternates(await extractSpanishAlternates());
   if (!existsSync(join(RAW, 'cities1000.txt'))) {
     execFileSync('unzip', ['-o', '-q', join(RAW, 'cities1000.zip'), '-d', RAW]);
   }
@@ -65,11 +105,11 @@ async function main(): Promise<void> {
     }
   }
 
-  // admin1: "AR.07\tBuenos Aires\tBuenos Aires\t3435907"
+  // admin1: "AR.07\tBuenos Aires F.D.\tBuenos Aires F.D.\t3433955", shown in Spanish
   const admin1 = new Map<string, string>();
   for (const line of readFileSync(join(RAW, 'admin1CodesASCII.txt'), 'utf8').split('\n')) {
     const f = line.split('\t');
-    if (f.length >= 2) admin1.set(f[0], f[1]);
+    if (f.length >= 2) admin1.set(f[0], spanishAdmin1Name(f[0], f[1], spanish.get(f[3])));
   }
   const adminNames: string[] = [];
   const adminIndex = new Map<string, number>();
@@ -85,7 +125,8 @@ async function main(): Promise<void> {
     return id;
   };
 
-  type Rec = [string, number, string, number, number, number]; // name, admin, cc, lat, lon, pop(k)
+  // name (in Spanish), admin, cc, lat, lon, pop(k), and the GeoNames name when it differs
+  type Rec = [string, number, string, number, number, number, string?];
   const shards = new Map<string, { keys: string[]; recs: Rec[] }>();
   const centers: Record<string, { pop: number; lat: number; lon: number }> = {};
   const add = (key: string, rec: Rec) => {
@@ -106,9 +147,11 @@ async function main(): Promise<void> {
     const pop = Number(f[14]) || 0;
     const lat = Math.round(Number(latS) * 100) / 100;
     const lon = Math.round(Number(lonS) * 100) / 100;
-    const rec: Rec = [name, adminId(`${cc}.${a1}`), cc, lat, lon, Math.round(pop / 1000)];
+    const shown = spanishPlaceName(id, name, cc, pop, spanish.get(id));
+    const rec: Rec = [shown, adminId(`${cc}.${a1}`), cc, lat, lon, Math.round(pop / 1000)];
+    if (shown !== name) rec.push(name);
     // Whole name and every tail starting at a later word ("bariloche" for San Carlos de Bariloche).
-    const keys = new Set<string>([...searchKeys(name), ...searchKeys(ascii)]);
+    const keys = new Set<string>([...searchKeys(shown), ...searchKeys(name), ...searchKeys(ascii)]);
     if (pop >= 300_000 && alternates) {
       for (const alt of alternates.split(',').slice(0, 200)) {
         if (alt.length >= 3 && LATIN.test(alt)) keys.add(normalizeForSearch(alt));
@@ -155,7 +198,7 @@ async function main(): Promise<void> {
   writeFileSync(
     join(OUT, 'index.json'),
     JSON.stringify({
-      formatVersion: 1,
+      formatVersion: 2,
       shards: shardKeys,
       admin1: adminNames,
       attribution: 'GeoNames (https://www.geonames.org/), CC BY 4.0',

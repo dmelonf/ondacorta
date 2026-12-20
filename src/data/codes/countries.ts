@@ -44,12 +44,19 @@ export const ITU_TO_ISO: Record<string, string | null> = {
 };
 
 /**
+ * Spanish country names as used in Argentina, where the browser's Intl data may give another form
+ * (by ISO 3166-1 alpha-2 code). Used for both station countries and the location search.
+ */
+export const ISO_NAME_ES: Record<string, string> = {
+  // Browsers without Latin American Spanish data would say "Rumanía".
+  RO: 'Rumania',
+};
+
+/**
  * Spanish names for codes that are not sovereign states, or whose ISO name would be misleading
  * (e.g. Alaska would otherwise be shown as "Estados Unidos" without qualification).
  */
 export const ITU_NAME_ES: Record<string, string> = {
-  // Usage in Argentina; browsers without Latin American Spanish data would say "Rumanía".
-  ROU: 'Rumania',
   ALS: 'Alaska (EE. UU.)',
   HWA: 'Hawái (EE. UU.)',
   AZR: 'Azores (Portugal)',

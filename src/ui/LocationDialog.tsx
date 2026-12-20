@@ -6,6 +6,7 @@ import { searchPlaces, type Place } from '../geo/place-search';
 import { timeZoneFor, zoneChoices } from '../geo/timezone';
 import { es } from '../i18n/es';
 import { formatCoords } from '../i18n/format';
+import { isoCountryName } from '../i18n/names';
 import { Icon, Sheet } from './primitives';
 import { WorldMap } from './WorldMap';
 
@@ -15,14 +16,6 @@ interface Draft {
   label: string;
   lat: number;
   lon: number;
-}
-
-function regionName(cc: string): string {
-  try {
-    return new Intl.DisplayNames(['es-419', 'es'], { type: 'region' }).of(cc) ?? cc;
-  } catch {
-    return cc;
-  }
 }
 
 export function LocationDialog({
@@ -142,7 +135,7 @@ export function LocationDialog({
         {results && results.length > 0 && (
           <ul className="results">
             {results.map((p) => {
-              const country = regionName(p.country);
+              const country = isoCountryName(p.country) ?? p.country;
               const sub = [p.admin1, country].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
               return (
                 <li key={`${p.name}-${p.lat}-${p.lon}`}>
