@@ -130,6 +130,21 @@ export function switchLabel(language: string, startUtc: number, nowMs: number, t
   return es.switchesTo(language, es.atWeekday(weekday(startUtc, tz), hhmm));
 }
 
+/** A time after "desde"/"hasta": "las 19:00", "la medianoche", "mañana a las 07:00", "el lunes a las 04:00". */
+function pointInTime(ms: number, nowMs: number, tz: string): string {
+  const days = dayNumber(ms, tz) - dayNumber(nowMs, tz);
+  const hhmm = formatTime(ms, tz);
+  if (days <= 0) return es.pointToday(hhmm);
+  if (days === 1 && hhmm === '00:00') return es.pointMidnight;
+  if (days === 1) return es.pointTomorrow(hhmm);
+  return es.pointWeekday(weekday(ms, tz), hhmm);
+}
+
+/** Advance notice of a forecast storm: "Se pronostica una tormenta geomagnética desde las 19:00 hasta mañana a las 07:00 …". */
+export function stormAheadLabel(startMs: number, endMs: number | null, maxKp: number, nowMs: number, tz: string): string {
+  return es.stormAhead(pointInTime(startMs, nowMs, tz), endMs === null ? null : pointInTime(endMs, nowMs, tz), formatDec1(maxKp));
+}
+
 /** "hoy a las 22:00" / "mañana a las 07:00" relative to now, in the location's time zone. */
 export function relativeDayTime(ms: number, nowMs: number, tz: string): string {
   const days = dayNumber(ms, tz) - dayNumber(nowMs, tz);

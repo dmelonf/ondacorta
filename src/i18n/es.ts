@@ -52,6 +52,13 @@ export const es = {
     `Hay una tormenta geomagnética en curso (índice Kp ${kp}). La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
   stormForecast: (kp: string) =>
     `Se pronostica una tormenta geomagnética para esta hora (índice Kp previsto: ${kp}). La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
+  stormAhead: (from: string, to: string | null, kp: string) =>
+    `Se pronostica una tormenta geomagnética desde ${from}${to ? ` hasta ${to}` : ''} (índice Kp previsto: hasta ${kp}). En esas horas la recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
+  // A point in time after "desde"/"hasta": "las 19:00", "la medianoche", "mañana a las 07:00".
+  pointToday: (time: string) => `las ${time}`,
+  pointMidnight: 'la medianoche',
+  pointTomorrow: (time: string) => `mañana a las ${time}`,
+  pointWeekday: (weekday: string, time: string) => `el ${weekday} a las ${time}`,
   clearSearch: 'Borrar búsqueda',
   copied: 'Frecuencia copiada',
   copyHint: 'Tocá la frecuencia para copiarla',

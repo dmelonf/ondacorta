@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildSnapshot, metaAfterSpaceWeather, parseKp } from '../scripts/lib/space-weather-update';
-import { ASSUMED_R12, f107FromR12, kpAt, r12FromF107, solarIndexFor, type SpaceWeatherSnapshot } from '../src/spaceweather';
+import { ASSUMED_R12, f107FromR12, kpAt, r12FromF107, solarIndexFor, stormNotice, type SpaceWeatherSnapshot } from '../src/spaceweather';
 
 const snap = (over: Partial<SpaceWeatherSnapshot> = {}): SpaceWeatherSnapshot => ({
   formatVersion: 1,
@@ -80,6 +80,39 @@ describe('solar index', () => {
     expect(kpAt(new Date('2026-12-15T11:00:00Z'), s)).toEqual({ kp: 4, kind: 'predicted' });
     expect(kpAt(new Date('2026-12-15T12:00:00Z'), s)).toBeNull();
     expect(kpAt(new Date('2026-12-14T20:00:00Z'), s)).toBeNull();
+  });
+
+  it('announces storms at the chosen time and up to 24 hours ahead', () => {
+    // NOAA SWPC forecast of 20 December 2026, downloaded at 10:57 UTC.
+    const s = snap({
+      retrievedAt: '2026-12-20T10:57:00Z',
+      kp: [
+        { time: '2026-12-20T09:00:00', kp: 0.33, kind: 'observed' },
+        { time: '2026-12-20T12:00:00', kp: 3.67, kind: 'estimated' },
+        { time: '2026-12-20T15:00:00', kp: 4.33, kind: 'estimated' },
+        { time: '2026-12-20T18:00:00', kp: 4.67, kind: 'estimated' },
+        { time: '2026-12-20T21:00:00', kp: 5, kind: 'estimated' },
+        { time: '2026-12-21T00:00:00', kp: 4.67, kind: 'predicted' },
+        { time: '2026-12-21T03:00:00', kp: 4.67, kind: 'predicted' },
+        { time: '2026-12-21T06:00:00', kp: 3.67, kind: 'predicted' },
+        { time: '2026-12-23T00:00:00', kp: 6, kind: 'predicted' },
+      ],
+    });
+    const at = (iso: string) => stormNotice(new Date(iso), s, 4.5, 24 * 3600_000);
+    // Kp 5− (4.67) counts, as for NOAA's G1; the run ends where Kp drops below it.
+    expect(at('2026-12-20T12:48:00Z')).toEqual({
+      kind: 'ahead',
+      startMs: Date.parse('2026-12-20T18:00:00Z'),
+      endMs: Date.parse('2026-12-21T06:00:00Z'),
+      maxKp: 5,
+    });
+    expect(at('2026-12-20T19:00:00Z')).toEqual({ kind: 'now', kp: { kp: 4.67, kind: 'predicted' } });
+    // Kp 4+ (4.33) is not a storm; the next one more than 24 hours ahead is not announced.
+    expect(at('2026-12-21T07:00:00Z')).toBeNull();
+    expect(at('2026-12-19T17:00:00Z')).toBeNull();
+    // A run that reaches the end of the forecast has no end time.
+    expect(at('2026-12-22T06:00:00Z')).toMatchObject({ kind: 'ahead', endMs: null, maxKp: 6 });
+    expect(stormNotice(new Date(), null, 4.5, 24 * 3600_000)).toBeNull();
   });
 
   it('reports NOAA estimates for intervals after the download as forecasts', () => {

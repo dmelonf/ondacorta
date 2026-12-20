@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { APP, INITIAL_VISIBLE, MORE_STEP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
 import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
 import { es } from './i18n/es';
-import { formatDec1, formatTime, relativeDayTime } from './i18n/format';
+import { formatDec1, formatTime, relativeDayTime, stormAheadLabel } from './i18n/format';
 import { countryName, isSpanish, languageList, stationDisplayName } from './i18n/names';
 import { normalizeForSearch } from './geo/search-normalize';
 import { sortProgrammes, switchingProgramme, type Programme } from './ranking/rank';
@@ -14,12 +14,6 @@ import { StationCard } from './ui/StationCard';
 
 // The location dialog carries the time-zone boundary table and the place search; it is loaded
 // only when first needed, which keeps the first load light on old phones.
-/**
- * NOAA G1 (minor geomagnetic storm) threshold. The model uses monthly medians, so storms are
- * flagged, not modelled: measured or estimated for the chosen time, or forecast by NOAA.
- */
-const STORM_KP = 5;
-
 const LocationDialog = lazy(() => import('./ui/LocationDialog').then((m) => ({ default: m.LocationDialog })));
 
 const MINUTE = 60_000;
@@ -208,9 +202,12 @@ export default function App() {
               {busy ? ` · ${es.updating}` : ''}
             </p>
           )}
-          {result && result.kp !== null && result.kp.kp >= STORM_KP && (
+          {/* Storms are flagged, not modelled: the model predicts monthly medians (see STORM_MIN_KP). */}
+          {result?.storm && (
             <p className="notice storm">
-              {(result.kp.kind === 'predicted' ? es.stormForecast : es.stormNotice)(formatDec1(result.kp.kp))}
+              {result.storm.kind === 'now'
+                ? (result.storm.kp.kind === 'predicted' ? es.stormForecast : es.stormNotice)(formatDec1(result.storm.kp.kp))
+                : stormAheadLabel(result.storm.startMs, result.storm.endMs, result.storm.maxKp, result.timeMs, loc.timeZone)}
             </p>
           )}
         </section>

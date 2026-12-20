@@ -150,6 +150,37 @@ export function kpAt(date: Date, snap: SpaceWeatherSnapshot | null): KpValue | n
   return best ? value(best.k, best.t) : null;
 }
 
+/**
+ * What to tell the listener about geomagnetic storms at a given time: a storm in the 3-hour
+ * interval of that time (measured, estimated or forecast), or one forecast to start within
+ * `lookaheadMs`. `endMs` is the end of the run of consecutive storm intervals, or null when the
+ * run lasts until the end of NOAA's forecast.
+ */
+export type StormNotice =
+  | { kind: 'now'; kp: KpValue }
+  | { kind: 'ahead'; startMs: number; endMs: number | null; maxKp: number };
+
+export function stormNotice(
+  date: Date,
+  snap: SpaceWeatherSnapshot | null,
+  minKp: number,
+  lookaheadMs: number,
+): StormNotice | null {
+  const current = kpAt(date, snap);
+  if (current && current.kp >= minKp) return { kind: 'now', kp: current };
+  if (!snap?.kp.length) return null;
+  const now = date.getTime();
+  const rows = snap.kp
+    .map((k) => ({ t: Date.parse(k.time.endsWith('Z') ? k.time : `${k.time}Z`), kp: k.kp }))
+    .sort((a, b) => a.t - b.t);
+  const first = rows.findIndex((r) => r.t > now && r.t < now + lookaheadMs && r.kp >= minKp);
+  if (first < 0) return null;
+  let last = first;
+  while (last + 1 < rows.length && rows[last + 1].t === rows[last].t + KP_INTERVAL_MS && rows[last + 1].kp >= minKp) last++;
+  const maxKp = Math.max(...rows.slice(first, last + 1).map((r) => r.kp));
+  return { kind: 'ahead', startMs: rows[first].t, endMs: last + 1 < rows.length ? rows[last].t + KP_INTERVAL_MS : null, maxKp };
+}
+
 function monthDiff(a: string, b: string): number {
   const [ya, ma] = a.split('-').map(Number);
   const [yb, mb] = b.split('-').map(Number);

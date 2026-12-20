@@ -37,6 +37,14 @@ export const DEFAULT_LOCATION: ReceiverLocation = {
  */
 export const SWITCH_SOON_MIN = 60;
 
+/**
+ * Geomagnetic storm notice: Kp 5− (4.67) or more, which NOAA SWPC already counts as a G1 (minor)
+ * storm. Kp comes in thirds (4.33 is 4+, 4.67 is 5−), so 4.5 separates them despite rounding.
+ */
+export const STORM_MIN_KP = 4.5;
+/** A storm forecast to start within this many hours of the chosen time is announced in advance. */
+export const STORM_LOOKAHEAD_H = 24;
+
 /** How many programmes are shown before "Ver más emisoras". */
 export const INITIAL_VISIBLE = 12;
 export const MORE_STEP = 12;
