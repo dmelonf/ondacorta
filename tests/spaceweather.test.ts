@@ -81,6 +81,19 @@ describe('solar index', () => {
     expect(kpAt(new Date('2026-12-15T12:00:00Z'), s)).toBeNull();
     expect(kpAt(new Date('2026-12-14T20:00:00Z'), s)).toBeNull();
   });
+
+  it('reports NOAA estimates for intervals after the download as forecasts', () => {
+    // NOAA marks the rest of the current day "estimated" although those hours are still ahead.
+    const s = snap({
+      retrievedAt: '2026-12-20T10:57:00Z',
+      kp: [
+        { time: '2026-12-20T09:00:00', kp: 2, kind: 'estimated' },
+        { time: '2026-12-20T21:00:00', kp: 5, kind: 'estimated' },
+      ],
+    });
+    expect(kpAt(new Date('2026-12-20T10:00:00Z'), s)).toEqual({ kp: 2, kind: 'estimated' });
+    expect(kpAt(new Date('2026-12-20T22:00:00Z'), s)).toEqual({ kp: 5, kind: 'predicted' });
+  });
 });
 
 describe('space-weather update', () => {

@@ -129,17 +129,25 @@ const KP_INTERVAL_MS = 3 * 3600_000;
  * Kp for the 3-hour interval containing the given time: measured, estimated or forecast. Without
  * a value for that interval, the most recent value at or before it, if it is less than 6 hours
  * old; otherwise null.
+ *
+ * NOAA labels every remaining interval of the current day "estimated", including those that had
+ * not started when the snapshot was downloaded; those are forecasts and are reported as such.
  */
 export function kpAt(date: Date, snap: SpaceWeatherSnapshot | null): KpValue | null {
   if (!snap?.kp.length) return null;
   const now = date.getTime();
-  let best: SpaceWeatherSnapshot['kp'][number] | null = null;
+  const retrieved = Date.parse(snap.retrievedAt);
+  const value = (k: SpaceWeatherSnapshot['kp'][number], start: number): KpValue => ({
+    kp: k.kp,
+    kind: k.kind === 'estimated' && start > retrieved ? 'predicted' : (k.kind ?? 'observed'),
+  });
+  let best: { k: SpaceWeatherSnapshot['kp'][number]; t: number } | null = null;
   for (const k of snap.kp) {
     const t = Date.parse(k.time.endsWith('Z') ? k.time : `${k.time}Z`);
-    if (t <= now && now < t + KP_INTERVAL_MS) return { kp: k.kp, kind: k.kind ?? 'observed' };
-    if (t <= now && now - t < 6 * 3600_000) best = k;
+    if (t <= now && now < t + KP_INTERVAL_MS) return value(k, t);
+    if (t <= now && now - t < 6 * 3600_000) best = { k, t };
   }
-  return best ? { kp: best.kp, kind: best.kind ?? 'observed' } : null;
+  return best ? value(best.k, best.t) : null;
 }
 
 function monthDiff(a: string, b: string): number {
