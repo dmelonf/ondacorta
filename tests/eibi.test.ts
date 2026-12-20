@@ -169,3 +169,40 @@ describe('EiBi persistence codes', () => {
     expect(activeInSeason(2, 'B26')).toBe(true); // DST note only
   });
 });
+
+describe('site coordinate corrections', () => {
+  const rows = parseEibiCsv(CSV).rows;
+  const base = parseEibiReadme(README);
+  const opts = { season: seasonByCode('B26'), generatedAt: '2026-12-18T00:00:00Z', sources: [] };
+  const withSites = (lines: [string, string, string][]) => ({
+    ...base,
+    sites: [...base.sites, ...lines.map(([code, name, coords]) => ({ country: 'CHN', code, name, ...parseCoordinates(coords)! }))],
+  });
+  const site = (d: { sites: { country: string; code: string; lat: number; lon: number }[] }, code: string) =>
+    d.sites.find((s) => s.country === 'CHN' && s.code === code)!;
+
+  it('moves Baoji-Sifangshan from 37°27′ N to 34°27′ N, recording why', () => {
+    const readme = withSites([
+      ['a', 'Baoji-Xinjie (Shaanxi; CRI 150 kW; CNR2 9820) "722"', '34N30-107E10'],
+      ['as', 'Baoji-Sifangshan (Shaanxi; CNR1,8) "724"', '37N27-107E41'],
+    ]);
+    const { data, stats, siteCorrections, warnings } = buildFromEibi(rows, readme, opts);
+    expect([site(data, 'as').lat, site(data, 'as').lon]).toEqual([34.45, 107.6833]);
+    expect([site(data, 'a').lat, site(data, 'a').lon]).toEqual([34.5, 107.1667]); // another site: untouched
+    expect(stats.sitesCorrected).toBe(1);
+    expect(siteCorrections).toHaveLength(1);
+    expect(siteCorrections[0]).toMatchObject({ country: 'CHN', code: 'as', from: [37.45, 107.6833], to: [34.45, 107.6833] });
+    expect(siteCorrections[0].evidence.length).toBeGreaterThanOrEqual(3);
+    expect(warnings).toEqual([]);
+  });
+
+  it('stops applying, with a warning, once EiBi gives other coordinates', () => {
+    const readme = withSites([['as', 'Baoji-Sifangshan (Shaanxi; CNR1,8) "724"', '34N28-107E42']]);
+    const { data, stats, siteCorrections, warnings } = buildFromEibi(rows, readme, opts);
+    expect(site(data, 'as').lat).toBeCloseTo(34 + 28 / 60, 4);
+    expect(stats.sitesCorrected).toBe(0);
+    expect(siteCorrections).toEqual([]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/CHN as no longer applies/);
+  });
+});

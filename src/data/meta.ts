@@ -1,3 +1,5 @@
+import type { AppliedSiteCorrection } from './site-corrections';
+
 /** Shape of public/data/meta.json: provenance and freshness of the published datasets. */
 export interface UpdateStatus {
   status?: 'ok' | 'failed';
@@ -20,6 +22,8 @@ export interface DataMeta {
      * the previously published dataset, which were retrieved at `retainedFrom`.
      */
     hfcc?: UpdateStatus & { matched?: number; retained?: number; retainedFrom?: string };
+    /** EiBi site coordinates replaced by corrected ones (src/data/site-corrections.ts), with their evidence. */
+    siteCorrections?: AppliedSiteCorrection[];
   };
   spaceWeather?: UpdateStatus;
 }

@@ -14,6 +14,7 @@ import { buildFromEibi, type BuildStats } from '../../src/data/build';
 import { enrichFromHfcc, type HfccMatchStats } from '../../src/data/hfcc-match';
 import { parseHfccAntennas, parseHfccSchedule, parseHfccSites } from '../../src/data/sources/hfcc';
 import type { DataMeta } from '../../src/data/meta';
+import type { AppliedSiteCorrection } from '../../src/data/site-corrections';
 import { nextSeason, seasonByCode, seasonForDate, type Season } from '../../src/data/season';
 import { parseEibiCsv, parseEibiReadme } from '../../src/data/sources/eibi';
 import type { ScheduleData, ScheduleEntry } from '../../src/data/types';
@@ -188,7 +189,7 @@ export function validateAndBuild(
   retrievedAt: string,
   countryCenters: Record<string, [number, number]> | undefined,
   limits: ValidationLimits = DEFAULT_LIMITS,
-): { data: ScheduleData; stats: BuildStats; warnings: string[] } {
+): { data: ScheduleData; stats: BuildStats; siteCorrections: AppliedSiteCorrection[]; warnings: string[] } {
   const parsed = parseEibiCsv(files.csv);
   if (parsed.rows.length < limits.minRows) {
     throw new Error(`only ${parsed.rows.length} rows parsed (minimum ${limits.minRows})`);
@@ -199,14 +200,14 @@ export function validateAndBuild(
       `README tables look incomplete (${readme.sites.length} sites, ${Object.keys(readme.languages).length} languages)`,
     );
   }
-  const { data, stats } = buildFromEibi(parsed.rows, readme, {
+  const { data, stats, siteCorrections, warnings } = buildFromEibi(parsed.rows, readme, {
     season,
     generatedAt: retrievedAt,
     countryCenters,
     sources: [{ ...EIBI_SOURCE, version: season.code, retrievedAt }],
   });
   if (data.entries.length === 0) throw new Error('no usable entries');
-  return { data, stats, warnings: parsed.warnings };
+  return { data, stats, siteCorrections, warnings: [...warnings, ...parsed.warnings] };
 }
 
 export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<ScheduleUpdateResult> {
@@ -215,7 +216,7 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
   for (const season of candidateSeasons(opts.now, opts.forcedSeason)) {
     try {
       const files = await opts.load(season);
-      const { data, stats, warnings } = validateAndBuild(files, season, retrievedAt, opts.countryCenters, opts.limits);
+      const { data, stats, siteCorrections, warnings } = validateAndBuild(files, season, retrievedAt, opts.countryCenters, opts.limits);
       let hfcc: ScheduleUpdateResult['hfcc'];
       let hfccMeta: NonNullable<DataMeta['schedule']>['hfcc'];
       if (opts.loadHfcc) {
@@ -252,6 +253,7 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
             lastAttempt: retrievedAt,
             sources: data.sources.map((s) => s.id),
             entries: data.entries.length,
+            ...(siteCorrections.length ? { siteCorrections } : {}),
             ...(hfccMeta ? { hfcc: hfccMeta } : {}),
           },
         },

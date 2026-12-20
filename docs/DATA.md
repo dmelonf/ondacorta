@@ -67,6 +67,30 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
         display).
 
      Only exact sites, and approximate ones with `radiusKm` ≤ 500 km, are used for propagation.
+   - **Corrected site coordinates** (`src/data/site-corrections.ts`). A site's coordinates are
+     replaced only when independent sources show EiBi's to be wrong, and only while EiBi still
+     gives those exact coordinates (within 0.01°). If EiBi fixes or moves the site, the
+     correction stops applying and the update log warns that it can be removed. Each correction
+     applied is listed in `meta.json` (`schedule.siteCorrections`: site, old and new coordinates,
+     reason, evidence, date checked). In B26 there is one:
+     - **Baoji-Sifangshan (`CHN`, code `as`, station "724"): 37.45° N 107.6833° E → 34.45° N
+       107.6833° E.** EiBi gives 37°27′ N 107°41′ E, a point in Dingbian County (Yulin, northern
+       Shaanxi), about 340 km north of Baoji. Evidence, checked on 20 December 2026:
+       - Chinese Wikipedia, "国家广播电视总局无线电台管理局" (revision 90249567), puts station 724 at
+         画鲁路, Qishan County, Baoji (and station 722, EiBi's Baoji-Xinjie, at 新街镇, Chencang
+         District, Baoji);
+       - OpenStreetMap has 四方山村 (Sifangshan village) in Gujun, Qishan County, at 34.484° N
+         107.692° E (node 14045804797);
+       - with the latitude read as 34°27′ N, EiBi's own longitude puts the site in Gujun too,
+         4 km from that village (OpenStreetMap reverse geocoding); one mistyped digit explains
+         the error;
+       - the 34 transmissions EiBi lists there are all filed in HFCC B26 at its only site near
+         Baoji, BJI (34°30′ N 107°10′ E, 48 km away).
+
+       The site keeps HFCC's parameters (it now pairs with HFCC "Baoji" by place name). On the
+       B26 schedule with HFCC parameters (16 cases: Heidelberg and Mar del Plata, every 3 hours,
+       20 December 2026), 3 of 1,776 listed programmes moved by more than 1 dB and 2 dropped a
+       level, both in Mar del Plata.
    - **Categories** (`src/data/classify.ts`): broadcast, digital (DRM), utility, time signal,
      numbers, jammer, pirate.
      - Rules combine EiBi's own markers (language codes `-CW`, `-TY`, `-TS`, `-HF`, `-EC`)
@@ -122,22 +146,21 @@ Terms and what is and is not taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTI
    - it lies within 30 km;
    - or it is in the same country, within 150 km, and shares a place-name word;
    - or it is in the same country and shares frequency and time with at least 5 entries and at
-     least 80 % of the EiBi site's entries (B26: Baoji-Sifangshan ↔ HFCC "Baoji", 34 of 34
-     entries, although the coordinates differ by 331 km);
+     least 80 % of the EiBi site's entries (B26: none since EiBi's Baoji-Sifangshan was
+     corrected; before, it paired with HFCC "Baoji" this way, 34 of 34 entries, 331 km apart);
    - for an EiBi site known only by country (radius ≤ 500 km): it is in that country, inside
      the radius.
 
    Other coincidences are different transmitters on the same channel. In B26 these include
    Dutch hobby sites 90–190 km apart, and broadcasters on different continents. 96 of 1,015
-   candidate pairs are accepted: 80 within 30 km, 9 by place name, 4 by shared transmissions and
+   candidate pairs are accepted: 80 within 30 km, 10 by place name, 3 by shared transmissions and
    3 for sites known by country.
 
    **Audit of the accepted pairs (B26).** No EiBi site is paired with more than one HFCC site.
    The 13 pairs farther apart than 30 km were checked one by one:
-   - **Baoji-Sifangshan ↔ Baoji, 331 km** (shared transmissions, 34 of 34). The match is right
-     and EiBi's location is wrong: EiBi gives 37.45° N 107.68° E, about 330 km north of Baoji;
-     HFCC's site lies at 34.50° N 107.17° E, near the city. 37.45 is probably a
-     typing error for 34.45. The propagation still uses EiBi's coordinates.
+   - **Baoji-Sifangshan ↔ Baoji, 331 km** (shared transmissions, 34 of 34). The match was right
+     and EiBi's location wrong: 37.45° N instead of 34.45° N. The coordinates are now corrected
+     (see "Corrected site coordinates" above), and the pair is 48 km apart, by place name.
    - **Hezuo ↔ Lanzhou, 145 km** (6 of 6). The Gannan Tibetan service (3990 and 5970 kHz,
      10 and 50 kW, quadrant antenna); HFCC names the site after the provincial capital.
    - Jinhua 116 km, Urumqi 79 and 48 km, Hohhot/Huhhot (a spelling variant) 54 and 50 km, and

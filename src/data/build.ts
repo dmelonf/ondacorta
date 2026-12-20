@@ -6,6 +6,7 @@ import { classifyEntry } from './classify';
 import { distanceKm } from '../geo/geodesy';
 import { ITU_TO_ISO } from './codes/countries';
 import { ddmmToIso, parseLastHeard, type Season } from './season';
+import { SITE_CORRECTIONS, siteCorrection, type AppliedSiteCorrection, type SiteCorrection } from './site-corrections';
 import { splitSiteField, type EibiReadme, type EibiRow } from './sources/eibi';
 import type { ScheduleData, ScheduleEntry, SourceInfo, Station, TransmitterSite } from './types';
 
@@ -32,6 +33,8 @@ export interface BuildOptions {
   sources: SourceInfo[];
   /** Approximate coordinates per ISO country, used when a source gives no site at all. */
   countryCenters?: Record<string, [number, number]>;
+  /** Corrections of EiBi site coordinates (site-corrections.ts); for tests. */
+  siteCorrections?: readonly SiteCorrection[];
 }
 
 /** Counters reported by a build, for logs and validation. */
@@ -41,7 +44,7 @@ export function buildFromEibi(
   rows: EibiRow[],
   readme: EibiReadme,
   opts: BuildOptions,
-): { data: ScheduleData; stats: BuildStats } {
+): { data: ScheduleData; stats: BuildStats; siteCorrections: AppliedSiteCorrection[]; warnings: string[] } {
   const stats: BuildStats = {
     rows: rows.length,
     outOfRange: 0,
@@ -57,16 +60,33 @@ export function buildFromEibi(
   const sites: TransmitterSite[] = [];
   const siteIndex = new Map<string, number>(); // "COUNTRY|code" -> id
   const byCountry = new Map<string, TransmitterSite[]>();
+  const corrections = opts.siteCorrections ?? SITE_CORRECTIONS;
+  const applied: AppliedSiteCorrection[] = [];
+  const used = new Set<SiteCorrection>();
   for (const s of readme.sites) {
     const key = `${s.country}|${s.code}`;
     if (siteIndex.has(key)) continue; // keep first definition
+    const fix = siteCorrection(s, corrections);
+    if (fix) {
+      used.add(fix);
+      applied.push({
+        country: s.country,
+        code: s.code,
+        name: s.name,
+        from: [round4(s.lat), round4(s.lon)],
+        to: [round4(fix.lat), round4(fix.lon)],
+        reason: fix.reason,
+        evidence: fix.evidence,
+        checked: fix.checked,
+      });
+    }
     const site: TransmitterSite = {
       id: sites.length,
       country: s.country,
       code: s.code,
       name: s.name,
-      lat: round4(s.lat),
-      lon: round4(s.lon),
+      lat: round4(fix ? fix.lat : s.lat),
+      lon: round4(fix ? fix.lon : s.lon),
       precision: 'site',
     };
     sites.push(site);
@@ -219,7 +239,15 @@ export function buildFromEibi(
   };
   stats.entries = entries.length;
   stats.stations = stations.length;
-  return { data, stats };
+  stats.sitesCorrected = applied.length;
+  const warnings = corrections
+    .filter((c) => !used.has(c))
+    .map(
+      (c) =>
+        `site correction ${c.country} ${c.code} no longer applies: EiBi no longer gives ` +
+        `${c.eibi.lat}, ${c.eibi.lon} for that site (remove it from src/data/site-corrections.ts if EiBi fixed it)`,
+    );
+  return { data, stats, siteCorrections: applied, warnings };
 }
 
 function round4(x: number): number {

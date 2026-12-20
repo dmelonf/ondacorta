@@ -147,7 +147,7 @@ schedule stops, re-enable it in the Actions tab.
 | Suite | Covers |
 |---|---|
 | `tests/schedule.test.ts` | Day rules, midnight crossing, validity dates, seasons |
-| `tests/eibi.test.ts` | EiBi parsing, site resolution and precision, season-only entries, classification, file round trip |
+| `tests/eibi.test.ts` | EiBi parsing, site resolution and precision, corrected site coordinates, season-only entries, classification, file round trip |
 | `tests/ranking.test.ts` | Selection, run extension, grouping, ranking; irregular, unconfirmed and unknown-site listings; contradictions inside the schedule; language changes on one frequency and the "En castellano" filter |
 | `tests/reception.test.ts` | SNR distribution (VOACAP's deciles widened by the power and antenna uncertainties), estimate from the 1 kW reference, documented patterns inside VOACAP (equivalent to a gain added afterwards when it does not depend on the angle) |
 | `tests/engine.test.ts` | End to end with the real coefficients (poles, antimeridian, sea, antipodes, no space-weather data, documented and generic antennas on one site and frequency) |
