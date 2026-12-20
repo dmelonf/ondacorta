@@ -70,7 +70,16 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 
 /* ── Top app bar ────────────────────────────────────────── */
 .topbar { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
-.topbar-actions { display: flex; align-items: center; gap: 4px; }
+/* Top-bar actions: M3 filled tonal icon buttons (a 40 px container in a 48 px touch target), in the
+   colours of "Más tarde", so they read as buttons and not as decoration. */
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.topbar-actions .icon-button {
+  position: relative; width: 40px; height: 40px; margin: 4px 0;
+  background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+}
+.topbar-actions .icon-button::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+.topbar-actions .icon-button:hover { background: var(--md-secondary-container); filter: brightness(1.15); }
+.topbar-actions .icon-button:active { filter: brightness(1.25); }
 /* The logo is as tall as the "O" of the name: the cap height (1cap; 15.5px in the usual system
    fonts at 22px, for browsers without the unit) plus the small overshoot of round letters above
    the cap height and below the baseline (about 0.017em each). */

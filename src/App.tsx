@@ -181,10 +181,10 @@ export default function App() {
           </a>
           <div className="topbar-actions">
             <button type="button" className="icon-button" onClick={() => setSheet('advanced')} aria-label={es.advanced.title} title={es.advanced.title}>
-              <Icon name="tune" />
+              <Icon name="tune" size={22} />
             </button>
             <button type="button" className="icon-button" onClick={() => setSheet('info')} aria-label={es.info.button} title={es.info.button}>
-              <Icon name="info" />
+              <Icon name="info" size={22} />
             </button>
           </div>
         </div>
