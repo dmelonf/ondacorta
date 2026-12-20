@@ -1,5 +1,5 @@
 /** Spanish (Argentina) formatting of numbers, times, distances and coordinates. */
-import type { StormNotice } from '../spaceweather';
+import { geomagneticScale, type StormNotice } from '../spaceweather';
 import { es } from './es';
 
 const L = es.locale;
@@ -142,16 +142,22 @@ function pointInTime(ms: number, nowMs: number, tz: string): string {
 }
 
 /**
- * The storm notice for the chosen time `nowMs`:
- *  - "Hay una tormenta geomagnética en curso (índice Kp 5,3); se pronostica que siga hasta las 22:00. …"
- *  - "Se pronostica una tormenta geomagnética hasta mañana a las 07:00 (índice Kp previsto: hasta 5,0). …"
- *  - "Se pronostica una tormenta geomagnética desde las 19:00 hasta mañana a las 07:00 (…). …"
+ * The storm notice at the time `nowMs`, qualified by NOAA's scale (leve, moderada, fuerte…):
+ *  - "Hay una tormenta geomagnética leve en curso (índice Kp 5,3); se pronostica que siga hasta las 22:00. …"
+ *  - "Se pronostica una tormenta geomagnética moderada hasta mañana a las 07:00 (índice Kp previsto: hasta 6,0). …"
+ *  - "Se pronostica una tormenta geomagnética leve desde las 19:00 hasta mañana a las 07:00 (…). …"
  * The end is left out when the storm lasts until the end of NOAA's forecast.
  */
 export function stormLabel(storm: StormNotice, nowMs: number, tz: string): string {
   const to = storm.endMs === null ? null : pointInTime(storm.endMs, nowMs, tz);
-  if (storm.kind === 'ahead') return es.stormAhead(pointInTime(storm.startMs, nowMs, tz), to, formatDec1(storm.maxKp));
-  return storm.kp.kind === 'predicted' ? es.stormForecast(formatDec1(storm.maxKp), to) : es.stormNotice(formatDec1(storm.kp.kp), to);
+  // A forecast is qualified by its highest Kp, a storm under way by its current one.
+  const kind = (kp: number) => es.stormKind[geomagneticScale(kp)];
+  if (storm.kind === 'ahead') {
+    return es.stormAhead(kind(storm.maxKp), pointInTime(storm.startMs, nowMs, tz), to, formatDec1(storm.maxKp));
+  }
+  return storm.kp.kind === 'predicted'
+    ? es.stormForecast(kind(storm.maxKp), formatDec1(storm.maxKp), to)
+    : es.stormNotice(kind(storm.kp.kp), formatDec1(storm.kp.kp), to);
 }
 
 /** "hoy a las 22:00" / "mañana a las 07:00" relative to now, in the location's time zone. */

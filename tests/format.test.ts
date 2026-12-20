@@ -49,15 +49,21 @@ describe('storm notice', () => {
     stormLabel({ kind: 'ahead', startMs: ms(start), endMs: end ? ms(end) : null, maxKp }, now, BER);
   it('says when a forecast storm starts and ends, relative to the chosen day', () => {
     expect(ahead('2026-12-20T18:00:00Z', '2026-12-21T06:00:00Z', 5)).toBe(
-      `Se pronostica una tormenta geomagnética desde las 19:00 hasta mañana a las 07:00 (índice Kp previsto: hasta 5,0)${tail}`,
+      `Se pronostica una tormenta geomagnética leve desde las 19:00 hasta mañana a las 07:00 (índice Kp previsto: hasta 5,0)${tail}`,
     );
     expect(ahead('2026-12-20T18:00:00Z', '2026-12-20T23:00:00Z', 4.67)).toContain(
       'desde las 19:00 hasta la medianoche (índice Kp previsto: hasta 4,7)',
     );
-    expect(ahead('2026-12-20T23:00:00Z', '2026-12-22T02:00:00Z', 6)).toContain('desde la medianoche hasta el martes a las 03:00');
+    expect(ahead('2026-12-20T23:00:00Z', '2026-12-22T02:00:00Z', 6)).toContain(
+      'tormenta geomagnética moderada desde la medianoche hasta el martes a las 03:00',
+    );
+    // Qualifiers follow NOAA's G scale.
+    expect(ahead('2026-12-20T18:00:00Z', null, 7)).toContain('una tormenta geomagnética fuerte desde');
+    expect(ahead('2026-12-20T18:00:00Z', null, 8.67)).toContain('una tormenta geomagnética severa desde');
+    expect(ahead('2026-12-20T18:00:00Z', null, 9)).toContain('una tormenta geomagnética extrema desde');
     // Lasting until the end of NOAA's forecast: no end time.
     expect(ahead('2026-12-21T09:00:00Z', null, 5.33)).toBe(
-      `Se pronostica una tormenta geomagnética desde mañana a las 10:00 (índice Kp previsto: hasta 5,3)${tail}`,
+      `Se pronostica una tormenta geomagnética leve desde mañana a las 10:00 (índice Kp previsto: hasta 5,3)${tail}`,
     );
   });
 
@@ -66,16 +72,16 @@ describe('storm notice', () => {
     const rest = '. La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.';
     const end = ms('2026-12-21T06:00:00Z');
     expect(stormLabel({ kind: 'now', kp: { kp: 4.67, kind: 'predicted' }, endMs: end, maxKp: 5 }, t, BER)).toBe(
-      `Se pronostica una tormenta geomagnética hasta mañana a las 07:00 (índice Kp previsto: hasta 5,0)${rest}`,
+      `Se pronostica una tormenta geomagnética leve hasta mañana a las 07:00 (índice Kp previsto: hasta 5,0)${rest}`,
     );
     expect(stormLabel({ kind: 'now', kp: { kp: 5.33, kind: 'estimated' }, endMs: ms('2026-12-20T21:00:00Z'), maxKp: 5.33 }, t, BER)).toBe(
-      `Hay una tormenta geomagnética en curso (índice Kp 5,3); se pronostica que siga hasta las 22:00${rest}`,
+      `Hay una tormenta geomagnética leve en curso (índice Kp 5,3); se pronostica que siga hasta las 22:00${rest}`,
     );
     expect(stormLabel({ kind: 'now', kp: { kp: 5, kind: 'observed' }, endMs: null, maxKp: 5 }, t, BER)).toBe(
-      `Hay una tormenta geomagnética en curso (índice Kp 5,0)${rest}`,
+      `Hay una tormenta geomagnética leve en curso (índice Kp 5,0)${rest}`,
     );
     expect(stormLabel({ kind: 'now', kp: { kp: 6, kind: 'predicted' }, endMs: null, maxKp: 6 }, t, BER)).toBe(
-      `Se pronostica una tormenta geomagnética para esta hora (índice Kp previsto: hasta 6,0)${rest}`,
+      `Se pronostica una tormenta geomagnética moderada para esta hora (índice Kp previsto: hasta 6,0)${rest}`,
     );
   });
 });

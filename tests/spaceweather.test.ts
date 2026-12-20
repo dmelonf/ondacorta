@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { buildSnapshot, metaAfterSpaceWeather, parseKp } from '../scripts/lib/space-weather-update';
-import { ASSUMED_R12, f107FromR12, kpAt, r12FromF107, solarIndexFor, stormNotice, type SpaceWeatherSnapshot } from '../src/spaceweather';
+import {
+  ASSUMED_R12,
+  f107FromR12,
+  geomagneticScale,
+  kpAt,
+  r12FromF107,
+  solarIndexFor,
+  stormNotice,
+  type SpaceWeatherSnapshot,
+} from '../src/spaceweather';
 
 const snap = (over: Partial<SpaceWeatherSnapshot> = {}): SpaceWeatherSnapshot => ({
   formatVersion: 1,
@@ -127,6 +136,12 @@ describe('solar index', () => {
     // A run that reaches the end of the forecast has no end time.
     expect(at('2026-12-22T06:00:00Z')).toMatchObject({ kind: 'ahead', endMs: null, maxKp: 6 });
     expect(stormNotice(new Date(), null, 4.5, 24 * 3600_000)).toBeNull();
+  });
+
+  it("follows NOAA's G scale in Kp thirds", () => {
+    // 4+ is not a storm; G1 is 5− to 5+, G2 6− to 6+, G3 7− to 7+, G4 8− to 9−, G5 9.
+    const kps = [4.33, 4.67, 5, 5.33, 5.67, 6.33, 6.67, 7.33, 7.67, 8.67, 9];
+    expect(kps.map(geomagneticScale)).toEqual([0, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5]);
   });
 
   it('reports NOAA estimates for intervals after the download as forecasts', () => {

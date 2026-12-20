@@ -49,12 +49,22 @@ export const es = {
     n === 1 ? 'Mostrar también 1 emisora con recepción improbable' : `Mostrar también ${n} emisoras con recepción improbable`,
   hideUnlikely: 'Ocultar las de recepción improbable',
   // Geomagnetic storms: measured or estimated now, forecast now, forecast within 24 hours.
-  stormNotice: (kp: string, to: string | null) =>
-    `Hay una tormenta geomagnética en curso (índice Kp ${kp})${to ? `; se pronostica que siga hasta ${to}` : ''}. La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
-  stormForecast: (kp: string, to: string | null) =>
-    `Se pronostica una tormenta geomagnética ${to ? `hasta ${to}` : 'para esta hora'} (índice Kp previsto: hasta ${kp}). La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
-  stormAhead: (from: string, to: string | null, kp: string) =>
-    `Se pronostica una tormenta geomagnética desde ${from}${to ? ` hasta ${to}` : ''} (índice Kp previsto: hasta ${kp}). En esas horas la recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
+  // `storm` is "tormenta geomagnética leve", "… moderada", etc. (see stormKind).
+  stormNotice: (storm: string, kp: string, to: string | null) =>
+    `Hay una ${storm} en curso (índice Kp ${kp})${to ? `; se pronostica que siga hasta ${to}` : ''}. La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
+  stormForecast: (storm: string, kp: string, to: string | null) =>
+    `Se pronostica una ${storm} ${to ? `hasta ${to}` : 'para esta hora'} (índice Kp previsto: hasta ${kp}). La recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
+  stormAhead: (storm: string, from: string, to: string | null, kp: string) =>
+    `Se pronostica una ${storm} desde ${from}${to ? ` hasta ${to}` : ''} (índice Kp previsto: hasta ${kp}). En esas horas la recepción puede ser peor que lo estimado, sobre todo en trayectos que pasan cerca de los polos.`,
+  /** By NOAA scale level G1…G5 (index 1…5); index 0 (below a storm) has no qualifier. */
+  stormKind: [
+    'tormenta geomagnética',
+    'tormenta geomagnética leve',
+    'tormenta geomagnética moderada',
+    'tormenta geomagnética fuerte',
+    'tormenta geomagnética severa',
+    'tormenta geomagnética extrema',
+  ],
   // A point in time after "desde"/"hasta": "las 19:00", "la medianoche", "mañana a las 07:00".
   pointToday: (time: string) => `las ${time}`,
   pointMidnight: 'la medianoche',

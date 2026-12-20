@@ -42,6 +42,20 @@ export interface KpValue {
   kind: KpKind;
 }
 
+/**
+ * NOAA SWPC geomagnetic storm scale from Kp: G1 (minor) Kp 5, G2 (moderate) Kp 6, G3 (strong)
+ * Kp 7, G4 (severe) Kp 8 including 9−, G5 (extreme) Kp 9; 0 below a storm. Kp comes in thirds
+ * (5− = 4.67, 5+ = 5.33, 9− = 8.67), so the thresholds sit between them.
+ */
+export function geomagneticScale(kp: number): 0 | 1 | 2 | 3 | 4 | 5 {
+  if (kp >= 8.83) return 5;
+  if (kp >= 7.5) return 4;
+  if (kp >= 6.5) return 3;
+  if (kp >= 5.5) return 2;
+  if (kp >= 4.5) return 1;
+  return 0;
+}
+
 /** The part of a snapshot needed for Kp: the values and when they were downloaded. */
 export type KpSeries = Pick<SpaceWeatherSnapshot, 'retrievedAt' | 'kp'>;
 

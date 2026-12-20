@@ -253,15 +253,17 @@ so a value exists for "now" and for later times. NOAA labels the rest of the cur
 A storm notice is displayed from Kp 5− (4.67), which NOAA already counts as a G1 (minor) storm
 (`STORM_MIN_KP`):
 
-- for the chosen time: "Hay una tormenta geomagnética en curso (índice Kp 5,3); se pronostica
-  que siga hasta las 22:00", or "Se pronostica una tormenta geomagnética hasta mañana a las
-  07:00" for a forecast;
+- for the current time: "Hay una tormenta geomagnética leve en curso (índice Kp 5,3); se
+  pronostica que siga hasta las 22:00", or "Se pronostica una tormenta geomagnética leve hasta
+  mañana a las 07:00" for a forecast;
 - for a storm forecast to start within 24 hours (`STORM_LOOKAHEAD_H`): "Se pronostica una
-  tormenta geomagnética desde las 19:00 hasta mañana a las 07:00 (índice Kp previsto: hasta
-  5,0)…".
+  tormenta geomagnética leve desde las 19:00 hasta mañana a las 07:00 (índice Kp previsto:
+  hasta 5,0)…".
 
-The end is where Kp drops below 5−; it is left out when the storm lasts until the end of NOAA's
-forecast. The notice follows the actual time, also while a later time is shown ("Más tarde"),
+The storm is qualified with NOAA's G scale (`geomagneticScale`): leve (G1, Kp 5), moderada (G2,
+Kp 6), fuerte (G3, Kp 7), severa (G4, Kp 8 to 9−), extrema (G5, Kp 9), from the highest Kp
+forecast, or from the current Kp for a storm under way. The end is where Kp drops below 5−; it
+is left out when the storm lasts until the end of NOAA's forecast. The notice follows the actual time, also while a later time is shown ("Más tarde"),
 and changes as the clock moves; the Kp in "Datos técnicos" is the one for the time shown.
 
 Storms are **not** modelled: VOACAP predicts monthly medians, so the ranking and the estimates
