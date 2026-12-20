@@ -186,6 +186,8 @@ export const es = {
     statusConflict: (others: string) =>
       `En el mismo transmisor, frecuencia y horario figura también ${others}. Un transmisor emite un solo programa a la vez, así que solo uno de los dos puede estar al aire.`,
     statusNoLocation: 'No se conoce la ubicación del transmisor, así que no podemos estimar la recepción.',
+    sideband: (mode: 'USB' | 'LSB') =>
+      `Transmite en banda lateral ${mode === 'USB' ? 'superior' : 'inferior'} (${mode}): poné la radio en modo SSB y elegí ${mode}; en AM se escucha distorsionada.`,
     noEstimateLocation: 'Sin la ubicación del transmisor no se puede calcular el trayecto de la señal.',
     noEstimateMode: 'No se pudo estimar la propagación para esta transmisión.',
     mapCaption: 'Trayecto aproximado de la señal (círculo máximo)',

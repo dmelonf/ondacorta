@@ -6,6 +6,7 @@
  * Spanish-speaking countries.
  */
 import { ITU_NAME_ES, ITU_TO_ISO } from '../data/codes/countries';
+import { RE_MODE_MARKER } from '../data/classify';
 import type { LanguageInfo } from '../data/types';
 
 const LOCALE = 'es-419';
@@ -122,7 +123,7 @@ const STATION_ES: Record<string, string> = {
   'Voice of America': 'La Voz de América',
   'VoA Radio Ashna': 'La Voz de América – Radio Ashna',
   'Radio Exterior España': 'Radio Exterior de España',
-  'Radio Romania Int.': 'Radio Rumanía Internacional',
+  'Radio Romania Int.': 'Radio Rumania Internacional',
   'Radio Vaticana': 'Radio Vaticano',
   'Radio Taiwan Int.': 'Radio Taiwán Internacional',
   'Adventist World Radio': 'Radio Mundial Adventista',
@@ -181,6 +182,7 @@ export function stationDisplayName(name: string): string {
   m = /^CNR ?(\d+)\s+(.*)$/.exec(name);
   if (m) return `Radio Nacional de China ${m[1]}`;
   return name
+    .replace(RE_MODE_MARKER, '') // shown as the reception mode instead
     .replace(/^#/, '')
     .replace(/^R\.\s?/, 'Radio ')
     .replace(/\bBc\.(\s?Sta(tion|\.))?/g, (_, s?: string) => (s ? 'Broadcasting Station' : 'Broadcasting'))

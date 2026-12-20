@@ -138,6 +138,7 @@ export function DetailsSheet({
           <SignalBars quality={est?.quality ?? null} />
           <span>{es.estimatedReception}: {qualityText(est?.quality ?? null)}</span>
         </div>
+        {(entry.mode === 'USB' || entry.mode === 'LSB') && <p className="status-note">{D.sideband(entry.mode)}</p>}
         {tx.onAir === 'irregular' && <p className="status-note">{D.statusIrregular}</p>}
         {tx.onAir === 'unconfirmed' && (
           <p className="status-note">

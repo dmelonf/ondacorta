@@ -111,6 +111,10 @@ describe('classification', () => {
     // Real broadcasters whose names resemble coast stations.
     expect(cat('Alcaravan Radio')).toBe('broadcast');
     expect(cat('Radio Blacksmith Knoll', 'FI')).toBe('broadcast');
+    // Broadcasters in single sideband: the mode marker is not part of the name.
+    expect(classifyEntry('Warsan Radio USB', ['SO'], 'irr')).toEqual({ category: 'broadcast', mode: 'USB' });
+    expect(classifyEntry('WJHR Milton, FL (USB)', ['E'], '')).toEqual({ category: 'broadcast', mode: 'USB' });
+    expect(classifyEntry('Some Station', ['E'], 'LSB')).toEqual({ category: 'broadcast', mode: 'LSB' });
   });
   it('separates other signals', () => {
     expect(cat('CNR1 Jammer/Firedrake', 'M')).toBe('jammer');
@@ -124,7 +128,11 @@ describe('classification', () => {
     expect(cat('Piarco Radio CAR-B')).toBe('utility');
     expect(cat('Hue Radio', 'VN')).toBe('utility');
     expect(cat('Seychelles Control')).toBe('utility');
-    expect(cat('Some Station', 'E', 'USB')).toBe('utility');
+    // Sideband utilities are recognised by name; the marker only sets the mode.
+    expect(classifyEntry('Guangzhou Volmet x00,30', ['E'], 'USB')).toEqual({ category: 'utility', mode: 'USB' });
+    expect(classifyEntry('Beijing Volmet x15,x45', ['E'], 'LSB')).toEqual({ category: 'utility', mode: 'LSB' });
+    expect(classifyEntry('FUE French Navy USB/FSK', ['F'], '')).toEqual({ category: 'utility', mode: 'USB' });
+    expect(classifyEntry('Armor French Ny USB/FSK', ['F'], '')).toEqual({ category: 'utility', mode: 'USB' });
     expect(cat('WWV Colorado (m.ann.)')).toBe('time');
     expect(cat('LOL Buenos Aires', '-TS')).toBe('time');
     expect(cat('China Radio Int.DIGITAL', 'M')).toBe('digital');

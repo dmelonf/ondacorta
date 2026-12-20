@@ -3,10 +3,14 @@
  *
  * EiBi documents a "90 + persistence" code for utility stations, but the current files list
  * utility, numbers and jammer entries with ordinary persistence codes. These rules therefore
- * combine EiBi's own markers (language codes such as "-CW", "-TY", "-TS"; "USB"/"LSB" in the
- * days field) with conservative name patterns. Unknown cases default to 'broadcast', so a real
- * broadcaster is never hidden because of a missing rule; the explicit lists below are only for
- * stations whose names do not reveal their nature.
+ * combine EiBi's own markers (language codes such as "-CW", "-TY", "-TS") with conservative name
+ * patterns. Unknown cases default to 'broadcast', so a real broadcaster is never hidden because
+ * of a missing rule; the explicit lists below are only for stations whose names do not reveal
+ * their nature.
+ *
+ * "USB"/"LSB" (in the days field, or at the end of the name: "Warsan Radio USB", "WJHR Milton,
+ * FL (USB)") set the reception mode only. They do not make an entry a utility: a few
+ * broadcasters transmit in single sideband, and the sideband utilities are recognised by name.
  */
 import type { Category, ReceptionMode } from './types';
 
@@ -23,9 +27,12 @@ const UTILITY_NAMES = new Set(
     'Vung Tau Radio', 'Duyen Hai Information', 'NZART Official Broadc.', 'IRTS Radio News Service',
     'Bangkok Meterolog.Radio', 'TAH Turk Radio Istanbul', 'Romaradio IAR',
     'Coruña Radio', 'Stockholm Radio', 'Valentia Radio', 'Cabo de Gata Radio', 'Cabo la Nao Radio',
-    'Bjørnøya Radio', 'Turk Radio Istanbul',
+    'Bjørnøya Radio', 'Turk Radio Istanbul', 'Armor French Ny',
   ].map((s) => s.toLowerCase()),
 );
+
+/** A mode marker at the end of an EiBi name ("USB", "(USB)", "USB/FSK"): not part of the name. */
+export const RE_MODE_MARKER = /\s*\(?\b(USB|LSB)\b(\/[A-Z]+)?\)?$/;
 
 const RE_JAMMER = /jammer|firedrake|\bnoise\b/i;
 const RE_NUMBERS = /\bspy\b|numbers|\bbuzzer\b|squeaky wheel|^[EGMSVX]\d{2}[a-z]?\s|^HM\d{2}\b/i;
@@ -57,10 +64,11 @@ export function classifyEntry(
   languages: string[],
   days: string,
 ): Classification {
-  const name = stationName.trim();
+  const marker = RE_MODE_MARKER.exec(stationName.trim())?.[1];
+  const name = stationName.trim().replace(RE_MODE_MARKER, '');
   const lang = languages[0] ?? '';
   const sideband: ReceptionMode | null =
-    days === 'USB' || /\(USB\)|\bUSB\b/.test(name) ? 'USB' : days === 'LSB' ? 'LSB' : null;
+    days === 'USB' || marker === 'USB' ? 'USB' : days === 'LSB' || marker === 'LSB' ? 'LSB' : null;
 
   if (RE_JAMMER.test(name)) return { category: 'jammer', mode: 'AM' };
   if (RE_NUMBERS.test(name)) return { category: 'numbers', mode: sideband ?? 'AM' };
@@ -82,7 +90,6 @@ export function classifyEntry(
   ) {
     return { category: 'utility', mode: sideband ?? 'USB' };
   }
-  if (sideband) return { category: 'utility', mode: sideband };
-  if (RE_PIRATE.test(name)) return { category: 'pirate', mode: 'AM' };
-  return { category: 'broadcast', mode: 'AM' };
+  if (RE_PIRATE.test(name)) return { category: 'pirate', mode: sideband ?? 'AM' };
+  return { category: 'broadcast', mode: sideband ?? 'AM' };
 }

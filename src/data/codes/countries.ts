@@ -48,6 +48,8 @@ export const ITU_TO_ISO: Record<string, string | null> = {
  * (e.g. Alaska would otherwise be shown as "Estados Unidos" without qualification).
  */
 export const ITU_NAME_ES: Record<string, string> = {
+  // Usage in Argentina; browsers without Latin American Spanish data would say "Rumanía".
+  ROU: 'Rumania',
   ALS: 'Alaska (EE. UU.)',
   HWA: 'Hawái (EE. UU.)',
   AZR: 'Azores (Portugal)',

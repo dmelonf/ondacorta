@@ -69,8 +69,12 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
      Only exact sites, and approximate ones with `radiusKm` ≤ 500 km, are used for propagation.
    - **Categories** (`src/data/classify.ts`): broadcast, digital (DRM), utility, time signal,
      numbers, jammer, pirate.
-     - Rules combine EiBi's own markers (language codes `-CW`, `-TY`, `-TS`, `-HF`, `-EC`;
-       `USB`/`LSB`) with conservative name patterns.
+     - Rules combine EiBi's own markers (language codes `-CW`, `-TY`, `-TS`, `-HF`, `-EC`)
+       with conservative name patterns.
+     - `USB`/`LSB` (in the days field, or at the end of the name, as in "Warsan Radio USB")
+       set the reception mode only, and the marker is removed from the displayed name. A few
+       broadcasters transmit in single sideband; the sideband utilities are recognised by name.
+       The details sheet tells the listener to switch the radio to SSB and pick USB or LSB.
      - Unknown cases default to **broadcast**, so a real broadcaster is never hidden by a
        missing rule.
      - Only broadcast is shown by default.
