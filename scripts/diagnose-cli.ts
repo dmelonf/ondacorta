@@ -116,11 +116,12 @@ function main() {
       tx: { lat: site.lat, lon: site.lon },
       txCountry: site.country,
       homeCountry: st.country,
+      stationName: st.name,
       target: e.target,
       category: e.category,
       azimuthDeg: e.azimuthDeg,
       powerKw: e.powerKw,
-      sitePowersKw: site.nominalPowersKw,
+      sitePowers: site.nominalPowers,
     };
     const antenna = inferAntenna(ctx);
     const power = powerFor(ctx, antenna);
@@ -139,7 +140,9 @@ function main() {
       `  power      ${f1(power.kw)} kW` +
         (power.source === 'class-prior'
           ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB`
-          : ` from ${power.source === 'site-name' ? 'the site name' : 'the schedule'} (${power.documentedKw?.join(', ')} kW)` +
+          : ` from ${power.source === 'site-name' ? 'the site name' : 'the schedule'} (${power.documentedKw?.join(', ')} kW` +
+            (power.documentedFor ? ` for ${power.documentedFor.join('/')}` : '') +
+            ')' +
             (power.sigmaDb > 0 ? `, range → uncertainty ±${f1(power.sigmaDb)} dB` : '')) +
         `  → ${f1(10 * Math.log10(power.kw))} dB rel. 1 kW`,
     );

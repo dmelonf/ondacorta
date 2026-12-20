@@ -86,11 +86,12 @@ export class EngineHost {
       tx: { lat: site.lat, lon: site.lon },
       txCountry: site.country,
       homeCountry: data.stations[e.stationId].country,
+      stationName: data.stations[e.stationId].name,
       target: e.target,
       category: e.category,
       azimuthDeg: e.azimuthDeg,
       powerKw: e.powerKw,
-      sitePowersKw: site.nominalPowersKw,
+      sitePowers: site.nominalPowers,
     };
   }
 

@@ -155,7 +155,7 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline; place search (word matching, small Argentine towns) |
 | `tests/antenna.test.ts` | Antenna assumptions and power sources (schedule, site name, class range) |
-| `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names |
+| `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names, and the broadcasters they are tied to |
 | `tests/settings.test.ts` | Stored preferences and validation |
 
 ## License

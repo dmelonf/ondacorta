@@ -211,13 +211,24 @@ The model uses source values when they exist. Otherwise:
   `documentedKw`):
   1. the schedule's value for the transmission (`schedule`; EiBi has none today);
   2. the nominal transmitter power written in EiBi's site name, e.g. "Tiganesti 300kW",
-     "Aligarh (4x250kW)", "Beijing-Doudian (150/500 kW CRI)" (`site-name`,
-     `src/data/site-power.ts`). One value is used as it is, with no spread. Several values mean
-     any of them may be in use: the middle of the range in dB, with the standard deviation of a
-     uniform distribution over it, `(range in dB)/√12`. 14 sites carry such values; in B26, 286
-     entries at 5 of them use one. The values belong to the site, not to the transmission: a
-     transmitter can run below its nominal power, and a name such as "Baoji-Xinjie (CRI 150 kW;
-     CNR2 9820)" documents the power of one broadcaster's transmitters only;
+     "Aligarh (4x250kW)", "Guwahati (1x200kW, 1x50kW)" (`site-name`, `src/data/site-power.ts`).
+     One value is used as it is, with no spread. Several values mean any of them may be in use:
+     the middle of the range in dB, with the standard deviation of a uniform distribution over
+     it, `(range in dB)/√12`. The values belong to the site, not to the transmission: a
+     transmitter can run below its nominal power.
+     - Some names tie a power to one broadcaster at the site: "Beijing-Matoucun (100 kW CNR1)",
+       "Shijiazhuang (Hebei; Nanpozhuang CRI 500 kW; Huikou CNR 100 kW)", "Baoji-Xinjie
+       (Shaanxi; CRI 150 kW; CNR2 9820)". A power is tied to a broadcaster when its abbreviation
+       stands in the same part of the name (split at ";", "," and brackets). It is then used
+       only for stations whose name has that abbreviation as the initials of consecutive words
+       ("China Radio Int." → CRI; "China National Radio 1" and "CNR1 DIGITAL" → CNR1 and CNR,
+       but "China National Radio 13" is not CNR1). The site's other broadcasters fall through to
+       step 3, and the value is kept with the broadcaster as `documentedFor`.
+     - An abbreviation in a part of its own, as in "Tinang-2/portable 50kW (VoA)", names the
+       site's operator and does not restrict the power. "1x100kW = 2x50kW" describes one 100 kW
+       transmitter twice; the first description is used.
+     - 14 sites carry such values. In B26, 174 entries at 5 sites use one; at Beijing-Matoucun
+       and Baoji-Xinjie, 112 entries of the other broadcasters do not;
   3. otherwise (`class-prior`), a log-normal range by kind of service (median, ±1σ):
      - international (directional antenna, or clandestine): 100 kW, ±5 dB (≈ 30–300 kW);
      - regional (non-directional, domestic or leased abroad): 10 kW, ±10 dB (1–100 kW);

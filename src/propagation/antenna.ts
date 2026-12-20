@@ -19,6 +19,7 @@
 import { bearingDiff, distanceKm, initialBearing, type LatLon } from '../geo/geodesy';
 import { ITU_TO_ISO } from '../data/codes/countries';
 import countryCenters from '../data/codes/country-centers.json';
+import { sitePowersForStation, type SitePower } from '../data/site-power';
 
 export interface AntennaModel {
   kind: 'directional' | 'omni';
@@ -104,13 +105,15 @@ export interface TransmissionContext {
   txCountry: string;
   /** Home country of the broadcaster (ITU code). */
   homeCountry: string;
+  /** Name of the station as written in the source, to match powers a site name ties to a broadcaster. */
+  stationName?: string;
   target: string;
   category: string;
   azimuthDeg?: number;
   /** Power of this transmission given by the schedule (kW). */
   powerKw?: number;
-  /** Nominal transmitter powers of the site, from its name in the source (kW, ascending). */
-  sitePowersKw?: number[];
+  /** Nominal transmitter powers written in the site's name in the source (see site-power.ts). */
+  sitePowers?: readonly SitePower[];
 }
 
 export function inferAntenna(ctx: TransmissionContext): AntennaModel {
@@ -147,7 +150,8 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
 /**
  * Where the power comes from:
  *  - 'schedule': the schedule gives the power of this transmission;
- *  - 'site-name': the site's name in the source documents the nominal power of its transmitters;
+ *  - 'site-name': the site's name in the source documents the nominal power of its transmitters
+ *    (of this broadcaster's transmitters, when the name ties a power to a broadcaster);
  *  - 'class-prior': nothing documents it; a typical range for the kind of service is assumed.
  */
 export type PowerSource = 'schedule' | 'site-name' | 'class-prior';
@@ -162,6 +166,8 @@ export interface PowerAssumption {
   source: PowerSource;
   /** The documented values behind `kw` (kW), for 'schedule' and 'site-name'. */
   documentedKw?: number[];
+  /** For 'site-name': the broadcasters the site name ties these values to, when it does. */
+  documentedFor?: string[];
   /** Which assumption applies (for 'class-prior' only). */
   powerClass?: PowerClass;
 }
@@ -177,15 +183,18 @@ export function rangeSigmaDb(minKw: number, maxKw: number): number {
 export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): PowerAssumption {
   if (ctx.powerKw !== undefined && ctx.powerKw > 0)
     return { kw: ctx.powerKw, assumed: false, sigmaDb: 0, source: 'schedule', documentedKw: [ctx.powerKw] };
-  const site = ctx.sitePowersKw?.filter((kw) => kw > 0) ?? [];
-  if (site.length) {
+  // Powers in the site name: those tied to this station's broadcaster, else those for the whole site.
+  const named = sitePowersForStation(ctx.sitePowers, ctx.stationName ?? '');
+  const site = named?.kw.filter((kw) => kw > 0) ?? [];
+  if (named && site.length) {
     const lo = Math.min(...site);
     const hi = Math.max(...site);
+    const scope = named.broadcasters ? { documentedFor: named.broadcasters } : {};
     // One documented value: used as it is. Several: any of them may be in use, so the middle of
     // the range in dB, with the spread of a uniform distribution over it.
     return lo === hi
-      ? { kw: lo, assumed: false, sigmaDb: 0, source: 'site-name', documentedKw: site }
-      : { kw: Math.sqrt(lo * hi), assumed: true, sigmaDb: rangeSigmaDb(lo, hi), source: 'site-name', documentedKw: site };
+      ? { kw: lo, assumed: false, sigmaDb: 0, source: 'site-name', documentedKw: site, ...scope }
+      : { kw: Math.sqrt(lo * hi), assumed: true, sigmaDb: rangeSigmaDb(lo, hi), source: 'site-name', documentedKw: site, ...scope };
   }
   const cls: PowerClass =
     ctx.category === 'pirate'

@@ -10,7 +10,7 @@ import type {
   Station,
   TransmitterSite,
 } from './types';
-import { powersFromSiteName } from './site-power';
+import { sitePowersFromName } from './site-power';
 
 const CATEGORIES: Category[] = ['broadcast', 'digital', 'utility', 'time', 'numbers', 'jammer', 'pirate'];
 const MODES: ReceptionMode[] = ['AM', 'USB', 'LSB', 'DRM', 'CW', 'DATA'];
@@ -91,8 +91,8 @@ export function decodeSchedule(f: ScheduleFile): ScheduleData {
   const sites: TransmitterSite[] = f.sites.map(([country, code, name, lat, lon, p, radiusKm], id) => {
     const s: TransmitterSite = { id, country, code, name, lat, lon, precision: PRECISION_FROM_CODE[p] ?? 'unknown' };
     if (typeof radiusKm === 'number') s.radiusKm = radiusKm;
-    const kw = powersFromSiteName(name);
-    if (kw.length) s.nominalPowersKw = kw;
+    const powers = sitePowersFromName(name);
+    if (powers.length) s.nominalPowers = powers;
     return s;
   });
   const entries: ScheduleEntry[] = f.entries.map((t, id) => {

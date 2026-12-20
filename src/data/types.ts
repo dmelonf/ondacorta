@@ -5,6 +5,7 @@
  * The published JSON uses compact tuples to keep the download small; the helpers in
  * ./schedule-file.ts convert them to and from these objects.
  */
+import type { SitePower } from './site-power';
 
 /** Signal categories. Only 'broadcast' is shown by default. */
 export type Category =
@@ -40,8 +41,8 @@ export interface TransmitterSite {
    * country's listed sites, i.e. how far off the approximation can be.
    */
   radiusKm?: number;
-  /** Nominal transmitter powers (kW) written in the source's site name, if any (see site-power.ts). */
-  nominalPowersKw?: number[];
+  /** Nominal transmitter powers written in the source's site name, if any, and the broadcasters they are tied to (see site-power.ts). */
+  nominalPowers?: SitePower[];
 }
 
 export interface Station {

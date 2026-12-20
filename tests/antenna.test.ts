@@ -10,6 +10,7 @@ import {
   rangeSigmaDb,
   type TransmissionContext,
 } from '../src/propagation/antenna';
+import { sitePowersFromName } from '../src/data/site-power';
 
 const nauen = { lat: 52.65, lon: 12.91 };
 const ctx = (p: Partial<TransmissionContext>): TransmissionContext => ({
@@ -64,12 +65,12 @@ describe('power assumptions', () => {
       documentedKw: [250],
     });
     // The schedule's value for the transmission wins over the site's nominal powers.
-    expect(powerFor(ctx({ powerKw: 250, sitePowersKw: [500] }), omni).kw).toBe(250);
+    expect(powerFor(ctx({ powerKw: 250, sitePowers: [{ kw: [500] }] }), omni).kw).toBe(250);
   });
 
   it("uses a single nominal power documented in the site's name as it is", () => {
     const omni = inferAntenna(ctx({}));
-    expect(powerFor(ctx({ sitePowersKw: [300] }), omni)).toEqual({
+    expect(powerFor(ctx({ sitePowers: [{ kw: [300] }] }), omni)).toEqual({
       kw: 300,
       assumed: false,
       sigmaDb: 0,
@@ -79,12 +80,31 @@ describe('power assumptions', () => {
   });
 
   it('takes several nominal site powers as a range: middle in dB, spread of a uniform distribution', () => {
-    const p = powerFor(ctx({ sitePowersKw: [50, 200] }), inferAntenna(ctx({})));
+    const p = powerFor(ctx({ sitePowers: [{ kw: [50, 200] }] }), inferAntenna(ctx({})));
     expect(p.source).toBe('site-name');
     expect(p.assumed).toBe(true);
     expect(p.kw).toBeCloseTo(100, 9);
     expect(p.sigmaDb).toBeCloseTo(rangeSigmaDb(50, 200), 12);
     expect(rangeSigmaDb(50, 200)).toBeCloseTo((10 * Math.log10(4)) / Math.sqrt(12), 12);
+  });
+
+  it("uses a site power tied to a broadcaster only for that broadcaster's transmissions", () => {
+    const omni = inferAntenna(ctx({}));
+    const sitePowers = sitePowersFromName('Beijing-Matoucun "572" (100 kW CNR1)');
+    expect(powerFor(ctx({ sitePowers, stationName: 'China National Radio 1' }), omni)).toEqual({
+      kw: 100,
+      assumed: false,
+      sigmaDb: 0,
+      source: 'site-name',
+      documentedKw: [100],
+      documentedFor: ['CNR1'],
+    });
+    expect(powerFor(ctx({ sitePowers, stationName: 'China Radio Int.' }), omni)).toMatchObject({
+      source: 'class-prior',
+      powerClass: 'regional',
+    });
+    // Without a station name nothing can be tied to it.
+    expect(powerFor(ctx({ sitePowers }), omni).source).toBe('class-prior');
   });
 
   it('describes an unknown power as a range by kind of service', () => {
