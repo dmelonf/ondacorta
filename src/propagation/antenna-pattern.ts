@@ -249,8 +249,10 @@ function curtainModel(
   fdMHz: number,
   slewNominalRad: number,
   screen = REFERENCE_SCREEN,
+  ftbrReductionDb = 0,
 ): FieldModel {
   const fr = fMHz / fdMHz;
+  const ftbrFactor = 10 ** (-ftbrReductionDb / 20);
   // Elements and their spacing along a row: half-wave dipoles λd/2 apart (centre-fed), or
   // full-wave pairs λd apart (end-fed).
   const kl = g.endFed ? fr * Math.PI : (fr * Math.PI) / 2;
@@ -271,7 +273,13 @@ function curtainModel(
     row(el) {
       const st = stackFactors(kz, el, groundReflection(el, fMHz));
       const xq = lnTerm * Math.cos(el);
-      const qr = g.reflector === 'aperiodic' ? 1 - 1 / Math.sqrt(1 + 1 / (xq * xq)) : 0;
+      let qr = g.reflector === 'aperiodic' ? 1 - 1 / Math.sqrt(1 + 1 / (xq * xq)) : 0;
+      if (qr > 0 && ftbrReductionDb > 0) {
+        // Equivalent reflection coefficient q′ whose front-to-back ratio by eq. (1),
+        // ((1 + q′)/(1 − q′))², is ftbrReductionDb lower than that of q (see PatternOptions).
+        const r = Math.max(1, ((1 + qr) / (1 - qr)) * ftbrFactor);
+        qr = (r - 1) / (r + 1);
+      }
       return { t2: st.t2, p2: st.p2, qr } satisfies CurtainRow;
     },
     field2(r, el, off) {
@@ -755,6 +763,16 @@ export interface PatternOptions {
   slewDeg?: number;
   /** For validation: screen parameters other than the BS.705-2 reference screen. */
   screen?: ScreenParameters;
+  /**
+   * Not part of BS.705-2: lowers the front-to-back ratio of an aperiodic screen by this many dB,
+   * for an empirical correction made elsewhere (tx-gain.ts). The screen's reflection coefficient
+   * q (at each elevation and frequency) is replaced by the q′ for which BS.705-2 eq. (1) gives a
+   * ratio that much lower: (1 + q′)/(1 − q′) = 10^(−Δ/20)·(1 + q)/(1 − q). The field behind the
+   * screen, (1 − q′)·F_D, rises by about Δ; in front the factor
+   * [1 + q′² − 2q′ cos(2kDr cos θ cos φ)]^½ changes with q′, so the pattern stays continuous at the
+   * plane of the screen, and the normalisation is recomputed. 0 or undefined: BS.705-2 unchanged.
+   */
+  screenFtbrReductionDb?: number;
 }
 
 /** The pattern of an antenna geometry at one operating frequency (uncached). */
@@ -764,7 +782,7 @@ export function computePattern(g: AntennaGeometry, o: PatternOptions): AntennaPa
   const slew = g.kind === 'curtain' && g.reflector !== 'none' ? (o.slewDeg ?? 0) : 0;
   switch (g.kind) {
     case 'curtain':
-      return build((s) => curtainModel(g, f, fd, s, o.screen), slew);
+      return build((s) => curtainModel(g, f, fd, s, o.screen, o.screenFtbrReductionDb ?? 0), slew);
     case 'tropical':
       return build(() => tropicalModel(g, f, fd), 0);
     case 'quadrant':
@@ -791,7 +809,7 @@ const CACHE_MAX = 4000;
  * the type is not modelled. Results are cached: a pattern costs about a millisecond to build.
  */
 export function antennaPattern(designation: string, o: PatternOptions): AntennaPatternAtFrequency | null {
-  const key = [designation, o.fMHz, o.designMHz ?? '', o.slewDeg ?? 0].join('|');
+  const key = [designation, o.fMHz, o.designMHz ?? '', o.slewDeg ?? 0, o.screenFtbrReductionDb ?? 0].join('|');
   if (cache.has(key)) return cache.get(key)!;
   const g = parseAntennaDesignation(designation);
   const p = g ? computePattern(g, o) : null;

@@ -15,8 +15,16 @@ export const TX_MODEL_PIECES = {
    * azimuth as its uncertainty; off: it is pointed at the azimuth the source gives (HFCC: 0).
    */
   orientationAverage: true,
-  /** The 2.9 dB uncertainty behind an aperiodic screen; off: none. */
+  /**
+   * The documented uncertainty behind an aperiodic screen (2.9 dB; for narrow screens the
+   * propagated uncertainty of their corrected front-to-back ratio); off: none.
+   */
   screenBackSigma: true,
+  /**
+   * Aperiodic curtains with one or two dipoles per row get a front-to-back ratio 6 dB lower
+   * than BS.705-2's, from measurements (tx-gain.ts, effect 3); off: the BS.705-2 pattern.
+   */
+  narrowScreenFtbr: true,
   /** The broadcaster's documented powers at the same site are borrowed; off: the class range. */
   siblingPower: true,
 };

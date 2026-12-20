@@ -68,9 +68,10 @@ TypeScript port of VOACAP via DVOACAP) is documented in
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour, noise setting and antenna pattern. On an Apple-silicon laptop, a full ranking of the
-~7,700-entry B26 schedule with HFCC parameters takes 15–80 ms, and the first one after loading
+~7,700-entry B26 schedule with HFCC parameters takes 15–90 ms, and the first one after loading
 225 ms, which includes computing the patterns of the documented antennas on air (0.1–1 ms
-each, then cached).
+each, then cached; two more for curtains with a narrow screen, for the uncertainty of their
+front-to-back ratio).
 With the generic antenna for every transmission the same rankings took 10–61 ms. A 24-hour
 forecast takes about 2 ms.
 
@@ -371,11 +372,99 @@ removed.
   HR 4/4/1.0 curtain: 26 measurements between 0.67 and 1.28 times the design frequency lie about
   the calculation with a mean difference of 0.1 dB and an r.m.s. difference of 2.9 dB (read
   from the figure). No such comparison exists for the main lobe, side lobes, tuned reflectors
-  or other types, so no uncertainty is added there;
+  or other types, so no uncertainty is added there. The step at 90° is a simplification still
+  to be revisited; curtains with one or two dipoles per row are treated differently (next
+  section);
 - **unknown orientation** (non-directional types, whose orientation HFCC does not give): the
   pattern averaged over azimuth in power, with the standard deviation over azimuth of the gain
   in dB as the uncertainty (0.4–0.6 dB for quadrants and crossed dipoles at low angles);
 - **undocumented antennas**: none (see Possible improvements).
+
+**Front-to-back ratio of narrow screens: an empirical correction outside BS.705-2.**
+BS.705-2 (Part 1, after eq. (1), "Diffraction") states that diffraction round the edges of a
+finite screen "in most cases can be expected to reduce the front-to-back ratio", that the effect
+"appears to be related to the proximity of the radiating elements to the edge of the screen",
+and that its model leaves it out. Part 2, Fig. 55, gives measured front-to-back ratios (FTBR,
+maximum forward over maximum backward field) of five curtains, one antenna of each type, with a
+calculated curve for their screens (0.3 λ from the dipoles, 2.7 mm wires, 47–50 per λ). The
+figure was digitised (34 points). The model, given that screen, reproduces the curve to 0.2 dB
+for a design frequency of 19.5 MHz, so any gap is the measurements', not the implementation's.
+Measured minus this model with its reference screen (40 wires per λ, 3 mm, 0.25 λ):
+
+| Antenna (dipoles per row m) | Points | Mean (dB) | Points below |
+|---|---|---|---|
+| HR 4/4/1.0 (m = 4) | 9 | +0.8 | 3 |
+| HR 4/3/0.55 (m = 4) | 7 | −1.9 | 6 |
+| HR 2/4/1.0 (m = 2) | 3 | −3.6 | 3 |
+| HR 2/3/0.6 (m = 2) | 11 | −7.2 | 11 |
+| HR 2/2/0.4 (m = 2) | 4 | −6.8 | 4 |
+
+For m = 4 the mean, −0.5 dB, is within the 2.9 dB uncertainty above: no correction. For m = 2
+all 18 points lie below, systematically. Curtains with m ≤ 2 therefore get an FTBR 6 dB lower
+than BS.705-2 calculates (`NARROW_SCREEN` in `src/propagation/tx-gain.ts`, switch
+`narrowScreenFtbr`). In B26 that is 690 of the 2,454 entries whose HFCC antenna is an
+aperiodic curtain (672 with m = 2, 18 with m = 1).
+
+- **Size.** Random-effects estimate over the three antennas: −6.2 ± 1.1 dB (unweighted mean of
+  the antenna means −5.9, of the 18 points −6.5). The measured antennas' design frequency is
+  not given; for 12 or 26 MHz instead of 19.5 the estimate would be −5.0 or −6.9 dB. Rounded
+  to 6 dB, the precision the data support.
+- **Uncertainty**, for one antenna of the class at one frequency, 3.5 dB (1σ), from a
+  random-effects model `residual = μ + aᵢ + eᵢⱼ` with three independent parts added in
+  quadrature, as for predicting a new member of the class:
+  - within an antenna (frequency to frequency, and measurement): 2.9 dB, pooled over all five
+    antennas (29 degrees of freedom);
+  - between antennas: 1.4 dB. The antenna means scatter by 1.9 dB, but 1.4 dB of that is what
+    the within-antenna scatter alone gives means of 3–11 points; adding the 1.9 dB to the
+    2.9 dB would count that part twice. With three antennas this term is poorly determined
+    (a 95 % range of roughly 0–12 dB);
+  - of the mean: 1.4 dB, i.e. 1.1 dB statistical and about 0.9 dB for the unknown design
+    frequency.
+
+  The normal shape is an approximation: with three antennas the tails are heavier.
+- **Applied throughout the rear hemisphere, without a step.** The measurements give one number
+  per frequency, the ratio of the two maxima. They do not give the shape of the back
+  radiation. The correction keeps BS.705-2's shape (the mirror image of the front array) and
+  raises its level: the screen's reflection coefficient q, at each elevation and frequency, is
+  replaced by the q′ for which eq. (1) gives an FTBR 6 dB lower,
+  `(1 + q′)/(1 − q′) = 10^(−6/20)·(1 + q)/(1 − q)` (`screenFtbrReductionDb` in
+  `antenna-pattern.ts`; zero there is BS.705-2 unchanged). Behind the screen, where the field
+  is `(1 − q′)·F_D`, the gain rises by 5.6–5.8 dB. In front, BS.705-2's factor
+  `[1 + q′² − 2q′ cos(2kDr cos θ cos φ)]^½` makes the change fade out through the sides
+  (AHR(S) 2/2/0.5): +3.4 dB at 85° from the orientation, +1.5 dB at 80°, +0.3 dB at 70°, and
+  from 60° inwards only the −0.2 dB of the renormalisation. Raising only the gain behind
+  the screen would instead put a 6.0 dB step at 90°. Real diffraction may also fill the rear
+  nulls and spread to the sides, which nothing measured here describes; the BS.705-2 floor
+  (25 dB below the maximum) still bounds the nulls, and in most of the side and rear
+  directions it is the floor, not the raised field, that sets the gain.
+- **Normalisation.** The pattern is renormalised with the corrected field. The power moved to
+  the back lowers the maximum gain by 0.15–0.4 dB (AHR(S) 1/1, 2/1, 2/2 and 2/4 at 0.8–1.25
+  times the design frequency); the full-pattern FTBR then falls by 5.9–6.0 dB.
+- **Uncertainty in each direction.** It is the uncertainty of the FTBR propagated through the
+  pattern: the change of the planning gain for an FTBR 1 dB lower, times 3.5 dB. About 3.3 dB
+  straight behind, 0.2–0.3 dB in the main lobe and where the floor sets the gain (through the
+  renormalisation), continuous everywhere. It replaces, for these curtains, the 2.9 dB step behind the screen.
+- **One dipole per row is an extrapolation**, unsupported by any measurement: no such curtain
+  is in Fig. 55. These 18 entries get the m = 2 correction provisionally, because the
+  documented mechanism makes their edges nearer still, and BS.705-2 alone would give them a
+  better ratio than the measured two-dipole screens.
+- **Limitations.** Three antennas, one of each type, from one unnamed source, measured at
+  0.76–1.25 times the design frequency; nothing is known about their screens beyond the
+  figure's caption, or about how representative they are of curtains in service. The deficit
+  also seems to depend on the height and number of rows (HR 2/4/1.0, the tallest, −3.6 dB);
+  that is not modelled. The residuals of all five antennas grow with frequency, by about
+  10 dB per unit of frequency ratio (t = 3.1 for m = 2, 2.7 for m = 4): measured FTBRs fall
+  more slowly with frequency than calculated, consistent with diffraction weighing more where
+  the screen is electrically smaller. A constant 6 dB is thus about 2 dB too small near 0.8
+  times the design frequency and 2–3 dB too large near 1.25; that trend makes up about 1.7 dB of the 2.9 dB
+  within-antenna scatter, and is not corrected, because a frequency-dependent correction
+  would apply to every aperiodic screen and rests on these same 34 points.
+- **Effect** (16 cases, 1,814 listed programmes, the narrow-screen switch alone): 39 move by
+  more than 1 dB and 31 by more than 3 dB; 9 change level, 8 up (programmes heard from behind
+  a two-dipole screen, e.g. China National Radio 6, 11775 kHz, in Heidelberg at 15 UTC: Débil →
+  Regular, and BBC 21565 kHz in Mar del Plata at 12 UTC: Regular → Buena) and 1 down (the
+  renormalisation, 0.3 dB, at a level boundary). One of the 9 is a one-dipole curtain (All India
+  Radio, 11865 kHz, Heidelberg, 12 UTC: Débil → Regular).
 
 **Departures from the ITU text, both checked against BS.705-2's own figures:**
 
@@ -477,20 +566,22 @@ do not change.
 - **What each piece changes** (`scripts/compare-pieces.ts`). The pieces of the transmitter
   model can be switched off one by one (`TX_MODEL_PIECES` in `src/propagation/model-pieces.ts`):
   documented patterns, the azimuth average for unknown orientations, the uncertainty behind
-  aperiodic screens, and borrowed powers. With all of
+  aperiodic screens, the narrow-screen FTBR correction, and borrowed powers. With all of
   them off, the model gives exactly the estimates it gave before (all 5,256 compared). Switched
   on one after the other, on the B26 schedule with HFCC parameters (20 December 2026, every
   3 hours, Heidelberg and Mar del Plata; 1,814 listed programmes, best frequency of each):
-  - 283 programmes (16 %) change level, 247 down and 36 up. Most are in Heidelberg (192 of
+  - 278 programmes (15 %) change level, 241 down and 37 up. Most are in Heidelberg (187 of
     907, against 91 of 907 in Mar del Plata), where more of the listed stations have HFCC data.
-    Among the 863 listings not "Improbable" before and after, the median SNR changes by
-    −0.8 dB (10th–90th percentile −9.1 to +2.3 dB).
+    Among the 864 listings not "Improbable" before and after, the median SNR changes by
+    −0.8 dB (10th–90th percentile −9.3 to +2.4 dB).
   - The patterns move 982 listings by more than 1 dB and 714 by more than 3 dB. The azimuth
-    average moves 73 and 30 (against pointing at HFCC's azimuth 0), borrowed powers 39 and 39.
-    The screen uncertainty changes reliabilities by at most 3 percentage points. (A smoothing
-    over the take-off angle, measured in the same way, moved 2 and was removed; see above.)
+    average moves 73 and 30 (against pointing at HFCC's azimuth 0), the narrow-screen
+    correction 39 and 31, borrowed powers 39 and 39. The screen uncertainty changes
+    reliabilities by at most 3 percentage points. (A smoothing over the take-off angle,
+    measured in the same way, moved 2 and was removed; see above.)
   - Of the 189 changes of 6 dB or more (or two levels) in listings that are not "Improbable"
-    both times, the pattern causes 187 and borrowed powers 2; 179 are reductions. The generic
+    both times, the pattern causes 184, the narrow-screen correction 3 and borrowed powers 2;
+    176 are reductions. The generic
     beam (50°, −3 dB at 25° off-axis) is about twice as wide as a four-bay curtain's, which is
     3 dB down at about 13° (BS.80-3 Table 3a); long paths leave at 3–8°, below the maximum of
     most curtains; back and side lobes lie below the generic −3 dBi floor; and quadrants and
@@ -570,11 +661,12 @@ do not change.
   alike.
 - **Calculated, not measured, patterns.** The patterns assume ideal wires over average ground.
   Measured front-to-back ratios scatter by 2.9 dB about the calculation for an HR 4/4/1.0
-  (included as an uncertainty), but BS.705-2 Part 2 Fig. 55 shows HR 2/x curtains measuring
-  6–9 dB lower front-to-back ratios than calculated, and an HR 4/3/0.55 about 3 dB lower: their
-  back radiation is probably underestimated. This bias is not applied. The slew law and the
-  quadrant formula depart from the ITU text (see "Transmitting-antenna patterns"), and BS.80-3
-  and BS.705-2 disagree on the gain of wide tuned-reflector curtains.
+  (included as an uncertainty). Curtains with one or two dipoles per row get an empirical 6 dB
+  lower ratio, from three measured antennas (one-dipole curtains by extrapolation); its shape
+  behind the screen, its dependence on frequency and on the number of rows are not measured
+  (see "Front-to-back ratio of narrow screens"). The slew law and the quadrant formula depart
+  from the ITU text (see "Transmitting-antenna patterns"), and BS.80-3 and BS.705-2 disagree on
+  the gain of wide tuned-reflector curtains.
 - **One take-off angle per mode.** VOACAP evaluates the gain at one monthly-median angle per
   mode (the long-path model at one average angle). On a night when the angle differs, a mode
   near a sharp lobe edge or null can be stronger or weaker than predicted; VOACAP's empirical
@@ -596,8 +688,11 @@ do not change.
 - **Gain uncertainty for assumed antennas** (postponed): a range for undocumented antennas, as
   for unknown powers, correlated with the power assumption. It needs priors that HFCC alone
   cannot give, since it lists mainly large broadcasters.
-- **Measured front-to-back ratios for HR 2/x curtains** (BS.705-2 Fig. 55), as a correction of
-  the calculated back radiation, if a documented relation can be established.
+- **The uncertainty behind other aperiodic screens** as a propagated FTBR uncertainty, like
+  the narrow screens', instead of a step at 90° (the 2.9 dB value unchanged).
+- **The frequency dependence of measured front-to-back ratios** (about 10 dB per unit of
+  frequency ratio in BS.705-2 Fig. 55, for two- and four-dipole screens alike), if more
+  measurements than those 34 points can be found.
 - **Transmitter-site powers for entries HFCC does not list**, each value with a cited public
   source.
 - **ITU-R P.533 (ITURHFProp)** as an alternative engine, if its data terms allow it.

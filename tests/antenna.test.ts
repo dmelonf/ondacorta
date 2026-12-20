@@ -268,6 +268,11 @@ describe('separable pieces of the transmitter model', () => {
     // Screen uncertainty off.
     expect(withPieces({ screenBackSigma: false }, () => voacapTxGain(a)!.sigmaDb(294, 8))).toBe(0);
     expect(voacapTxGain(a)!.sigmaDb(294, 8)).toBe(2.9);
+    // Narrow-screen correction off: the BS.705-2 pattern, with 2.9 dB behind the screen.
+    const narrow = inferAntenna(ctx({ azimuthDeg: 114, antennaCode: 213, antennaDesignation: 'AHR(S)2/2/0.5', freqMHz: 9.65, target: 'Eu' }));
+    const back = (x: typeof narrow) => voacapTxGain(x)!.gainDbi(294, 16);
+    expect(back(narrow) - withPieces({ narrowScreenFtbr: false }, () => back(inferAntenna(ctx({ azimuthDeg: 114, antennaCode: 213, antennaDesignation: 'AHR(S)2/2/0.5', freqMHz: 9.65, target: 'Eu' }))))).toBeGreaterThan(5);
+    expect(withPieces({ narrowScreenFtbr: false }, () => voacapTxGain(narrow)!.sigmaDb(294, 16))).toBe(2.9);
     // Borrowed power off: the class range.
     const omni = inferAntenna(ctx({}));
     expect(withPieces({ siblingPower: false }, () => powerFor(ctx({ siblingPowersKw: [250] }), omni).source)).toBe('class-prior');

@@ -31,6 +31,7 @@ const STEPS: { piece: Piece; label: string }[] = [
   { piece: 'documentedPatterns', label: 'pattern' },
   { piece: 'orientationAverage', label: 'orient.' },
   { piece: 'screenBackSigma', label: 'screen σ' },
+  { piece: 'narrowScreenFtbr', label: 'narrow FTBR' },
   { piece: 'siblingPower', label: 'borrowed' },
 ];
 const LEVELS: QualityLevel[] = ['unlikely', 'weak', 'fair', 'good', 'veryGood', 'excellent'];

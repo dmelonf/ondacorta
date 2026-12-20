@@ -14,7 +14,7 @@
  * since it rested on extra assumptions and changed almost no listed estimate; the BS.705-2 floor
  * already bounds the nulls.
  *
- * Two effects are added to the bare pattern, each with a documented basis:
+ * Three effects are added to the bare pattern, each with a documented basis:
  *
  *  1. Back radiation of curtains with an aperiodic screen. BS.705-2 (Annex 1, Part 2, Fig. 54)
  *     compares measured and calculated front-to-back ratios of an HR 4/4/1.0 curtain: 26
@@ -30,6 +30,21 @@
  *     few dB, nor for some directional antennas (azimuth 0, the format's placeholder). The
  *     pattern is then averaged over azimuth (in power), and the spread of the gain over azimuth
  *     (standard deviation in dB) is its uncertainty: every orientation is equally likely.
+ *
+ *  3. Narrow aperiodic curtains radiate more to the back than BS.705-2 calculates (empirical,
+ *     outside BS.705-2). BS.705-2 (Part 1, "Diffraction") says that diffraction round the edges
+ *     of a finite screen lowers the front-to-back ratio, more so the closer the dipoles are to
+ *     an edge, and that its model leaves this out. Part 2, Fig. 55, gives measured ratios of five
+ *     curtains. Against this model (reference screen), the three with two dipoles per row
+ *     (HR 2/4/1.0, 2/3/0.6, 2/2/0.4) measure 3.6, 7.2 and 6.8 dB lower (18 of 18 points lower);
+ *     the two with four (HR 4/4/1.0, 4/3/0.55) +0.8 and −1.9 dB. For curtains with one or two
+ *     dipoles per row the ratio is therefore lowered by NARROW_SCREEN.ftbrReductionDb, through an
+ *     equivalent reflection coefficient of the screen (antenna-pattern.ts, screenFtbrReductionDb),
+ *     which keeps the pattern continuous at the plane of the screen and renormalises it. Its
+ *     uncertainty is propagated through the pattern instead of the 2.9 dB of effect 1: the gain's
+ *     change per decibel of the ratio, times NARROW_SCREEN.ftbrSigmaDb. One dipole per row was not
+ *     measured: those curtains get the same correction as an extrapolation (their screen edges are
+ *     nearer still). docs/MODEL.md gives the statistics and the limitations.
  */
 import {
   antennaPattern,
@@ -41,6 +56,28 @@ import { TX_MODEL_PIECES } from './model-pieces';
 
 /** R.m.s. difference between measured and calculated front-to-back ratios, BS.705-2 Part 2 Fig. 54 (dB). */
 export const SCREEN_BACK_SIGMA_DB = 2.9;
+
+/**
+ * Front-to-back correction of aperiodic curtains with few dipoles per row, from BS.705-2 Part 2
+ * Fig. 55 (effect 3 above; docs/MODEL.md).
+ */
+export const NARROW_SCREEN = {
+  /** Curtains with at most this many dipoles per row (m): 2 measured, 1 extrapolated. */
+  maxDipolesPerRow: 2,
+  /** Measured minus calculated ratio, three antennas: −6.2 ± 1.1 dB (random effects), rounded. */
+  ftbrReductionDb: 6,
+  /**
+   * Uncertainty of the ratio of one such antenna at one frequency (dB, 1σ): between antennas 1.4,
+   * within an antenna 2.9, of the mean 1.4 (1.1 statistical, 0.9 for the unknown design frequency
+   * of the measured antennas), added in quadrature.
+   */
+  ftbrSigmaDb: 3.5,
+} as const;
+
+/** Whether a geometry gets the narrow-screen correction (effect 3). */
+export function narrowScreen(g: AntennaGeometry): boolean {
+  return g.kind === 'curtain' && g.reflector === 'aperiodic' && g.m <= NARROW_SCREEN.maxDipolesPerRow;
+}
 
 export interface PatternSpec {
   /** ITU designation, e.g. "AHR(S)4/4/0.5". */
@@ -125,16 +162,23 @@ const CACHE_MAX = 4000;
 export function txPattern(spec: PatternSpec, fMHz: number): TxPattern | null {
   const oriented = spec.azimuthDeg !== undefined;
   const slewDeg = spec.slewDeg ?? 0;
-  const key = [spec.designation, fMHz, spec.designMHz ?? '', slewDeg, oriented ? spec.azimuthDeg : 'mean'].join('|');
-  if (cache.has(key)) return cache.get(key)!;
   const geometry = parseAntennaDesignation(spec.designation);
-  const p = geometry ? antennaPattern(spec.designation, { fMHz, designMHz: spec.designMHz, slewDeg }) : null;
+  const narrow = !!geometry && TX_MODEL_PIECES.narrowScreenFtbr && narrowScreen(geometry);
+  const ftbrDb = narrow ? NARROW_SCREEN.ftbrReductionDb : 0;
+  const key = [spec.designation, fMHz, spec.designMHz ?? '', slewDeg, oriented ? spec.azimuthDeg : 'mean', narrow ? `ftbr-${ftbrDb}` : '']
+    .join('|');
+  if (cache.has(key)) return cache.get(key)!;
+  const opts = { fMHz, designMHz: spec.designMHz, slewDeg, ...(narrow ? { screenFtbrReductionDb: ftbrDb } : {}) };
+  const p = geometry ? antennaPattern(spec.designation, opts) : null;
   let out: TxPattern | null = null;
   if (geometry && p) {
     if (oriented) {
       const az = spec.azimuthDeg!;
       // Behind an aperiodic screen: more than 90° from the physical orientation (azimuth − slew).
       const screenBack = geometry.kind === 'curtain' && geometry.reflector === 'aperiodic';
+      // Narrow screens: the uncertainty of the front-to-back ratio, propagated through the
+      // pattern (the planning gain's change for a ratio 1 dB lower), continuous in angle.
+      const pLower = narrow ? antennaPattern(spec.designation, { ...opts, screenFtbrReductionDb: ftbrDb + 1 }) : null;
       out = {
         key,
         geometry,
@@ -142,10 +186,14 @@ export function txPattern(spec: PatternSpec, fMHz: number): TxPattern | null {
         maxElevationDeg: p.maxElevationDeg,
         oriented: true,
         gainDbi: (bearing, el) => p.gainDbi(signedOffset(bearing, az), el),
-        sigmaDb: (bearing) =>
-          TX_MODEL_PIECES.screenBackSigma && screenBack && Math.abs(signedOffset(bearing, az - slewDeg)) > 90
-            ? SCREEN_BACK_SIGMA_DB
-            : 0,
+        sigmaDb: (bearing, el) => {
+          if (!TX_MODEL_PIECES.screenBackSigma || !screenBack) return 0;
+          if (pLower) {
+            const off = signedOffset(bearing, az);
+            return Math.abs(pLower.gainDbi(off, el) - p.gainDbi(off, el)) * NARROW_SCREEN.ftbrSigmaDb;
+          }
+          return Math.abs(signedOffset(bearing, az - slewDeg)) > 90 ? SCREEN_BACK_SIGMA_DB : 0;
+        },
       };
     } else {
       const avg = azimuthAverage(p);

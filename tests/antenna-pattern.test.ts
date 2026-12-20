@@ -14,7 +14,8 @@ import {
   computePattern,
   parseAntennaDesignation,
 } from '../src/propagation/antenna-pattern';
-import { SCREEN_BACK_SIGMA_DB, txPattern } from '../src/propagation/tx-gain';
+import { ALL_TX_MODEL_PIECES, TX_MODEL_PIECES } from '../src/propagation/model-pieces';
+import { NARROW_SCREEN, SCREEN_BACK_SIGMA_DB, narrowScreen, txPattern } from '../src/propagation/tx-gain';
 
 const P = (d: string) => {
   const g = parseAntennaDesignation(d);
@@ -169,6 +170,40 @@ describe('patterns against ITU-R BS.705-2 Attachment 1 (normalised with perfect 
   });
 });
 
+describe('lowered front-to-back ratio of a screen (option outside BS.705-2)', () => {
+  // Largest gain behind the screen (raw, without the floor).
+  const backMax = (p: NonNullable<ReturnType<typeof computePattern>>) => {
+    let b = -Infinity;
+    for (let el = 0.5; el < 90; el += 0.5) for (let off = 90.5; off <= 180; off += 1) b = Math.max(b, p.rawGainDbi(off, el));
+    return b;
+  };
+  const g = P('AHR(S)2/2/0.5');
+
+  it('lowers the ratio by the amount asked, at a small cost in maximum gain', () => {
+    for (const fr of [0.8, 1, 1.25]) {
+      const p0 = computePattern(g, { fMHz: 9.5 * fr, designMHz: 9.5 })!;
+      const p1 = computePattern(g, { fMHz: 9.5 * fr, designMHz: 9.5, screenFtbrReductionDb: 6 })!;
+      const ftbr0 = p0.maxGainDbi - backMax(p0), ftbr1 = p1.maxGainDbi - backMax(p1);
+      expect(ftbr0 - ftbr1).toBeGreaterThan(5.8);
+      expect(ftbr0 - ftbr1).toBeLessThan(6.2);
+      // The renormalisation: more power to the back, slightly less gain in the main lobe.
+      expect(p1.maxGainDbi - p0.maxGainDbi).toBeLessThan(0);
+      expect(p1.maxGainDbi - p0.maxGainDbi).toBeGreaterThan(-0.5);
+    }
+  });
+
+  it('stays continuous at the plane of the screen', () => {
+    const p1 = computePattern(g, { fMHz: 9.5, designMHz: 9.5, screenFtbrReductionDb: 6 })!;
+    for (const el of [5, 17, 45]) expect(Math.abs(p1.rawGainDbi(89.9, el) - p1.rawGainDbi(90.1, el))).toBeLessThan(0.05);
+  });
+
+  it('is BS.705-2 unchanged when zero or not given', () => {
+    const a = computePattern(g, { fMHz: 9.5, designMHz: 9.5 })!;
+    const b = computePattern(g, { fMHz: 9.5, designMHz: 9.5, screenFtbrReductionDb: 0 })!;
+    for (const [off, el] of [[0, 17], [70, 10], [180, 17]]) expect(b.rawGainDbi(off, el)).toBe(a.rawGainDbi(off, el));
+  });
+});
+
 describe('documented gain uncertainty', () => {
   it('adds the measured scatter behind an aperiodic screen, and nothing in front of it', () => {
     // Slewed 10°: maximum at 100°, physical orientation 90°.
@@ -178,6 +213,48 @@ describe('documented gain uncertainty', () => {
     expect(p.sigmaDb(185, 8)).toBe(SCREEN_BACK_SIGMA_DB);
     expect(p.sigmaDb(280, 8)).toBe(SCREEN_BACK_SIGMA_DB);
     expect(p.gainDbi(100, p.maxElevationDeg)).toBeCloseTo(p.maxGainDbi, 1);
+  });
+
+  it('corrects curtains with one or two dipoles per row, propagating the uncertainty of their ratio', () => {
+    expect(['AHR(S)1/1/0.5', 'AHR(S)2/2/0.5', 'AHR(S)2/4/1.0'].map((d) => narrowScreen(P(d)))).toEqual([true, true, true]);
+    expect(['AHR(S)4/4/0.5', 'AHR(S)8/4/0.5', 'CHR2/2/0.5', 'CH1/1/0.3'].map((d) => narrowScreen(P(d)))).toEqual([false, false, false, false]);
+    const spec = { designation: 'AHR(S)2/2/0.5', azimuthDeg: 100 };
+    const p = txPattern(spec, 9.6)!;
+    Object.assign(TX_MODEL_PIECES, { narrowScreenFtbr: false });
+    let plain: ReturnType<typeof txPattern>;
+    try {
+      plain = txPattern(spec, 9.6)!;
+    } finally {
+      Object.assign(TX_MODEL_PIECES, ALL_TX_MODEL_PIECES);
+    }
+    const el = p.maxElevationDeg;
+    // Straight behind: about 6 dB more gain, and nearly the whole uncertainty of the ratio.
+    expect(p.gainDbi(280, el) - plain!.gainDbi(280, el)).toBeGreaterThan(5);
+    expect(p.sigmaDb(280, el)).toBeGreaterThan(0.85 * NARROW_SCREEN.ftbrSigmaDb);
+    expect(p.sigmaDb(280, el)).toBeLessThanOrEqual(NARROW_SCREEN.ftbrSigmaDb);
+    // In the main lobe: only the renormalisation.
+    expect(p.sigmaDb(100, el)).toBeLessThan(0.5);
+    expect(Math.abs(p.gainDbi(100, el) - plain!.gainDbi(100, el))).toBeLessThan(0.5);
+    // No step at the plane of the screen (orientation 100°: the plane runs through 10° and 190°).
+    for (const e of [5, el, 45]) {
+      expect(Math.abs(p.gainDbi(189.9, e) - p.gainDbi(190.1, e))).toBeLessThan(0.05);
+      expect(Math.abs(p.sigmaDb(189.9, e) - p.sigmaDb(190.1, e))).toBeLessThan(0.05);
+    }
+    // Without the correction, the 2.9 dB behind the screen as for any aperiodic screen.
+    expect(plain!.sigmaDb(280, el)).toBe(SCREEN_BACK_SIGMA_DB);
+  });
+
+  it('leaves curtains with four or more dipoles per row as BS.705-2 calculates them', () => {
+    const spec = { designation: 'AHR(S)4/4/0.5', azimuthDeg: 100 };
+    const on = txPattern(spec, 9.6)!;
+    Object.assign(TX_MODEL_PIECES, { narrowScreenFtbr: false });
+    try {
+      const off = txPattern(spec, 9.6)!;
+      expect(on.key).toBe(off.key);
+      for (const az of [100, 190, 280]) expect(on.gainDbi(az, 10)).toBe(off.gainDbi(az, 10));
+    } finally {
+      Object.assign(TX_MODEL_PIECES, ALL_TX_MODEL_PIECES);
+    }
   });
 
   it('adds none for tuned reflectors, which have no such comparison', () => {
