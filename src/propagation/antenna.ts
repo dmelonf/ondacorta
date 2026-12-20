@@ -107,7 +107,10 @@ export interface TransmissionContext {
   target: string;
   category: string;
   azimuthDeg?: number;
+  /** Power of this transmission given by the schedule (kW). */
   powerKw?: number;
+  /** Nominal transmitter powers of the site, from its name in the source (kW, ascending). */
+  sitePowersKw?: number[];
 }
 
 export function inferAntenna(ctx: TransmissionContext): AntennaModel {
@@ -141,24 +144,54 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
   return a.gainDbi + rel;
 }
 
+/**
+ * Where the power comes from:
+ *  - 'schedule': the schedule gives the power of this transmission;
+ *  - 'site-name': the site's name in the source documents the nominal power of its transmitters;
+ *  - 'class-prior': nothing documents it; a typical range for the kind of service is assumed.
+ */
+export type PowerSource = 'schedule' | 'site-name' | 'class-prior';
+
 export interface PowerAssumption {
-  /** Power used for the median estimate (kW): from a source, or the median of the assumed range. */
+  /** Power used for the median estimate (kW): documented, the middle of a documented range, or the median of an assumed range. */
   kw: number;
-  /** True when no source gives the power. */
+  /** True when no source gives the power of this transmission as a single value. */
   assumed: boolean;
-  /** Uncertainty of the power (dB, one standard deviation); 0 when a source gives it. */
+  /** Uncertainty of the power (dB, one standard deviation); 0 when a single value is documented. */
   sigmaDb: number;
-  /** Which assumption applies (absent when a source gives the power). */
+  source: PowerSource;
+  /** The documented values behind `kw` (kW), for 'schedule' and 'site-name'. */
+  documentedKw?: number[];
+  /** Which assumption applies (for 'class-prior' only). */
   powerClass?: PowerClass;
 }
 
+/**
+ * Standard deviation (dB) of a power known only to lie between two documented values, taken as
+ * uniformly distributed in dB between them: (range in dB) / √12.
+ */
+export function rangeSigmaDb(minKw: number, maxKw: number): number {
+  return (10 * Math.log10(maxKw / minKw)) / Math.sqrt(12);
+}
+
 export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): PowerAssumption {
-  if (ctx.powerKw !== undefined && ctx.powerKw > 0) return { kw: ctx.powerKw, assumed: false, sigmaDb: 0 };
+  if (ctx.powerKw !== undefined && ctx.powerKw > 0)
+    return { kw: ctx.powerKw, assumed: false, sigmaDb: 0, source: 'schedule', documentedKw: [ctx.powerKw] };
+  const site = ctx.sitePowersKw?.filter((kw) => kw > 0) ?? [];
+  if (site.length) {
+    const lo = Math.min(...site);
+    const hi = Math.max(...site);
+    // One documented value: used as it is. Several: any of them may be in use, so the middle of
+    // the range in dB, with the spread of a uniform distribution over it.
+    return lo === hi
+      ? { kw: lo, assumed: false, sigmaDb: 0, source: 'site-name', documentedKw: site }
+      : { kw: Math.sqrt(lo * hi), assumed: true, sigmaDb: rangeSigmaDb(lo, hi), source: 'site-name', documentedKw: site };
+  }
   const cls: PowerClass =
     ctx.category === 'pirate'
       ? 'pirate'
       : antenna.kind === 'directional' || ctx.homeCountry === 'CLA'
         ? 'international'
         : 'regional';
-  return { kw: POWER_PRIORS[cls].kw, assumed: true, sigmaDb: POWER_PRIORS[cls].sigmaDb, powerClass: cls };
+  return { kw: POWER_PRIORS[cls].kw, assumed: true, sigmaDb: POWER_PRIORS[cls].sigmaDb, source: 'class-prior', powerClass: cls };
 }

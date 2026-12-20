@@ -7,6 +7,7 @@ import {
   antennaGainToward,
   inferAntenna,
   powerFor,
+  rangeSigmaDb,
   type TransmissionContext,
 } from '../src/propagation/antenna';
 
@@ -55,12 +56,40 @@ describe('antenna inference', () => {
 describe('power assumptions', () => {
   it('prefers source data, with no uncertainty', () => {
     const omni = inferAntenna(ctx({}));
-    expect(powerFor(ctx({ powerKw: 250 }), omni)).toEqual({ kw: 250, assumed: false, sigmaDb: 0 });
+    expect(powerFor(ctx({ powerKw: 250 }), omni)).toEqual({
+      kw: 250,
+      assumed: false,
+      sigmaDb: 0,
+      source: 'schedule',
+      documentedKw: [250],
+    });
+    // The schedule's value for the transmission wins over the site's nominal powers.
+    expect(powerFor(ctx({ powerKw: 250, sitePowersKw: [500] }), omni).kw).toBe(250);
+  });
+
+  it("uses a single nominal power documented in the site's name as it is", () => {
+    const omni = inferAntenna(ctx({}));
+    expect(powerFor(ctx({ sitePowersKw: [300] }), omni)).toEqual({
+      kw: 300,
+      assumed: false,
+      sigmaDb: 0,
+      source: 'site-name',
+      documentedKw: [300],
+    });
+  });
+
+  it('takes several nominal site powers as a range: middle in dB, spread of a uniform distribution', () => {
+    const p = powerFor(ctx({ sitePowersKw: [50, 200] }), inferAntenna(ctx({})));
+    expect(p.source).toBe('site-name');
+    expect(p.assumed).toBe(true);
+    expect(p.kw).toBeCloseTo(100, 9);
+    expect(p.sigmaDb).toBeCloseTo(rangeSigmaDb(50, 200), 12);
+    expect(rangeSigmaDb(50, 200)).toBeCloseTo((10 * Math.log10(4)) / Math.sqrt(12), 12);
   });
 
   it('describes an unknown power as a range by kind of service', () => {
     const omni = inferAntenna(ctx({}));
-    expect(powerFor(ctx({}), omni)).toEqual({ kw: 10, assumed: true, sigmaDb: 10, powerClass: 'regional' });
+    expect(powerFor(ctx({}), omni)).toEqual({ kw: 10, assumed: true, sigmaDb: 10, source: 'class-prior', powerClass: 'regional' });
     expect(powerFor(ctx({ category: 'pirate' }), omni)).toMatchObject({ kw: 0.1, sigmaDb: 10, powerClass: 'pirate' });
     const dir = inferAntenna(ctx({ target: 'SAm' }));
     expect(powerFor(ctx({ target: 'SAm' }), dir)).toMatchObject({ kw: 100, sigmaDb: 5, powerClass: 'international' });

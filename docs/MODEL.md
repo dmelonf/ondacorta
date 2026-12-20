@@ -204,12 +204,24 @@ The model uses source values when they exist. Otherwise:
   - Domestic, worldwide, unknown or nearby targets: non-directional, 2 dBi.
   - **Stations beamed elsewhere are never excluded.** The −20 dB floor keeps them in the
     ranking, and they can rank high when the ionosphere favours them.
-- **Power**, when unknown, is a log-normal range by kind of service (median, ±1σ):
-  - international (directional antenna, or clandestine): 100 kW, ±5 dB (≈ 30–300 kW);
-  - regional (non-directional, domestic or leased abroad): 10 kW, ±10 dB (1–100 kW);
-  - pirate: 0.1 kW, ±10 dB (10 W–1 kW).
+- **Power**, in this order (`powerFor`; the source is kept with the value as `source` and
+  `documentedKw`):
+  1. the schedule's value for the transmission (`schedule`; EiBi has none today);
+  2. the nominal transmitter power written in EiBi's site name, e.g. "Tiganesti 300kW",
+     "Aligarh (4x250kW)", "Beijing-Doudian (150/500 kW CRI)" (`site-name`,
+     `src/data/site-power.ts`). One value is used as it is, with no spread. Several values mean
+     any of them may be in use: the middle of the range in dB, with the standard deviation of a
+     uniform distribution over it, `(range in dB)/√12`. 14 sites carry such values; in B26, 286
+     entries at 5 of them use one. The values belong to the site, not to the transmission: a
+     transmitter can run below its nominal power, and a name such as "Baoji-Xinjie (CRI 150 kW;
+     CNR2 9820)" documents the power of one broadcaster's transmitters only;
+  3. otherwise (`class-prior`), a log-normal range by kind of service (median, ±1σ):
+     - international (directional antenna, or clandestine): 100 kW, ±5 dB (≈ 30–300 kW);
+     - regional (non-directional, domestic or leased abroad): 10 kW, ±10 dB (1–100 kW);
+     - pirate: 0.1 kW, ±10 dB (10 W–1 kW).
 
-  The details show the median as "no informada (el cálculo supone …)". Leasing a transmitter
+  The details show a single documented value as "… kW", and a range or a class median as
+  "no informada (el cálculo supone …)". Leasing a transmitter
   abroad was formerly taken to mean 100 kW; it says nothing about size (HCJB's 1 kW site at
   Weenermoor and the 300 kW site at Woofferton both host foreign broadcasters), so only a
   directional antenna now implies an international-size transmitter.

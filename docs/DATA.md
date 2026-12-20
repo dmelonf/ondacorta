@@ -148,6 +148,8 @@ To add a source:
 1. Write an adapter that produces `ScheduleEntry` objects.
 2. Merge them in `src/data/build.ts`. Same frequency, overlapping time and same station → one
    entry with both sources listed, and any disagreement recorded in `conflicts`.
-3. Where a source gives power or azimuth, the model uses it instead of the assumptions. Add the
+3. Where a source gives power or azimuth, the model uses it instead of the assumptions (for
+   power, an entry's own value comes before the nominal powers EiBi writes into some site names;
+   see MODEL.md, "Transmitter"). Add the
 source to `THIRD_PARTY_NOTICES.md` and the in-app credits. **Do not add a source until its
 redistribution terms are clear.** HFCC, AOKI and other websites are excluded for that reason.

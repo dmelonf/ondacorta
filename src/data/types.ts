@@ -40,6 +40,8 @@ export interface TransmitterSite {
    * country's listed sites, i.e. how far off the approximation can be.
    */
   radiusKm?: number;
+  /** Nominal transmitter powers (kW) written in the source's site name, if any (see site-power.ts). */
+  nominalPowersKw?: number[];
 }
 
 export interface Station {

@@ -120,6 +120,7 @@ function main() {
       category: e.category,
       azimuthDeg: e.azimuthDeg,
       powerKw: e.powerKw,
+      sitePowersKw: site.nominalPowersKw,
     };
     const antenna = inferAntenna(ctx);
     const power = powerFor(ctx, antenna);
@@ -135,8 +136,11 @@ function main() {
         `  → ${f1(antennaGainToward(antenna, bearing))} dBi towards rx`,
     );
     console.log(
-      `  power      ${power.kw} kW` +
-        (power.assumed ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB` : '') +
+      `  power      ${f1(power.kw)} kW` +
+        (power.source === 'class-prior'
+          ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB`
+          : ` from ${power.source === 'site-name' ? 'the site name' : 'the schedule'} (${power.documentedKw?.join(', ')} kW)` +
+            (power.sigmaDb > 0 ? `, range → uncertainty ±${f1(power.sigmaDb)} dB` : '')) +
         `  → ${f1(10 * Math.log10(power.kw))} dB rel. 1 kW`,
     );
 

@@ -78,6 +78,7 @@ export class EngineHost {
       category: e.category,
       azimuthDeg: e.azimuthDeg,
       powerKw: e.powerKw,
+      sitePowersKw: site.nominalPowersKw,
     };
   }
 
