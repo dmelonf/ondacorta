@@ -261,7 +261,8 @@ A storm notice is displayed from Kp 5− (4.67), which NOAA already counts as a 
   5,0)…".
 
 The end is where Kp drops below 5−; it is left out when the storm lasts until the end of NOAA's
-forecast.
+forecast. The notice follows the actual time, also while a later time is shown ("Más tarde"),
+and changes as the clock moves; the Kp in "Datos técnicos" is the one for the time shown.
 
 Storms are **not** modelled: VOACAP predicts monthly medians, so the ranking and the estimates
 do not change.

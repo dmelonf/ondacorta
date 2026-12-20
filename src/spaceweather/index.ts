@@ -42,6 +42,9 @@ export interface KpValue {
   kind: KpKind;
 }
 
+/** The part of a snapshot needed for Kp: the values and when they were downloaded. */
+export type KpSeries = Pick<SpaceWeatherSnapshot, 'retrievedAt' | 'kp'>;
+
 export type SolarBasis = 'observed-f107-90d' | 'predicted-f107' | 'observed-f107' | 'assumed';
 
 export interface SolarIndex {
@@ -133,7 +136,7 @@ const KP_INTERVAL_MS = 3 * 3600_000;
  * NOAA labels every remaining interval of the current day "estimated", including those that had
  * not started when the snapshot was downloaded; those are forecasts and are reported as such.
  */
-export function kpAt(date: Date, snap: SpaceWeatherSnapshot | null): KpValue | null {
+export function kpAt(date: Date, snap: KpSeries | null): KpValue | null {
   if (!snap?.kp.length) return null;
   const now = date.getTime();
   const retrieved = Date.parse(snap.retrievedAt);
@@ -151,7 +154,8 @@ export function kpAt(date: Date, snap: SpaceWeatherSnapshot | null): KpValue | n
 }
 
 /**
- * What to tell the listener about geomagnetic storms at a given time: a storm in the 3-hour
+ * What to tell the listener about geomagnetic storms at a given time (the app uses the actual
+ * time, not a later time picked by the listener): a storm in the 3-hour
  * interval of that time (`kp`: measured, estimated or forecast), or one forecast to start within
  * `lookaheadMs`. `endMs` is the end of the run of consecutive storm intervals, or null when the
  * run lasts until the end of NOAA's forecast; `maxKp` is the highest Kp from the chosen time (or
@@ -163,7 +167,7 @@ export type StormNotice =
 
 export function stormNotice(
   date: Date,
-  snap: SpaceWeatherSnapshot | null,
+  snap: KpSeries | null,
   minKp: number,
   lookaheadMs: number,
 ): StormNotice | null {

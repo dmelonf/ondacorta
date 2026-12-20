@@ -2,7 +2,7 @@
  * Prediction host: owns the schedule, the space-weather snapshot and the propagation model, and
  * answers rank/forecast requests. Independent of the Worker API so it can be tested in Node.
  */
-import { DATA_PATHS, STORM_LOOKAHEAD_H, STORM_MIN_KP } from '../config/app';
+import { DATA_PATHS } from '../config/app';
 import { decodeSchedule, type ScheduleFile } from '../data/schedule-file';
 import type { ScheduleData, ScheduleEntry } from '../data/types';
 import { inferAntenna, powerFor, type TransmissionContext } from '../propagation/antenna';
@@ -17,7 +17,7 @@ import { parseIonoMonth } from '../propagation/voacap';
 import { locationUsable } from '../ranking/certainty';
 import { activeTransmissions, groupProgrammes, toRanked, type RankedTransmission } from '../ranking/rank';
 import { occurrenceAt } from '../schedule/occurrence';
-import { kpAt, solarIndexFor, stormNotice, type SpaceWeatherSnapshot } from '../spaceweather';
+import { kpAt, solarIndexFor, type SpaceWeatherSnapshot } from '../spaceweather';
 import type {
   ForecastHour,
   ForecastRequest,
@@ -160,7 +160,7 @@ export class EngineHost {
       assumptions,
       solar,
       kp: kpAt(time, this.spaceWeather),
-      storm: stormNotice(time, this.spaceWeather, STORM_MIN_KP, STORM_LOOKAHEAD_H * HOUR),
+      kpSeries: this.spaceWeather ? { retrievedAt: this.spaceWeather.retrievedAt, kp: this.spaceWeather.kp } : null,
       elapsedMs: performance.now() - t0,
     };
   }

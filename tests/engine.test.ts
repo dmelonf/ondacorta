@@ -48,6 +48,8 @@ describe('prediction host', () => {
     h.setInputs(data, sw);
     const r = await h.rank({ type: 'rank', reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx: MDP, noise: 'residential', includeOther: false });
     expect(r.solar).toMatchObject({ basis: 'predicted-f107', f107: 120 });
+    // The page builds the storm notice from these, using its own clock.
+    expect(r.kpSeries).toEqual({ retrievedAt: sw.retrievedAt, kp: sw.kp });
     const ids = r.programmes.map((p) => p.best.entryId);
     expect(ids).toContain(0);
     expect(ids).toContain(1);

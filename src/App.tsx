@@ -1,11 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { APP, INITIAL_VISIBLE, MORE_STEP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
+import { APP, INITIAL_VISIBLE, MORE_STEP, STORM_LOOKAHEAD_H, STORM_MIN_KP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
 import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
 import { es } from './i18n/es';
 import { formatTime, relativeDayTime, stormLabel } from './i18n/format';
 import { countryName, isSpanish, languageList, stationDisplayName } from './i18n/names';
 import { normalizeForSearch } from './geo/search-normalize';
 import { sortProgrammes, switchingProgramme, type Programme } from './ranking/rank';
+import { stormNotice } from './spaceweather';
 import { loadSettings, saveSettings, type Settings } from './state/settings';
 import { DetailsSheet } from './ui/DetailsSheet';
 import { AdvancedSheet, InfoSheet, LaterSheet } from './ui/OtherSheets';
@@ -101,6 +102,13 @@ export default function App() {
     [data, timeMs, loc.lat, loc.lon, settings.noise, settings.includeOther, settings.includeUncertain],
   );
   const { result, busy, error: rankError } = useRanking(params);
+  // The storm notice follows the actual time, also while a later time is shown, and changes as
+  // the clock moves (a storm forecast from 19:00 becomes "hasta …" at 19:00).
+  const kpSeries = result?.kpSeries ?? null;
+  const storm = useMemo(
+    () => stormNotice(new Date(now), kpSeries, STORM_MIN_KP, STORM_LOOKAHEAD_H * 60 * MINUTE),
+    [kpSeries, now],
+  );
   const requestForecast = useForecast();
 
   useEffect(() => setVisible(INITIAL_VISIBLE), [settings.language, query, loc.lat, loc.lon, laterMs]);
@@ -203,7 +211,7 @@ export default function App() {
             </p>
           )}
           {/* Storms are flagged, not modelled: the model predicts monthly medians (see STORM_MIN_KP). */}
-          {result?.storm && <p className="notice storm">{stormLabel(result.storm, result.timeMs, loc.timeZone)}</p>}
+          {storm && <p className="notice storm">{stormLabel(storm, now, loc.timeZone)}</p>}
         </section>
 
         <div className="filters">
