@@ -112,8 +112,8 @@ export interface Programme {
 }
 
 /**
- * Sort key: tonight's predicted median SNR (which already accounts for the chance that the path is
- * not supported, see propagation/availability.ts); transmissions without an estimate go last.
+ * Sort key: the predicted median SNR (VOACAP's, which already accounts for the chance that the
+ * frequency is above the MUF); transmissions without an estimate go last.
  */
 export function rankScore(t: RankedTransmission): number {
   const s = t.estimate?.snrDb;

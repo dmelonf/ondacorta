@@ -28,13 +28,13 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    - the transmitting antenna's gain toward the receiver, along the path actually used.
 
    The better of short and long path is kept.
-4. **Tonight's distribution** (`src/propagation/availability.ts`). The VOACAP result describes a
-   night on which the ionosphere supports the path. It is combined with the probability that it
-   does not (VOACAP's MUFday) and with the uncertainty of an assumed transmitter power (next
-   sections), giving tonight's median SNR, deciles and reliability.
+4. **SNR distribution** (`snrDistribution` in `src/propagation/reception.ts`). VOACAP gives the
+   monthly-median SNR and its day-to-day deciles, which already include VOACAP's allowance for
+   days on which the frequency is above the MUF. The deciles are widened by the uncertainty of an
+   assumed transmitter power (next sections), giving the median SNR, deciles and reliability.
 5. **Group and rank.** Simultaneous transmissions of the same station in the same language form
-   one programme, and its best frequency is shown first. Programmes are sorted by tonight's
-   predicted median SNR. **Distance is never a ranking criterion.**
+   one programme, and its best frequency is shown first. Programmes are sorted by the predicted
+   median SNR. **Distance is never a ranking criterion.**
 6. **Language changes** (`src/ranking/languages.ts`). EiBi lists each time slot with its
    language, and many stations run several languages back to back on one frequency. If the
    station continues on the same frequency in another language when the current run ends (at
@@ -100,49 +100,50 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 
 | Quantity | Meaning | Where shown |
 |---|---|---|
-| `supportedSnrDb` | VOACAP monthly-median SNR in 5 kHz, adjusted for power and antenna: a night when the ionosphere supports the path | `diagnose-cli` |
-| `snrDb` | Tonight's median SNR in the 5 kHz AM bandwidth (supported and unsupported nights, power uncertainty) | Ranking, categories, Datos técnicos |
+| `snrDb` | VOACAP's monthly-median SNR in the 5 kHz AM bandwidth, adjusted for power and antenna | Ranking, categories, Datos técnicos |
 | `snrDbHz` | The same in 1 Hz: `snrDb + 37.0` | Datos técnicos |
-| deciles | Spread of tonight's SNR distribution | Datos técnicos |
-| `reliability` | Probability that tonight's SNR reaches the "Regular" threshold | Datos técnicos |
+| deciles | VOACAP's day-to-day deciles, widened by the power uncertainty | Datos técnicos |
+| `reliability` | Probability that the SNR reaches the "Regular" threshold, from the same distribution | Datos técnicos |
 | `signalDbw`, `fieldDbuV` | Received power and field strength on the median night | Datos técnicos |
 | quality category | Label derived from `snrDb` (table below) | Cards and details |
 
 The quality category is a heuristic label on top of a physical quantity. It is not a
 probability.
 
-## Tonight's distribution: path availability and unknown power
+## SNR distribution: VOACAP's statistics and unknown power
 
-VOACAP describes each hour of the month by a median SNR, its day-to-day deciles (a two-piece
-normal distribution) and, separately, **MUFday**: the fraction of days on which the working
-frequency is below the path MUF. VOACAP's own reliability uses only the SNR deciles, and its
-median turns the chance of an unsupported day into a modest extra loss (`−10·log10 P` per hop,
-and up to 24 dB more only when MUFday < 10⁻⁴). That fits a link that is somewhat weaker on bad
-days. It does not fit a short path at night, where on most days the frequency is above the MUF
-and the receiver sits in the skip zone: HCJB on 3995 kHz, 433 km from Heidelberg at 21:30 UTC in
-December, is supported on one night in three (MUFday 0.34), yet VOACAP's distribution gave a
-reliability of 100 %.
+VOACAP describes each hour of the month by a median SNR and its day-to-day deciles (a two-piece
+normal distribution); the reliability is the probability that this distribution exceeds the
+"Regular" threshold. **MUFday**, the fraction of days on which the frequency is below the MUF of
+a mode, enters these statistics directly. For a mode of n hops whose ray meets the layer with
+secant s:
 
-`src/propagation/availability.ts` therefore treats tonight as one of two cases:
+- the median loss grows by `n·s·10·log10(1/MUFday)` dB, plus up to 24 dB more when
+  MUFday < 10⁻⁴. With n·s = 1 this is exactly how much the mean power falls if the unsupported
+  days carry no signal; because MUFday falls like the tail of a normal distribution, the penalty
+  grows roughly with (f/MUF − 1)² far above the MUF;
+- the lower decile grows by the difference between that term with the MUF at its lower decile
+  and with the MUF at its median (the decile is capped at 25 dB), and the upper decile likewise
+  with the MUF at its upper decile. This is VOACAP's representation of the night-to-night spread
+  of the MUF.
 
-| Case | Probability | SNR distribution |
-|---|---|---|
-| The ionosphere supports the path | MUFday | VOACAP's (median and deciles) |
-| The frequency is above tonight's MUF | 1 − MUFday | The same, lowered by the **above-the-MUF loss** of ITU-R P.533-14: `36·√(f/fb − 1)` dB for F2 modes (eq. 26, at most 62 dB) and `130·(f/fb − 1)²` dB for E modes (eq. 25, at most 81 dB) |
+The estimate uses this distribution as it is. Close to the MUF it describes a link that is
+weaker and more variable rather than a night that is simply open or closed; at 1.3 × MUF VOACAP
+gives 10–25 dB of loss on the circuits checked, and at 2–3 × MUF (where almost no day is
+supported) 50–110 dB, so skip-zone frequencies come out as improbable.
 
-- `f/fb` is the median ratio of the frequency to the MUF over the nights on which the MUF is
-  below it. The MUF is taken as normally distributed around VOACAP's median, with the spread
-  that reproduces VOACAP's MUFday (15 % of the median when it cannot be recovered, the
-  night-time value of ITU-R P.1239).
-- The categories, the ranking and the reliability use the median, deciles and exceedance
-  probability of this mixture.
-- Nothing is fitted to observations: the weights are VOACAP's, the loss is P.533's. VOACAP's
-  median is kept as the supported-night value although it already contains its own allowance
-  for unsupported days, so the result is never more optimistic than VOACAP alone.
-- Consistency check: with 20 dB of margin, the P.533 loss leaves a link usable up to
-  `f/fb = 1 + (20/36)² ≈ 1.3`, which matches the night-time ratio of operational to basic MUF
-  in ITU-R P.1240-2, Table 1 (1.30–1.35). A strong signal slightly above the median MUF can
-  therefore still be heard (Radio Romania International on 7250 kHz at f/MUF 1.06 was).
+**An extra above-the-MUF term was tried and removed.** From 18 to 20 December 2026 (`04eec34`)
+the estimate mixed two cases: VOACAP's distribution with probability MUFday, and the same lowered
+by the above-the-MUF loss of ITU-R P.533-14 (eq. 26, `36·√(f/fb − 1)` dB) otherwise. An audit
+against VOACAP's own terms showed that this counted the unsupported days twice: VOACAP's median
+and lower decile already contain them, and the P.533 loss is itself a monthly-median relation
+(0 dB at the median MUF, although half the days are then unsupported). On the circuits checked
+the mixture was 8–20 dB more pessimistic than VOACAP between 1.0 and 1.3 × MUF (at the median
+MUF 11–14 dB below the supported level, against VOACAP's 3–6 dB and P.533's 0 dB). Without the
+double counting, the two-case model came within about 3 dB of VOACAP's median wherever
+MUFday > 10⁻³ (715 Heidelberg circuits), at the cost of extra assumptions, and was more
+optimistic than VOACAP deep in the skip zone. No observation favoured it, so VOACAP's
+distribution is used unchanged.
 
 **Unknown power.** When no source gives the transmitter power it is described as a range, not a
 number (`POWER_PRIORS` in `src/propagation/antenna.ts`, below). Its standard deviation in dB is
@@ -310,25 +311,28 @@ do not change.
   Dutch 75 m stations, which agrees with common listening experience in Germany.
   It has not been compared with measurements from online receivers.
 - **Case study, part 2: Heidelberg, 18 December 2026, 21:30–22:00 UTC**, XHDATA D-808 on its
-  whip. Identities are the schedule's, not confirmed on air. MUFday and tonight's figures are
-  for the time of listening, after the changes described in "Tonight's distribution".
+  whip. Identities are the schedule's, not confirmed on air. MUFday is for the time of
+  listening. "Before" is the model before `04eec34`; "P.533 mixture" adds the extra
+  above-the-MUF term of `04eec34` and the power ranges; "Now" keeps the power ranges and uses
+  VOACAP's distribution unchanged (see "SNR distribution").
 
-  | kHz | Listing | Path | MUFday | Before (VOACAP only) | After | Heard |
-  |---|---|---|---|---|---|---|
-  | 3955 | KBS World Radio (French) via Woofferton | 861 km | 0.81 | Excelente, 100 % | Excelente, 95 % | yes |
-  | 3965 | World Music Radio, Hvidovre | 741 km | 0.73 | Excelente, 99 % | Excelente, 96 % | yes |
-  | 5900 | Iran International / Brother Stair, Kostinbrod (same carrier) | 1335 km | 0.85 | Excelente, 100 % | Excelente, labelled "Sin confirmar" | yes |
-  | 7250 | Radio Romania International, Tiganesti | 1412 km | 0.40 | Excelente, 100 % | Excelente, 99 % | yes |
-  | 7445 | China Radio International, Urumqi | 5712 km | 0.99 | Excelente, 100 % | Excelente, 100 % | yes |
-  | 9600 | China Radio International, Kashi | 5266 km | 0.72 | Excelente, 94 % | Muy buena, 92 % | yes |
-  | 3995 | HCJB, Weenermoor (about 1 kW) | 433 km | 0.34 | Excelente, 100 % | Buena, 83 % | no (twice) |
-  | 3265 | SunDance Radio, Nijmegen (hobby station) | 338 km | 0.72 | Excelente, 99 % | Excelente, 97 % | no |
-  | 11975 | China Radio International via Mali (Kati, near Bamako) | 4356 km | 0.77 | Excelente, 97 % | Excelente, 95 % | no |
-  | 5835, 6931 | Radio Europa, Indy Radio (site unknown) | — | — | hidden | hidden | no |
+  | kHz | Listing | Path | MUFday | Before | P.533 mixture | Now | Heard |
+  |---|---|---|---|---|---|---|---|
+  | 3955 | KBS World Radio (French) via Woofferton | 861 km | 0.81 | Excelente, 100 % | Excelente, 95 % | Excelente, 97 % | yes |
+  | 3965 | World Music Radio, Hvidovre | 741 km | 0.73 | Excelente, 99 % | Excelente, 96 % | Excelente, 97 % | yes |
+  | 5900 | Iran International / Brother Stair, Kostinbrod (same carrier) | 1335 km | 0.85 | Excelente, 100 % | Excelente, "Sin confirmar" | Excelente, "Sin confirmar" | yes |
+  | 7250 | Radio Romania International, Tiganesti | 1412 km | 0.40 | Excelente, 100 % | Excelente, 99 % | Excelente, 100 % | yes |
+  | 7445 | China Radio International, Urumqi | 5712 km | 0.99 | Excelente, 100 % | Excelente, 100 % | Excelente, 100 % | yes |
+  | 9600 | China Radio International, Kashi | 5266 km | 0.72 | Excelente, 94 % | Muy buena, 92 % | Excelente, 92 % | yes |
+  | 3995 | HCJB, Weenermoor | 433 km | 0.34 | Excelente, 100 % | Buena, 83 % | Excelente, 96 % | no (twice) |
+  | 3265 | SunDance Radio, Nijmegen (hobby station) | 338 km | 0.72 | Excelente, 99 % | Excelente, 97 % | Excelente, 98 % | no |
+  | 11975 | China Radio International via Mali (Kati, near Bamako) | 4356 km | 0.77 | Excelente, 97 % | Excelente, 95 % | Excelente, 97 % | no |
+  | 5835, 6931 | Radio Europa, Indy Radio (site unknown) | — | — | hidden | hidden | hidden | no |
 
-  - The availability term moves the skip-zone case (HCJB) from the top of the list to "Buena".
-    It is still predicted audible because P.533's above-the-MUF loss is gentle; its real power
-    (reportedly about 1 kW, 10 dB below the regional median) is not in the data.
+  - HCJB is a short path near the MUF at night. The P.533 mixture moved it to "Buena", but that
+    term double-counted VOACAP's own statistics and was removed. The model assumes 10 kW
+    (regional range, ±10 dB); a published figure of 1.5 kW would lower the median by 8 dB, which
+    still predicts it audible. Power alone does not explain the miss.
   - The other two misses are not propagation: CRI on 9600 kHz from Kashi had the same predicted
     margin as CRI on 11975 kHz from Mali and was heard; World Music Radio had the same path
     availability as SunDance Radio and was heard. The difference is on the transmitter side
@@ -350,8 +354,10 @@ do not change.
   ±10 dB or more, e.g. 300–500 kW broadcasters are assumed to be 100 kW and 1 kW private
   stations 10 kW. The power ranges widen the estimate accordingly but cannot tell such stations
   apart.
-- **Above-the-MUF loss is a median relation.** P.533's eq. 26 was derived largely from oblique
-  paths; inside the skip zone of a short path the real loss on a closed night may be larger.
+- **Unimodal day-to-day statistics.** On a short path near the MUF at night, real nights are
+  closer to open or closed than VOACAP's two-piece normal suggests; VOACAP represents this by a
+  lower median and a wider lower decile. An explicit two-case model was tried and removed (see
+  "SNR distribution").
 - **Interference is not modelled:** co-channel stations, adjacent channels and jamming.
   Two stations on the same frequency are ranked independently.
 - **Schedules change without notice.** EiBi marks the month an entry was last confirmed; the

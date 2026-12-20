@@ -163,13 +163,7 @@ function main() {
     }
     const est = estimateFromReference(ref, e.khz / 1000, antenna, power);
     if (est) {
-      if (Number.isFinite(est.supportedSnrDb))
-        console.log(
-          `  tonight    supported night (p ${r ? r.mufDay.toFixed(2) : '?'}): SNR ${f1(est.supportedSnrDb)} dB  |  ` +
-            `above MUF (p ${r ? (1 - r.mufDay).toFixed(2) : '?'}): typical f/MUF ${est.closedNightMufRatio.toFixed(2)} → ` +
-            `P.533 loss ${f1(est.closedNightLossDb)} dB → SNR ${f1(est.supportedSnrDb - est.closedNightLossDb)} dB` +
-            (est.powerSigmaDb > 0 ? `  |  power spread ±${est.powerSigmaDb} dB` : ''),
-        );
+      if (est.powerSigmaDb > 0) console.log(`  spread     VOACAP deciles widened by the power spread ±${est.powerSigmaDb} dB`);
       console.log(
         `  result     signal ${f1(est.signalDbw)} dBW  field ${f1(est.fieldDbuV)} dBµV/m  SNR ${f1(est.snrDb)} dB in 5 kHz ` +
           `(deciles −${f1(est.snrLowerDecileDb)}/+${f1(est.snrUpperDecileDb)})  reliability ${(est.reliability * 100).toFixed(0)}%  → ${est.quality}`,
