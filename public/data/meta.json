@@ -5,16 +5,23 @@
     "season": "B26",
     "seasonStart": "2026-10-25T01:00:00.000Z",
     "seasonEnd": "2027-03-28T01:00:00.000Z",
-    "updatedAt": "2026-12-20T10:57:18.676Z",
-    "lastAttempt": "2026-12-20T10:57:18.676Z",
+    "updatedAt": "2026-12-20T17:40:04.341Z",
+    "lastAttempt": "2026-12-20T17:40:04.341Z",
     "sources": [
-      "eibi"
+      "eibi",
+      "hfcc"
     ],
-    "entries": 7568
+    "entries": 7723,
+    "hfcc": {
+      "status": "ok",
+      "updatedAt": "2026-12-20T17:40:04.341Z",
+      "lastAttempt": "2026-12-20T17:40:04.341Z",
+      "matched": 2909
+    }
   },
   "spaceWeather": {
     "status": "ok",
-    "updatedAt": "2026-12-20T10:57:23.413Z",
-    "lastAttempt": "2026-12-20T10:57:23.413Z"
+    "updatedAt": "2026-12-20T17:40:06.907Z",
+    "lastAttempt": "2026-12-20T17:40:06.907Z"
   }
 }
