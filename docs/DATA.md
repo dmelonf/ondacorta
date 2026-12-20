@@ -80,11 +80,67 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
      - Unknown cases default to **broadcast**, so a real broadcaster is never hidden by a
        missing rule.
      - Only broadcast is shown by default.
-5. **Write** `schedule.json` in a compact tuple format (`src/data/schedule-file.ts`): about
-   720 KB, 115 KB gzipped. Each file records its source, season and retrieval time.
+5. **Add transmitter parameters from HFCC** (next section).
+6. **Write** `schedule.json` in a compact tuple format (`src/data/schedule-file.ts`): about
+   760 KB, 125 KB gzipped. Each file records its sources, season and retrieval time.
 
-`npm run data:schedules -- --from data-raw/eibi` builds from local copies. `--season B26`
-forces a season.
+`npm run data:schedules -- --from data-raw/eibi` builds from local copies (and uses
+`b26allx2.zip` from the same folder if present). `--season B26` forces a season. `--no-hfcc`
+leaves out the HFCC parameters.
+
+## Transmitter parameters (HFCC)
+
+EiBi gives no power, azimuth or antenna. The HFCC's public operational schedule does, for the
+transmissions its members co-ordinate. The updater adds those parameters to the EiBi entries
+that describe the same transmissions (`src/data/sources/hfcc.ts`, `src/data/hfcc-match.ts`).
+Terms and what is and is not taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "HFCC".
+
+1. **Download** `http://www.hfcc.org/data/<season>/<season>allx2.zip` over plain HTTP (the site
+   does not answer HTTPS), and read three of its files with a small ZIP reader
+   (`scripts/lib/zip.ts`, which checks each file's CRC):
+   - the schedule (`B26all00.TXT`), in the ITU file format for HF broadcasting requirements
+     (fixed columns; days numbered 1 = Sunday; dates DDMMYY);
+   - `site.txt` (site code, name, administration, coordinates in degrees and minutes);
+   - `antenna.txt` (ITU antenna code and designation, e.g. 216 = AHR(S)4/4/0.5).
+2. **Validate:** at least 500 records, 100 sites and 100 antennas. If the download or the
+   validation fails, the EiBi data is published without HFCC parameters, and
+   `meta.json` records why (`schedule.hfcc`).
+3. **Pair the sites.** The two sources locate sites independently, and HFCC often uses a city's
+   coordinates (HFCC "Kunming" lies 46 km from EiBi's "Kunming-Anning"; "Kashi" 26 km from
+   EiBi's site). An HFCC site corresponds to an EiBi site when:
+   - it lies within 30 km;
+   - or it is in the same country, within 150 km, and shares a place-name word;
+   - or it is in the same country and shares frequency and time with at least 5 entries and at
+     least 80 % of the EiBi site's entries (B26: Baoji-Sifangshan ↔ HFCC "Baoji", 34 of 34
+     entries, although the coordinates differ by 331 km);
+   - for an EiBi site known only by country (radius ≤ 500 km): it is in that country, inside
+     the radius.
+
+   Other coincidences are different transmitters on the same channel. In B26 these include
+   Dutch hobby sites 90–190 km apart, and broadcasters on different continents. 96 site pairs
+   are accepted.
+4. **Match the entries:** same frequency, overlapping time, a common day, overlapping validity
+   dates, and paired sites. When several records with different parameters match, the one that
+   overlaps the entry longest is used. If two overlap equally, the entry gets no parameters
+   (28 entries in B26). The two records of a bidirectional curtain (azimuths 180° apart) count
+   as one. The broadcaster codes are not compared: HFCC lists the organisation that files the
+   requirement (USAGM for VOA, CNR for provincial Chinese services, the site operator for leased
+   airtime), so they often differ from EiBi's station names without the match being wrong.
+5. **Copy** to the entry: `powerKw`, `azimuthDeg` (only for antennas with a direction, and not
+   0, which the format uses for "non-directional"), `antennaCode`, `antennaDesignKhz` (when the
+   antenna is designed for another frequency), `technicalSource: "hfcc"`, and `hfcc` in
+   `sources`. The designations of the antenna codes used go into the file's `antennas` table.
+
+B26 (HFCC file of 18 Dec 2026, EiBi of 20 Dec): 2,916 of 7,723 entries get parameters, 2,769 of
+them broadcasts (54 % of the 5,088 broadcasts). Most unmatched broadcasts are not in the HFCC
+schedule at all:
+- 1,620 Sound of Hope entries (Taiwan);
+- North Korea, Cuba, Vietnam and Brazil;
+- RTI, whose Taiwan sites HFCC lists under different names and coordinates;
+- most hobby stations.
+
+Without Sound of Hope, about 80 % of the broadcasts are matched. The match is checked against
+the nominal powers in EiBi's site names: all 151 entries that have both agree.
 
 ## Space weather (NOAA SWPC)
 
@@ -141,9 +197,10 @@ the month it needs. Layout and checksums: `src/propagation/voacap/ionodata.ts`,
 
 ## Adding another schedule source
 
-Only EiBi is used today, so no merging is implemented yet. The data model is prepared for it:
-every entry has a `sources` list, optional `powerKw` and `azimuthDeg`, and a `conflicts` list.
-To add a source:
+EiBi is the only source of entries; HFCC only adds parameters to them. No merging of entries is
+implemented yet. The data model is prepared for it: every entry has a `sources` list, optional
+`powerKw`, `azimuthDeg`, `antennaCode`, `antennaDesignKhz` and `technicalSource`, and a
+`conflicts` list. To add a source:
 
 1. Write an adapter that produces `ScheduleEntry` objects.
 2. Merge them in `src/data/build.ts`. Same frequency, overlapping time and same station → one
@@ -151,5 +208,6 @@ To add a source:
 3. Where a source gives power or azimuth, the model uses it instead of the assumptions (for
    power, an entry's own value comes before the nominal powers EiBi writes into some site names;
    see MODEL.md, "Transmitter"). Add the
-source to `THIRD_PARTY_NOTICES.md` and the in-app credits. **Do not add a source until its
-redistribution terms are clear.** HFCC, AOKI and other websites are excluded for that reason.
+source to `THIRD_PARTY_NOTICES.md` and the in-app credits. **Check a source's terms before
+adding it**, record what is taken and any remaining uncertainty in `THIRD_PARTY_NOTICES.md`, and
+take only the facts the model needs. AOKI and other shortwave websites are not used.

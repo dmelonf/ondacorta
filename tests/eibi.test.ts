@@ -95,6 +95,17 @@ describe('EiBi parsing', () => {
     const back = decodeSchedule(JSON.parse(JSON.stringify(encodeSchedule(data))));
     expect(back.entries).toEqual(data.entries);
     expect(back.sites).toEqual(data.sites);
+
+    // With transmitter parameters from another source (only those entries carry the extra fields).
+    const withParams = structuredClone(data);
+    Object.assign(withParams.entries[0], { powerKw: 250, azimuthDeg: 114, antennaCode: 216, antennaDesignKhz: 9000, technicalSource: 'hfcc' });
+    withParams.antennas = { 216: 'AHR(S)4/4/0.5' };
+    const file = encodeSchedule(withParams);
+    expect(file.entries[0]).toHaveLength(19);
+    expect(file.entries[1]).toHaveLength(16);
+    const back2 = decodeSchedule(JSON.parse(JSON.stringify(file)));
+    expect(back2.entries).toEqual(withParams.entries);
+    expect(back2.antennas).toEqual({ 216: 'AHR(S)4/4/0.5' });
   });
 });
 

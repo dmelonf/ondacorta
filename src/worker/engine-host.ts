@@ -100,6 +100,9 @@ export class EngineHost {
       azimuthDeg: e.azimuthDeg,
       powerKw: e.powerKw,
       sitePowers: site.nominalPowers,
+      antennaCode: e.antennaCode,
+      antennaDesignation: e.antennaCode !== undefined ? data.antennas?.[e.antennaCode] : undefined,
+      technicalSource: e.technicalSource,
     };
   }
 

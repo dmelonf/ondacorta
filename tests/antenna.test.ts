@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BIDIRECTIONAL_GAIN_DBI,
   DIRECTIONAL_FLOOR_DB,
   POWER_PRIORS,
   DIRECTIONAL_GAIN_DBI,
@@ -54,6 +55,33 @@ describe('antenna inference', () => {
   });
 });
 
+describe('antennas documented by the schedule (ITU antenna codes)', () => {
+  it('points a documented directional antenna along the given azimuth and keeps its designation', () => {
+    const a = inferAntenna(ctx({ azimuthDeg: 114, antennaCode: 216, antennaDesignation: 'AHR(S)4/4/0.5', target: 'Eu' }));
+    expect(a).toMatchObject({ kind: 'directional', azimuthDeg: 114, basis: 'source', gainDbi: DIRECTIONAL_GAIN_DBI, designation: 'AHR(S)4/4/0.5' });
+  });
+
+  it('treats a documented non-directional antenna as such, whatever the target', () => {
+    const a = inferAntenna(ctx({ antennaCode: 930, antennaDesignation: 'HQ1/0.3', target: 'SAm' }));
+    expect(a).toMatchObject({ kind: 'omni', gainDbi: OMNI_GAIN_DBI, designation: 'HQ1/0.3' });
+  });
+
+  it('radiates a curtain without reflector forwards and backwards, with half the power in each lobe', () => {
+    const a = inferAntenna(ctx({ azimuthDeg: 90, antennaCode: 700 }));
+    expect(a).toMatchObject({ kind: 'directional', bidirectional: true, gainDbi: BIDIRECTIONAL_GAIN_DBI });
+    expect(BIDIRECTIONAL_GAIN_DBI).toBe(DIRECTIONAL_GAIN_DBI - 3);
+    expect(antennaGainToward(a, 90)).toBe(BIDIRECTIONAL_GAIN_DBI);
+    expect(antennaGainToward(a, 270)).toBe(BIDIRECTIONAL_GAIN_DBI);
+    expect(antennaGainToward(a, 100)).toBeCloseTo(antennaGainToward(a, 280), 9);
+    expect(antennaGainToward(a, 0)).toBe(BIDIRECTIONAL_GAIN_DBI + DIRECTIONAL_FLOOR_DB);
+  });
+
+  it('infers the direction as usual when a documented directional antenna has no azimuth', () => {
+    expect(inferAntenna(ctx({ antennaCode: 216, target: 'SAm' }))).toMatchObject({ kind: 'directional', basis: 'target-area' });
+    expect(inferAntenna(ctx({ antennaCode: 216, target: 'D' }))).toMatchObject({ kind: 'omni' });
+  });
+});
+
 describe('power assumptions', () => {
   it('prefers source data, with no uncertainty', () => {
     const omni = inferAntenna(ctx({}));
@@ -66,6 +94,15 @@ describe('power assumptions', () => {
     });
     // The schedule's value for the transmission wins over the site's nominal powers.
     expect(powerFor(ctx({ powerKw: 250, sitePowers: [{ kw: [500] }] }), omni).kw).toBe(250);
+  });
+
+  it('names the source of a documented power', () => {
+    const omni = inferAntenna(ctx({}));
+    expect(powerFor(ctx({ powerKw: 100, technicalSource: 'hfcc' }), omni)).toMatchObject({
+      kw: 100,
+      source: 'schedule',
+      documentedBy: 'hfcc',
+    });
   });
 
   it("uses a single nominal power documented in the site's name as it is", () => {

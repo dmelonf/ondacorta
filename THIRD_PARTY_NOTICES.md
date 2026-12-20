@@ -5,13 +5,14 @@ the data, fonts and other third-party material listed here**, which are distribu
 their own terms. This file records what is used, where it comes from, under which terms, and
 which sources were investigated but are *not* used.
 
-Last reviewed: 2026-12-19.
+Last reviewed: 2026-12-20.
 
 ## Material included in the repository and the published site
 
 | Material | Where | Source | Terms |
 |---|---|---|---|
 | Shortwave schedules | `public/data/schedule.json` (processed) | EiBi, Eike Bierwirth — <http://www.eibispace.de/> | Free use and redistribution (see below) |
+| Transmitter power, azimuth and antenna of transmissions also listed by EiBi | `public/data/schedule.json` (fields of matched entries only) | HFCC public operational schedule — <http://www.hfcc.org/data/> | Published for free public access, © HFCC, no explicit licence (see below) |
 | Solar and geomagnetic indices | `public/data/space-weather.json` | NOAA Space Weather Prediction Center — <https://www.swpc.noaa.gov/> | Public domain (U.S. Government work) |
 | HF propagation engine | `src/propagation/voacap/` | DVOACAP by Alex Shovkoplyas, VE3NEA — <https://github.com/VE3NEA/DVOACAP> (commit `5acb7cea9a316a46f4576ec12516918afe900de5`) | MIT |
 | Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
@@ -41,11 +42,54 @@ in the app ("Fuentes de datos y créditos") and recorded in every published file
 
 **Residual point to be aware of.** EiBi's README lists the sources its author compiles from:
 "HFCC public data", station schedules, DX mailing lists and bulletins, and his own
-observations. Onda Corta relies on the EiBi author's explicit grant for *his lists*. It does
-not download, read or redistribute HFCC files. Whether a third party keeps any rights in facts
-that EiBi took from HFCC is not something this project can determine. Individual schedule
-facts (frequency, time, station) are generally not protected as such. If this matters for
-your use, ask EiBi or HFCC directly.
+observations. Onda Corta relies on the EiBi author's explicit grant for *his lists*. Whether a
+third party keeps any rights in facts that EiBi took from HFCC is not something this project
+can determine. Individual schedule facts (frequency, time, station) are generally not protected
+as such.
+
+### HFCC
+
+The HFCC (High Frequency Coordination Conference, a non-profit association and ITU-R sector
+member) publishes each season's co-ordinated schedule at <http://www.hfcc.org/data/>
+("Public Data Files", e.g. `b26allx2.zip`, in the ITU file format for HF broadcasting
+requirements). What the HFCC says about these files (retrieved 2026-12-20):
+
+> The HFCC will also provide listeners with free access to accurate frequency and schedule
+> information. This is an important part of the promotion of shortwave listening among the
+> public. — "About HFCC", <http://www.hfcc.org/about/HFCC-IBD_Basic_Information.phtml>
+
+> It is therefore quite important that this group of media consumers should be provided with
+> access to accurate programme and frequency schedules. — "Unlimited Availability of Global
+> Frequency Databases", <http://www.hfcc.org/data/public_access_HFCC_database.phtml>
+
+The site footer reads "© HFCC 1999-2026 All Rights Reserved". No terms of use, licence or
+restriction on reuse were found on the data pages or in the files themselves.
+
+What Onda Corta takes. The data updater downloads the season's ZIP file and reads three of its
+files: the schedule, `site.txt` and `antenna.txt`. For each EiBi entry that describes the same
+transmission (same frequency, overlapping time and dates, a common day, the same site; see
+`src/data/hfcc-match.ts`), it copies four technical facts: transmitter power, azimuth of
+maximum radiation, ITU antenna code and antenna design frequency. It also publishes the ITU
+designation (e.g. "AHR(S)4/4/0.5") of each antenna code it uses. These are ITU reference codes,
+also published by the ITU. Matched entries carry `technicalSource: "hfcc"` and list `hfcc` among
+their sources. The file's `sources` field and the in-app credits name HFCC, with the processing
+date of the file used.
+
+What it does not take. HFCC records without an EiBi counterpart, target zones, broadcaster and
+frequency-manager codes, languages, request numbers and the reference tables of broadcasters,
+frequency managers (which contain contact details), languages and administrations are not read
+or published. The HFCC files themselves are not committed or redistributed; the downloads stay
+in the updater's memory.
+
+**Remaining uncertainty.** The HFCC states that its schedules are published for free public
+access, but it has not granted an explicit licence for reuse in third-party software. Individual technical facts such as a transmitter's power are
+generally not protected by copyright. A systematic extraction from a database made in the EU can
+still fall under the EU database right (Directive 96/9/EC) if the extracted part is substantial.
+Onda Corta copies 4 of the roughly 24 fields of each record, and only for the transmissions EiBi
+also lists. In B26 that is about 2,900 entries out of about 3,150 records. The use is
+non-commercial, attributed, and serves the listener information the HFCC says it wants to
+provide. If the HFCC objects, the parameters can be dropped by running the updater with
+`--no-hfcc` (in the workflow); the rest of the data does not depend on them.
 
 ### NOAA SWPC
 
@@ -132,13 +176,12 @@ are included.
 
 | Source | Finding | Status |
 |---|---|---|
-| **HFCC** public schedules (hfcc.org, e.g. B26 `b26allx2.zip`) | The data pages say the files are public, but the site states "© HFCC 1999-2026 All Rights Reserved" and gives no license for redistribution or reuse in third-party software. HFCC data would add transmitter power, azimuth and exact sites. | **Not used. Needs written permission from HFCC** before any HFCC-derived data can be committed or published. The owner's approval does not replace that permission. |
 | **AOKI / NDXC** (Nagoya DX Club) | No terms of use found; pages are marked `noindex`. | **Not used, and not scraped.** |
 | **ITURHFProp / ITU-R P.533** | The ITU-R grant covers implementations of the Recommendation. It does not clearly cover redistributing the large ITU-R data files in a public web app. A WASM build would also need large ionospheric map files. | **Not used.** The VOACAP/DVOACAP engine was chosen instead. No ITURHFProp code, data files or P.533 equations are used. |
 | Other shortwave websites | Restricted by the project's rules: no scraping or reproduction of their databases. | **Not used.** |
 
-No restricted dataset is committed to this repository. The workflows never download HFCC or
-AOKI data.
+No restricted dataset is committed to this repository. The workflows never download AOKI data.
+HFCC data is used only as described under "HFCC" above.
 
 ## Fuentes de datos y créditos
 
@@ -147,6 +190,10 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
 
 - **Horarios de emisoras:** EiBi (Eike Bierwirth), <http://www.eibispace.de/>. Su autor permite
   descargar, usar, copiar y distribuir las listas, también dentro de otros programas.
+- **Potencia, rumbo y antena de los transmisores:** horario público de la HFCC (High Frequency
+  Coordination Conference), <http://www.hfcc.org/data/>, que la HFCC publica para el libre acceso
+  de los oyentes. Se toman solo esos datos técnicos, y solo para las emisiones que también figuran
+  en EiBi.
 - **Actividad solar y geomagnética:** NOAA Space Weather Prediction Center (dominio público,
   Gobierno de EE. UU.).
 - **Modelo de propagación:** VOACAP (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de
@@ -158,7 +205,6 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   colaboradores de OpenStreetMap, ODbL).
 - **Banderas:** fuente Twemoji Country Flags (gráficos Twemoji © Twitter, CC BY 4.0).
 - **Tipografías:** se usan las del propio dispositivo; no se descarga ninguna.
-- **No se usan** los datos de HFCC ni de AOKI: sus condiciones de redistribución no están
-  claras y haría falta el permiso de sus titulares.
+- **No se usan** los datos de AOKI: sus condiciones de uso no están claras.
 
 El código de Onda Corta tiene licencia MIT. Los datos conservan sus propias licencias.

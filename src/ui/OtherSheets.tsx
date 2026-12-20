@@ -115,6 +115,11 @@ export function InfoSheet({
             Listas libres para usar, copiar y distribuir, también dentro de otros programas.
           </li>
           <li>
+            <strong>Potencia, rumbo y antena de los transmisores: HFCC</strong> (High Frequency Coordination Conference),{' '}
+            <a href="http://www.hfcc.org/data/" rel="noopener noreferrer">hfcc.org</a>. Horario público que la HFCC ofrece a los oyentes; se
+            toman solo esos datos, para las emisiones que también figuran en EiBi.
+          </li>
+          <li>
             <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.).
           </li>
           <li>

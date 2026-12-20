@@ -3,7 +3,8 @@
 # Both outward-facing actions are OFF by default and must be switched on deliberately with
 # repository variables (Settings → Secrets and variables → Actions → Variables):
 #
-#   DATA_UPDATES_ENABLED = true   daily download of EiBi schedules and NOAA SWPC indices,
+#   DATA_UPDATES_ENABLED = true   daily download of EiBi schedules (with HFCC transmitter
+#                                 parameters) and NOAA SWPC indices,
 #                                 committing only the processed files in public/data/
 #   PAGES_ENABLED        = true   publish the site with GitHub Pages
 #                                 (also set Settings → Pages → Source: "GitHub Actions")
@@ -43,7 +44,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Update broadcast schedules (EiBi)
+      - name: Update broadcast schedules (EiBi, with HFCC transmitter parameters)
         run: npm run data:schedules
       - name: Update solar and geomagnetic indices (NOAA SWPC)
         run: npm run data:spaceweather

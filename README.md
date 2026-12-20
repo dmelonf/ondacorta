@@ -7,7 +7,8 @@ are in English.
 
 - **Default location:** Mar del Plata, Argentina. Any place can be chosen by city search, map,
   coordinates or browser geolocation.
-- **Schedules:** EiBi, the current season, updated daily.
+- **Schedules:** EiBi, the current season, updated daily. Transmitter power, azimuth and
+  antenna from the HFCC public schedule, for the transmissions it also lists.
 - **Propagation:** VOACAP method 30 (a TypeScript port of DVOACAP), run in a Web Worker, with
   solar activity from NOAA SWPC.
 - **Hosting:** a static site for GitHub Pages. No backend, accounts, cookies, analytics or
@@ -34,7 +35,7 @@ The repository already contains processed data, so the app works right after `np
 
 | Command | What it does |
 |---|---|
-| `npm run data:schedules` | Download the current EiBi season, validate it, write `public/data/schedule.json` |
+| `npm run data:schedules` | Download the current EiBi season, validate it, add HFCC transmitter parameters, write `public/data/schedule.json` |
 | `npm run data:spaceweather` | Download NOAA SWPC indices into `public/data/space-weather.json` |
 | `npm run data:all` | Both of the above |
 | `npm run data:geo` | Rebuild the place-search shards and world map from GeoNames and Natural Earth (rarely needed) |
@@ -50,7 +51,7 @@ Raw downloads go to `data-raw/`, which is git-ignored.
 ```
 src/
   config/app.ts        app name, default location, list sizes, data paths
-  data/                schedule model, EiBi parser, classification, seasons, compact file format
+  data/                schedule model, EiBi and HFCC parsers, HFCC matching, classification, seasons, compact file format
   schedule/            day rules, occurrences, midnight crossing (UTC)
   propagation/         reception model, antenna/power assumptions
     voacap/            VOACAP method 30 engine (port of DVOACAP, MIT)
@@ -118,7 +119,7 @@ does everything. Its two outward-facing jobs are switched on by repository varia
 
 - `PAGES_ENABLED = true`: type-check, test, build and deploy on every push to `main`.
   Settings → Pages → Source is set to **GitHub Actions**.
-- `DATA_UPDATES_ENABLED = true`: refresh EiBi and NOAA data daily at 05:23 UTC, commit only
+- `DATA_UPDATES_ENABLED = true`: refresh EiBi, HFCC and NOAA data daily at 05:23 UTC, commit only
   the changed files in `public/data/`, then build and deploy in the same run.
 
 Without the variables the workflow only type-checks, tests and builds.
@@ -151,10 +152,12 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/propagation/voacap.test.ts` | Engine against VOACAP/DVOACAP reference output |
 | `tests/propagation/voacapl.test.ts` | Engine against the original VOACAP 16.1207 (voacapl) on 16 circuits |
 | `tests/spaceweather.test.ts` | R12 conversion, fallbacks, Kp, update parsing |
-| `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data |
+| `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data, EiBi-only data when HFCC fails |
+| `tests/hfcc.test.ts` | HFCC file parsing (ITU format, days, dates), ITU antenna classes, site pairing and entry matching |
+| `tests/zip.test.ts` | ZIP reader for the HFCC download |
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline; place search (word matching, small Argentine towns) |
-| `tests/antenna.test.ts` | Antenna assumptions and power sources (schedule, site name, class range) |
+| `tests/antenna.test.ts` | Antenna assumptions, documented antenna types (directional, bidirectional, non-directional) and power sources (schedule, site name, class range) |
 | `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names, and the broadcasters they are tied to |
 | `tests/settings.test.ts` | Stored preferences and validation |
 

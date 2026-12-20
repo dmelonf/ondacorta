@@ -32,6 +32,10 @@ type EntryTuple = [
   string, // sources, comma separated
   number | null, // powerKw
   number | null, // azimuthDeg
+  // Present only when a source gives the transmitter's parameters:
+  (number | null)?, // antennaCode
+  (number | null)?, // antennaDesignKhz
+  (string | null)?, // technicalSource
 ];
 
 type SiteTuple = [string, string, string, number, number, 0 | 1 | 2, (number | null)?];
@@ -49,6 +53,8 @@ export interface ScheduleFile {
   /** [country, code, name, lat, lon, precision (1 site, 0 country, 2 unknown), radiusKm?] */
   sites: SiteTuple[];
   entries: EntryTuple[];
+  /** ITU designation per antenna code used by the entries. */
+  antennas?: Record<string, string>;
 }
 
 export function encodeSchedule(d: ScheduleData): ScheduleFile {
@@ -64,24 +70,30 @@ export function encodeSchedule(d: ScheduleData): ScheduleFile {
       if (s.radiusKm !== undefined) t.push(s.radiusKm);
       return t;
     }),
-    entries: d.entries.map((e) => [
-      e.khz,
-      e.startMin,
-      e.endMin,
-      e.days,
-      e.stationId,
-      e.languages.join(','),
-      e.target,
-      e.siteId,
-      CATEGORIES.indexOf(e.category),
-      MODES.indexOf(e.mode),
-      e.validFrom,
-      e.validTo,
-      e.lastHeard,
-      e.sources.join(','),
-      e.powerKw ?? null,
-      e.azimuthDeg ?? null,
-    ]),
+    ...(d.antennas ? { antennas: d.antennas } : {}),
+    entries: d.entries.map((e): EntryTuple => {
+      const t: EntryTuple = [
+        e.khz,
+        e.startMin,
+        e.endMin,
+        e.days,
+        e.stationId,
+        e.languages.join(','),
+        e.target,
+        e.siteId,
+        CATEGORIES.indexOf(e.category),
+        MODES.indexOf(e.mode),
+        e.validFrom,
+        e.validTo,
+        e.lastHeard,
+        e.sources.join(','),
+        e.powerKw ?? null,
+        e.azimuthDeg ?? null,
+      ];
+      if (e.antennaCode !== undefined || e.antennaDesignKhz !== undefined || e.technicalSource !== undefined)
+        t.push(e.antennaCode ?? null, e.antennaDesignKhz ?? null, e.technicalSource ?? null);
+      return t;
+    }),
   };
 }
 
@@ -115,6 +127,9 @@ export function decodeSchedule(f: ScheduleFile): ScheduleData {
     };
     if (t[14] !== null) e.powerKw = t[14];
     if (t[15] !== null) e.azimuthDeg = t[15];
+    if (typeof t[16] === 'number') e.antennaCode = t[16];
+    if (typeof t[17] === 'number') e.antennaDesignKhz = t[17];
+    if (typeof t[18] === 'string') e.technicalSource = t[18];
     return e;
   });
   return {
@@ -126,5 +141,6 @@ export function decodeSchedule(f: ScheduleFile): ScheduleData {
     stations,
     sites,
     entries,
+    ...(f.antennas ? { antennas: f.antennas } : {}),
   };
 }

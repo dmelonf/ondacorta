@@ -122,6 +122,9 @@ function main() {
       azimuthDeg: e.azimuthDeg,
       powerKw: e.powerKw,
       sitePowers: site.nominalPowers,
+      antennaCode: e.antennaCode,
+      antennaDesignation: e.antennaCode !== undefined ? data.antennas?.[e.antennaCode] : undefined,
+      technicalSource: e.technicalSource,
     };
     const antenna = inferAntenna(ctx);
     const power = powerFor(ctx, antenna);
@@ -132,7 +135,9 @@ function main() {
         `  ${site.lat.toFixed(2)},${site.lon.toFixed(2)}  ${Math.round(distanceKm(ctx.tx, rx))} km  bearing tx→rx ${bearing.toFixed(0)}°`,
     );
     console.log(
-      `  antenna    ${antenna.kind} (${antenna.basis})  ${antenna.gainDbi} dBi main lobe` +
+      `  antenna    ${antenna.kind}${antenna.bidirectional ? ' bidirectional' : ''} (${antenna.basis})` +
+        (antenna.designation ? ` ${antenna.designation} from ${e.technicalSource ?? 'the schedule'}` : '') +
+        `  ${antenna.gainDbi} dBi main lobe` +
         (antenna.azimuthDeg !== undefined ? `  azimuth ${antenna.azimuthDeg.toFixed(0)}°` : '') +
         `  → ${f1(antennaGainToward(antenna, bearing))} dBi towards rx`,
     );
@@ -140,7 +145,7 @@ function main() {
       `  power      ${f1(power.kw)} kW` +
         (power.source === 'class-prior'
           ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB`
-          : ` from ${power.source === 'site-name' ? 'the site name' : 'the schedule'} (${power.documentedKw?.join(', ')} kW` +
+          : ` from ${power.source === 'site-name' ? 'the site name' : power.documentedBy ? power.documentedBy.toUpperCase() : 'the schedule'} (${power.documentedKw?.join(', ')} kW` +
             (power.documentedFor ? ` for ${power.documentedFor.join('/')}` : '') +
             ')' +
             (power.sigmaDb > 0 ? `, range → uncertainty ±${f1(power.sigmaDb)} dB` : '')) +

@@ -79,9 +79,16 @@ export interface ScheduleEntry {
   lastHeard: string | null;
   /** Which databases contributed this entry. */
   sources: string[];
-  /** Technical parameters, present only if a source provides them. */
+  /** Technical parameters, present only if a source provides them (see technicalSource). */
   powerKw?: number;
+  /** Azimuth of maximum radiation, degrees from true north (directional antennas only). */
   azimuthDeg?: number;
+  /** ITU reference antenna code (ITU-R BS.705 types; designation in ScheduleData.antennas). */
+  antennaCode?: number;
+  /** Frequency the antenna is designed for (kHz), when it differs from the operating frequency. */
+  antennaDesignKhz?: number;
+  /** Id of the source of powerKw, azimuthDeg and the antenna, e.g. "hfcc". */
+  technicalSource?: string;
   /** Notes about conflicting values between sources (for the details view). */
   conflicts?: string[];
 }
@@ -114,4 +121,6 @@ export interface ScheduleData {
   sites: TransmitterSite[];
   languages: Record<string, LanguageInfo>;
   entries: ScheduleEntry[];
+  /** ITU designation of each antenna code used by the entries, e.g. { "216": "AHR(S)4/4/0.5" }. */
+  antennas?: Record<string, string>;
 }

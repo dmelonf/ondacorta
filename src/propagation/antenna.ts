@@ -4,7 +4,8 @@
  * Openly licensed schedules (EiBi) give the target area of each transmission but not the antenna,
  * azimuth or power. To use that information without inventing data, the model:
  *
- *  - uses the azimuth and power given by a source when available;
+ *  - uses the power, azimuth and antenna type given by a source when available (the HFCC
+ *    schedule, matched to EiBi entries in src/data/hfcc-match.ts);
  *  - otherwise infers the beam direction from the target area (bearing from the transmitter to a
  *    representative point of the area, or the compass direction for codes such as "NE");
  *  - models international broadcasts with a generic curtain-array pattern and domestic or global
@@ -20,6 +21,7 @@ import { bearingDiff, distanceKm, initialBearing, type LatLon } from '../geo/geo
 import { ITU_TO_ISO } from '../data/codes/countries';
 import countryCenters from '../data/codes/country-centers.json';
 import { sitePowersForStation, type SitePower } from '../data/site-power';
+import { antennaPatternForCode } from '../data/codes/antenna-codes';
 
 export interface AntennaModel {
   kind: 'directional' | 'omni';
@@ -33,12 +35,21 @@ export interface AntennaModel {
   floorDb?: number;
   /** Where the azimuth comes from. */
   basis: 'source' | 'target-area' | 'compass' | 'none';
+  /** Radiates equally towards azimuthDeg and its opposite (a curtain without reflector). */
+  bidirectional?: boolean;
+  /** ITU designation of the antenna when a source gives it, e.g. "AHR(S)4/4/0.5". */
+  designation?: string;
 }
 
 export const DIRECTIONAL_GAIN_DBI = 17;
 export const DIRECTIONAL_BEAMWIDTH_DEG = 50;
 export const DIRECTIONAL_FLOOR_DB = -20;
 export const OMNI_GAIN_DBI = 2;
+/**
+ * A curtain without reflector sends the same main lobe forwards and backwards, so each lobe
+ * carries half the power of the reflector version: 3 dB less gain.
+ */
+export const BIDIRECTIONAL_GAIN_DBI = DIRECTIONAL_GAIN_DBI - 3;
 
 /**
  * Transmitter power when no source gives it: a typical value and a spread, by kind of service.
@@ -112,6 +123,11 @@ export interface TransmissionContext {
   azimuthDeg?: number;
   /** Power of this transmission given by the schedule (kW). */
   powerKw?: number;
+  /** ITU reference antenna code given by the schedule, and its designation. */
+  antennaCode?: number;
+  antennaDesignation?: string;
+  /** Id of the source of powerKw, azimuthDeg and the antenna (e.g. "hfcc"). */
+  technicalSource?: string;
   /** Nominal transmitter powers written in the site's name in the source (see site-power.ts). */
   sitePowers?: readonly SitePower[];
 }
@@ -126,8 +142,18 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
     basis,
   });
   const omni: AntennaModel = { kind: 'omni', gainDbi: OMNI_GAIN_DBI, basis: 'none' };
+  const hasAzimuth = ctx.azimuthDeg !== undefined && ctx.azimuthDeg >= 0;
 
-  if (ctx.azimuthDeg !== undefined && ctx.azimuthDeg >= 0) return directional(ctx.azimuthDeg, 'source');
+  // An antenna documented by the source: its type says whether the beam has a direction.
+  const pattern = ctx.antennaCode !== undefined ? antennaPatternForCode(ctx.antennaCode) : null;
+  const designation = ctx.antennaDesignation ? { designation: ctx.antennaDesignation } : {};
+  if (pattern === 'non-directional') return { ...omni, ...designation };
+  if (pattern === 'bidirectional' && hasAzimuth)
+    return { ...directional(ctx.azimuthDeg!, 'source'), gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true, ...designation };
+  if (pattern === 'directional' && hasAzimuth) return { ...directional(ctx.azimuthDeg!, 'source'), ...designation };
+  // A directional antenna whose source gives no azimuth is handled like an undocumented one.
+
+  if (hasAzimuth) return directional(ctx.azimuthDeg!, 'source');
   const t = ctx.target;
   if (COMPASS[t] !== undefined) return directional(COMPASS[t], 'compass');
   if (!t || t === 'Glo' || t === ctx.txCountry || t === ctx.homeCountry) return omni;
@@ -141,7 +167,9 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
 /** Gain (dBi) towards a bearing, using the parabolic main-lobe model of ITU-R antenna patterns. */
 export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
   if (a.kind === 'omni' || a.azimuthDeg === undefined) return a.gainDbi;
-  const off = bearingDiff(bearingDeg, a.azimuthDeg);
+  const off = a.bidirectional
+    ? Math.min(bearingDiff(bearingDeg, a.azimuthDeg), bearingDiff(bearingDeg, a.azimuthDeg + 180))
+    : bearingDiff(bearingDeg, a.azimuthDeg);
   const bw = a.beamwidthDeg ?? DIRECTIONAL_BEAMWIDTH_DEG;
   const rel = Math.max(a.floorDb ?? DIRECTIONAL_FLOOR_DB, -12 * (off / bw) ** 2);
   return a.gainDbi + rel;
@@ -166,6 +194,8 @@ export interface PowerAssumption {
   source: PowerSource;
   /** The documented values behind `kw` (kW), for 'schedule' and 'site-name'. */
   documentedKw?: number[];
+  /** For 'schedule': the id of the source that gives the power (e.g. "hfcc"), when known. */
+  documentedBy?: string;
   /** For 'site-name': the broadcasters the site name ties these values to, when it does. */
   documentedFor?: string[];
   /** Which assumption applies (for 'class-prior' only). */
@@ -182,7 +212,14 @@ export function rangeSigmaDb(minKw: number, maxKw: number): number {
 
 export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): PowerAssumption {
   if (ctx.powerKw !== undefined && ctx.powerKw > 0)
-    return { kw: ctx.powerKw, assumed: false, sigmaDb: 0, source: 'schedule', documentedKw: [ctx.powerKw] };
+    return {
+      kw: ctx.powerKw,
+      assumed: false,
+      sigmaDb: 0,
+      source: 'schedule',
+      documentedKw: [ctx.powerKw],
+      ...(ctx.technicalSource ? { documentedBy: ctx.technicalSource } : {}),
+    };
   // Powers in the site name: those tied to this station's broadcaster, else those for the whole site.
   const named = sitePowersForStation(ctx.sitePowers, ctx.stationName ?? '');
   const site = named?.kw.filter((kw) => kw > 0) ?? [];

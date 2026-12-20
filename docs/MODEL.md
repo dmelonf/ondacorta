@@ -196,10 +196,24 @@ meaning.
 
 ### Transmitter
 
-Openly licensed schedules (EiBi) give the target area but not the antenna, azimuth or power.
-The model uses source values when they exist. Otherwise:
+EiBi gives the target area but not the antenna, azimuth or power. For about 80 % of the
+broadcasts (54 % including Sound of Hope's 1,620 entries), the HFCC public schedule gives them
+(`technicalSource: "hfcc"`; matching in DATA.md, "Transmitter parameters"). The model uses
+source values when they exist. Otherwise it falls back to the assumptions below.
 
 - **Antenna** (`src/propagation/antenna.ts`):
+  - With an ITU antenna code from the source, its type (`src/data/codes/antenna-codes.ts`,
+    after the ITU antenna-code list based on ITU-R BS.705) decides the horizontal pattern:
+    - curtains with reflector, log-periodic, rhombic and Yagi antennas: directional, along the
+      source azimuth;
+    - curtains without reflector (CH): the same lobe forwards and backwards, 3 dB lower
+      (14 dBi), since each lobe carries half the power;
+    - tropical arrays, quadrants, crossed dipoles and monopoles: non-directional, 2 dBi.
+
+    A directional antenna whose source gives azimuth 0 (the format's value for
+    "non-directional") is treated as having no documented direction.
+    Only the type is used so far, not the size: the gain and beamwidth below are the same
+    generic values for an HR 4/4 curtain and a single dipole (see Limitations).
   - With an azimuth from a source, or a compass target such as "NE": a directional curtain
     array of 17 dBi, 50° half-power beamwidth, gain `−12·(Δ/50°)²` dB off-axis, and a floor at
     −20 dB (typical front-to-back ratio, ITU-R BS.705).
@@ -210,7 +224,12 @@ The model uses source values when they exist. Otherwise:
     ranking, and they can rank high when the ionosphere favours them.
 - **Power**, in this order (`powerFor`; the source is kept with the value as `source` and
   `documentedKw`):
-  1. the schedule's value for the transmission (`schedule`; EiBi has none today);
+  1. the schedule's value for the transmission (`schedule`, with `documentedBy: "hfcc"`): the
+     transmitter power HFCC records for it. The ITU format asks for 1 kW when the power is
+     below 1 kW, so a documented 1 kW means "at most 1 kW" (29 matched entries in B26). In
+     B26, for the matched entries, this is a median 10 dB above the regional assumption below
+     (10 kW → 100 kW), with 30 % off by more than 10 dB. It is 4 dB above the international
+     one (100 kW → 250 kW);
   2. the nominal transmitter power written in EiBi's site name, e.g. "Tiganesti 300kW",
      "Aligarh (4x250kW)", "Guwahati (1x200kW, 1x50kW)" (`site-name`, `src/data/site-power.ts`).
      One value is used as it is, with no spread. Several values mean any of them may be in use:
@@ -240,11 +259,11 @@ The model uses source values when they exist. Otherwise:
   abroad was formerly taken to mean 100 kW; it says nothing about size (HCJB's 1 kW site at
   Weenermoor and the 300 kW site at Woofferton both host foreign broadcasters), so only a
   directional antenna now implies an international-size transmitter.
-  - EiBi has no power field, so this is the largest remaining uncertainty, in both directions:
-    small private stations that rent no big transmitter (for example HCJB's site at Weenermoor,
-    a few kW) are overestimated by 10–20 dB, and 250–500 kW broadcasters transmitting from home
-    to a nearby region (Radio Romania International to Southern Europe) are underestimated by
-    about 15 dB.
+  - For entries without HFCC parameters, the power remains the largest uncertainty, in both
+    directions. Small private stations that rent no big transmitter are overestimated by
+    10–20 dB. 250–500 kW broadcasters transmitting from home to a nearby region are
+    underestimated by about 15 dB. In B26, 1,918 broadcasts use the regional assumption without
+    HFCC data, 1,620 of them Sound of Hope.
   - Proxies for power were tested on the B26 data and rejected: the number of frequencies a site
     uses at once, and the number of broadcasters it hosts, do not separate hobby sites from
     high-power ones (a Dutch hobby site lists 20 simultaneous frequencies; BBC's and VOA's
@@ -377,10 +396,20 @@ do not change.
 ## Limitations
 
 - **Monthly medians.** No real-time ionospheric data, sporadic E, storms or solar flares.
-- **Missing transmitter data.** Without power and azimuth, absolute levels can be off by
-  ±10 dB or more, e.g. 300–500 kW broadcasters are assumed to be 100 kW and 1 kW private
-  stations 10 kW. The power ranges widen the estimate accordingly but cannot tell such stations
-  apart.
+- **Missing transmitter data.** Without power and azimuth (entries HFCC does not list),
+  absolute levels can be off by ±10 dB or more, e.g. 300–500 kW broadcasters are assumed to be
+  100 kW and 1 kW private stations 10 kW. The power ranges widen the estimate accordingly but
+  cannot tell such stations apart.
+- **Generic antenna gain.** Every directional antenna is modelled as a 17 dBi, 50° curtain at
+  every elevation, whatever its size and VOACAP's take-off angle. For the large curtains most
+  HFCC entries use (AHR 4/n: 1,560 matched broadcasts), the peak is about right but the
+  pattern ignores elevation: an HR 4/4/0.5 radiates ≥ 13 dB below its maximum above about 21°
+  (ITU-R BS.80-3), the take-off angles of short paths. For small antennas the generic pattern is
+  wrong in azimuth as well. KBS via Woofferton on 3955 kHz uses an AHR 1/1/0.3, about 10 dBi
+  with a maximum at 44°. HCJB at Weenermoor uses a single dipole without reflector (CH 1/1/0.3,
+  1 kW). The generic model gives it −6 dBi toward Heidelberg; a dipole at 0.3 λ gives about
+  +5 dBi at the 60° take-off angle in almost every direction. About 70 matched broadcasts use
+  single-dipole antennas.
 - **Unimodal day-to-day statistics.** On a short path near the MUF at night, real nights are
   closer to open or closed than VOACAP's two-piece normal suggests; VOACAP represents this by a
   lower median and a wider lower decile. An explicit two-case model was tried and removed (see
@@ -395,9 +424,10 @@ do not change.
 
 ## Possible improvements
 
-- **HFCC data** (power, azimuth, antenna type) would remove the largest uncertainty. It needs
-  permission from HFCC (see THIRD_PARTY_NOTICES.md).
-- **A small table of transmitter-site powers**, each value with a cited public source, for the
-  sites EiBi uses most (Woofferton, Nauen, Issoudun, Tiganesti, Kostinbrod, Weenermoor …).
+- **Antenna patterns by ITU type**: gain as a function of azimuth and VOACAP's take-off angle,
+  computed from the antenna designation (array factor over ground, as in ITU-R BS.705) instead
+  of the generic 17 dBi.
+- **Transmitter-site powers for entries HFCC does not list**, each value with a cited public
+  source.
 - **ITU-R P.533 (ITURHFProp)** as an alternative engine, if its data terms allow it.
 - **Co-channel conflict notes** in the details view.

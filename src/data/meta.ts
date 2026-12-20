@@ -14,6 +14,8 @@ export interface DataMeta {
     seasonEnd?: string;
     sources?: string[];
     entries?: number;
+    /** Transmitter parameters from the HFCC schedule: whether they could be added, and to how many entries. */
+    hfcc?: UpdateStatus & { matched?: number };
   };
   spaceWeather?: UpdateStatus;
 }
