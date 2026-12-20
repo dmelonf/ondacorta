@@ -131,7 +131,7 @@ export function InfoSheet({
             <strong>Zonas horarias:</strong> tz-lookup (CC0), con límites de timezone-boundary-builder (datos de © colaboradores de OpenStreetMap, ODbL).
           </li>
           <li>
-            <strong>Banderas en Windows:</strong> fuente Twemoji Country Flags (gráficos Twemoji © Twitter, CC BY 4.0).
+            <strong>Banderas:</strong> fuente Twemoji Country Flags (gráficos Twemoji © Twitter, CC BY 4.0).
           </li>
         </ul>
         <p>

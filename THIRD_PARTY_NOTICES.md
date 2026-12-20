@@ -156,7 +156,7 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
 - **Mapa:** Natural Earth (dominio público), a través del paquete world-atlas.
 - **Zonas horarias:** tz-lookup (CC0), con límites de timezone-boundary-builder (datos de ©
   colaboradores de OpenStreetMap, ODbL).
-- **Banderas en Windows:** fuente Twemoji Country Flags (gráficos Twemoji © Twitter, CC BY 4.0).
+- **Banderas:** fuente Twemoji Country Flags (gráficos Twemoji © Twitter, CC BY 4.0).
 - **Tipografías:** se usan las del propio dispositivo; no se descarga ninguna.
 - **No se usan** los datos de HFCC ni de AOKI: sus condiciones de redistribución no están
   claras y haría falta el permiso de sus titulares.
