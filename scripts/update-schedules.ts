@@ -9,7 +9,9 @@
  *   npm run data:schedules -- --no-hfcc              # EiBi only
  *
  * If the download or validation fails, the previously published dataset is kept and the failure
- * is recorded in public/data/meta.json so the app can say that the data may be outdated.
+ * is recorded in public/data/meta.json so the app can say that the data may be outdated. If only
+ * the HFCC file fails, the new EiBi data keeps the HFCC parameters of the previous dataset for the
+ * transmissions that are still the same.
  * The logic lives in scripts/lib/schedule-update.ts (unit-tested); this file only does I/O.
  *
  * Note: eibispace.de currently serves an expired TLS certificate, and hfcc.org does not answer
@@ -19,7 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodeSchedule } from '../src/data/schedule-file';
+import { decodeSchedule, encodeSchedule, type ScheduleFile } from '../src/data/schedule-file';
 import type { Season } from '../src/data/season';
 import { readMeta, writeMeta } from './lib/meta';
 import { updateSchedule, type HfccFiles, type SeasonFiles } from './lib/schedule-update';
@@ -83,6 +85,15 @@ function loader(from: string | undefined): (season: Season) => Promise<SeasonFil
   };
 }
 
+/** The published dataset, whose HFCC parameters are kept if the HFCC files cannot be used this time. */
+function previousDataset() {
+  try {
+    return existsSync(OUT) ? decodeSchedule(JSON.parse(readFileSync(OUT, 'utf8')) as ScheduleFile) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function main(): Promise<void> {
   const result = await updateSchedule({
     now: new Date(),
@@ -90,6 +101,7 @@ async function main(): Promise<void> {
     load: loader(arg('from')),
     loadHfcc: process.argv.includes('--no-hfcc') ? undefined : hfccLoader(arg('from')),
     meta: readMeta(),
+    previous: previousDataset(),
     countryCenters: existsSync(CENTERS)
       ? (JSON.parse(readFileSync(CENTERS, 'utf8')) as Record<string, [number, number]>)
       : undefined,
@@ -100,7 +112,11 @@ async function main(): Promise<void> {
     writeFileSync(OUT, JSON.stringify(encodeSchedule(result.data)));
     console.log(`EiBi ${result.data.season.code}: ${JSON.stringify(result.stats)}`);
     if (result.hfcc && 'stats' in result.hfcc) console.log(`HFCC parameters: ${JSON.stringify(result.hfcc.stats)}`);
-    if (result.hfcc && 'error' in result.hfcc) console.warn(`HFCC parameters not added: ${result.hfcc.error}`);
+    if (result.hfcc && 'error' in result.hfcc) {
+      console.warn(`HFCC parameters not added: ${result.hfcc.error}`);
+      if (result.hfcc.retained)
+        console.warn(`Kept the parameters of ${result.hfcc.retained.entries} entries from the HFCC data retrieved at ${result.hfcc.retained.retrievedAt}`);
+    }
     if (result.warnings.length) console.warn(`${result.warnings.length} warnings, e.g. ${result.warnings[0]}`);
   } else {
     console.error('Schedule update failed; the previous dataset was kept.');

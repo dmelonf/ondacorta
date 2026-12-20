@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { antennaPatternForCode } from '../src/data/codes/antenna-codes';
 import { enrichFromHfcc, overlapMinutes, type HfccData } from '../src/data/hfcc-match';
 import { parseHfccAntennas, parseHfccSchedule, parseHfccSites, type HfccRecord, type HfccSite } from '../src/data/sources/hfcc';
+import { decodeSchedule, encodeSchedule } from '../src/data/schedule-file';
 import type { ScheduleData, ScheduleEntry, TransmitterSite } from '../src/data/types';
 import { distanceKm } from '../src/geo/geodesy';
 
@@ -30,7 +31,7 @@ describe('HFCC file parsing', () => {
       '; B26 ALL 18-dec-2026',
       '; Processed on 18-dec-2026 at 11:15UTC',
       hfccLine({ ...base, khz: '3955' }),
-      hfccLine({ ...base, khz: '6145', start: '2330', stop: '0100', days: '17', afrq: '9000' }),
+      hfccLine({ ...base, khz: '6145', start: '2330', stop: '0100', days: '17', afrq: '9000', slew: '-15' }),
       hfccLine({ ...base, khz: '9', start: '0000', stop: '0100' }), // a band, not a frequency
     ].join('\r\n');
     const r = parseHfccSchedule(text);
@@ -38,16 +39,17 @@ describe('HFCC file parsing', () => {
     expect(r.processed).toBe('18-dec-2026');
     expect(r.records).toHaveLength(2);
     expect(r.records[0]).toEqual({
-      khz: 3955, startMin: 1140, endMin: 1260, site: 'WOF', powerKw: 250, azimuthDeg: 114, antennaCode: 216,
+      khz: 3955, startMin: 1140, endMin: 1260, site: 'WOF', powerKw: 250, azimuthDeg: 114, slewDeg: 0, antennaCode: 216,
       designKhz: null, days: [1, 2, 3, 4, 5, 6, 7], validFrom: '2026-10-25', validTo: '2027-03-28',
     });
     // Crossing midnight; ITU days 1 = Sunday and 7 = Saturday become ISO 7 and 6.
-    expect(r.records[1]).toMatchObject({ startMin: 1410, endMin: 60, days: [6, 7], designKhz: 9000 });
+    expect(r.records[1]).toMatchObject({ startMin: 1410, endMin: 60, days: [6, 7], designKhz: 9000, slewDeg: -15 });
   });
 
   it('reports lines that do not follow the format', () => {
     expect(parseHfccSchedule(hfccLine({ ...base, khz: '3955', days: '0' })).warnings).toHaveLength(1);
     expect(parseHfccSchedule(hfccLine({ ...base, khz: '3955', start: '2500' })).warnings).toHaveLength(1);
+    expect(parseHfccSchedule(hfccLine({ ...base, khz: '3955', slew: '45' })).warnings).toHaveLength(1);
   });
 
   it('reads the site and antenna tables', () => {
@@ -81,7 +83,7 @@ describe('HFCC file parsing', () => {
 // --- Matching ---------------------------------------------------------------------------------
 
 const rec = (p: Partial<HfccRecord>): HfccRecord => ({
-  khz: 3955, startMin: 1140, endMin: 1260, site: 'WOF', powerKw: 250, azimuthDeg: 114, antennaCode: 216,
+  khz: 3955, startMin: 1140, endMin: 1260, site: 'WOF', powerKw: 250, azimuthDeg: 114, slewDeg: 0, antennaCode: 216,
   designKhz: null, days: [1, 2, 3, 4, 5, 6, 7], validFrom: '2026-10-25', validTo: '2027-03-28', ...p,
 });
 const hsite = (code: string, name: string, adm: string, lat: number, lon: number): HfccSite => ({ code, name, adm, lat, lon });
@@ -112,6 +114,30 @@ describe('matching HFCC records to EiBi entries', () => {
     expect(stats).toMatchObject({ matched: 1, ambiguous: 0 });
     expect(d.entries[0]).toMatchObject({ powerKw: 250, azimuthDeg: 114, antennaCode: 216, antennaDesignKhz: 4500, technicalSource: 'hfcc', sources: ['eibi', 'hfcc'] });
     expect(d.antennas).toEqual({ 216: 'AHR(S)4/4/0.5' });
+    expect(d.entries[0].antennaSlewDeg).toBeUndefined();
+  });
+
+  it('needs the records to overlap at least half of the shorter of entry and records', () => {
+    const sites = new Map([['WOF', hsite('WOF', 'Woofferton', 'G', 52.32, -2.72)]]);
+    // Entry 2000–2100. A record 1958–2400 shares 2 minutes: the end of another broadcast.
+    const edge = dataset([woofferton], [{}]);
+    enrichFromHfcc(edge, { records: [rec({ startMin: 1258, endMin: 1440 })], sites, antennas });
+    expect(edge.entries[0].powerKw).toBeUndefined();
+    // A 2-hour record inside a 24-hour entry is part of the same transmission.
+    const inside = dataset([woofferton], [{ startMin: 0, endMin: 1440 }]);
+    enrichFromHfcc(inside, { records: [rec({ startMin: 780, endMin: 900 })], sites, antennas });
+    expect(inside.entries[0].powerKw).toBe(250);
+    // Hourly records with the same parameters add up.
+    const hourly = dataset([woofferton], [{ startMin: 1140, endMin: 1320 }]);
+    enrichFromHfcc(hourly, { records: [rec({ startMin: 1140, endMin: 1200 }), rec({ startMin: 1200, endMin: 1260 }), rec({ startMin: 1260, endMin: 1320 })], sites, antennas });
+    expect(hourly.entries[0].powerKw).toBe(250);
+  });
+
+  it('copies the slew of a slewed antenna along with its azimuth', () => {
+    const d = dataset([woofferton], [{}]);
+    enrichFromHfcc(d, { records: [rec({ slewDeg: 15 })], sites: new Map([['WOF', hsite('WOF', 'Woofferton', 'G', 52.32, -2.72)]]), antennas });
+    expect(d.entries[0]).toMatchObject({ azimuthDeg: 114, antennaSlewDeg: 15 });
+    expect(decodeSchedule(encodeSchedule(d)).entries[0].antennaSlewDeg).toBe(15);
   });
 
   it('needs the same frequency, overlapping time, a common day and overlapping dates', () => {

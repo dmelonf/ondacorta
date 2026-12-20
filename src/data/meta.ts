@@ -14,8 +14,12 @@ export interface DataMeta {
     seasonEnd?: string;
     sources?: string[];
     entries?: number;
-    /** Transmitter parameters from the HFCC schedule: whether they could be added, and to how many entries. */
-    hfcc?: UpdateStatus & { matched?: number };
+    /**
+     * Transmitter parameters from the HFCC schedule: whether they could be added, and to how many
+     * entries. When the HFCC files could not be used, `retained` entries kept the parameters of
+     * the previously published dataset, which were retrieved at `retainedFrom`.
+     */
+    hfcc?: UpdateStatus & { matched?: number; retained?: number; retainedFrom?: string };
   };
   spaceWeather?: UpdateStatus;
 }

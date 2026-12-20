@@ -21,6 +21,12 @@
  * Everything else is treated as a different transmitter on the same channel: hobby sites tens of
  * kilometres apart in the Netherlands, or broadcasters sharing a frequency on different continents.
  *
+ * Time. The records with the same parameters must overlap the entry for at least half of the
+ * shorter of the two (the entry, or those records together): one lies mostly within the other,
+ * as when EiBi joins hours that HFCC lists one by one, or HFCC registers only part of a long
+ * entry. A few minutes in common at the edges (the end of one broadcast and the start of the
+ * next on the same frequency, with times rounded differently) are not the same transmission.
+ *
  * Several records. When several HFCC records match one entry with different parameters (an
  * entry spanning hours in which the azimuth changes, for instance), the record that overlaps the
  * entry longest is used; when two overlap equally, the entry is left without parameters. The two
@@ -54,10 +60,13 @@ export const SAME_SITE_KM = 30;
 export const SAME_CITY_KM = 150;
 export const SHARED_MIN_ENTRIES = 5;
 export const SHARED_MIN_FRACTION = 0.8;
+/** Least time in common, as a fraction of the shorter of the entry and the matching records. */
+export const MIN_OVERLAP_FRACTION = 0.5;
 /** Largest approximation radius of a country-level EiBi site that can still be matched (as in the ranking). */
 export const MAX_COUNTRY_RADIUS_KM = 500;
 
 const MIN_PER_DAY = 1440;
+const duration = (start: number, end: number) => (end > start ? end - start : end + MIN_PER_DAY - start);
 
 function spans(start: number, end: number): [number, number][] {
   return end > start ? [[start, end]] : [[start, MIN_PER_DAY], [0, end]];
@@ -93,11 +102,63 @@ function entryDays(e: ScheduleEntry): Set<number> {
 /** Records grouped by the parameters they give; bidirectional azimuths are taken modulo 180°. */
 function parameterKey(r: HfccRecord): string {
   const az = antennaPatternForCode(r.antennaCode) === 'bidirectional' ? r.azimuthDeg % 180 : r.azimuthDeg;
-  return [r.site, r.powerKw, az, r.antennaCode, r.designKhz ?? ''].join('|');
+  return [r.site, r.powerKw, az, r.slewDeg, r.antennaCode, r.designKhz ?? ''].join('|');
+}
+
+/** A candidate correspondence between an EiBi site and an HFCC site that share transmissions. */
+export interface SitePair {
+  siteId: number;
+  code: string;
+  km: number;
+  sameCountry: boolean;
+  /** EiBi entries of the site with a coinciding HFCC record from this HFCC site, and all EiBi entries of the site. */
+  shared: number;
+  entries: number;
+  /** The rule that accepts the pair, or null when it is rejected. */
+  rule: 'same-site' | 'same-city' | 'shared' | 'country-site' | null;
 }
 
 /**
- * Write HFCC parameters into the matching entries (powerKw, azimuthDeg, antennaCode,
+ * Every pair of EiBi and HFCC sites with at least one coinciding transmission (same frequency at
+ * overlapping times), with the rule of the crosswalk that accepts it, if any (see the module
+ * comment).
+ */
+export function siteCrosswalk(
+  data: ScheduleData,
+  onAir: (e: ScheduleEntry) => HfccRecord[],
+  hfccSites: Map<string, HfccSite>,
+): SitePair[] {
+  const shared = new Map<string, number>(); // "siteId|code" -> entries with a coinciding record
+  const entriesAtSite = new Map<number, number>();
+  for (const e of data.entries) {
+    if (!usableSite(data.sites[e.siteId])) continue;
+    entriesAtSite.set(e.siteId, (entriesAtSite.get(e.siteId) ?? 0) + 1);
+    for (const code of new Set(onAir(e).map((r) => r.site))) {
+      const k = `${e.siteId}|${code}`;
+      shared.set(k, (shared.get(k) ?? 0) + 1);
+    }
+  }
+  const out: SitePair[] = [];
+  for (const [k, n] of shared) {
+    const [id, code] = k.split('|');
+    const es = data.sites[Number(id)];
+    const hs = hfccSites.get(code)!;
+    const km = distanceKm(es, hs);
+    const sameCountry = hs.adm === es.country;
+    const entries = entriesAtSite.get(es.id)!;
+    let rule: SitePair['rule'] = null;
+    if (es.precision === 'country') {
+      if (sameCountry && km <= (es.radiusKm ?? 0) + SAME_SITE_KM) rule = 'country-site';
+    } else if (km <= SAME_SITE_KM) rule = 'same-site';
+    else if (sameCountry && km <= SAME_CITY_KM && sharePlaceWord(es.name, hs.name)) rule = 'same-city';
+    else if (sameCountry && n >= SHARED_MIN_ENTRIES && n / entries >= SHARED_MIN_FRACTION) rule = 'shared';
+    out.push({ siteId: es.id, code, km, sameCountry, shared: n, entries, rule });
+  }
+  return out;
+}
+
+/**
+ * Write HFCC parameters into the matching entries (powerKw, azimuthDeg, antennaSlewDeg, antennaCode,
  * antennaDesignKhz, technicalSource "hfcc", and "hfcc" in sources) and the designations of the
  * antenna codes used into data.antennas. Entries that already have parameters are left alone.
  */
@@ -113,31 +174,7 @@ export function enrichFromHfcc(data: ScheduleData, hfcc: HfccData): HfccMatchSta
     (byKhz.get(e.khz) ?? []).filter((r) => overlapMinutes(e.startMin, e.endMin, r.startMin, r.endMin) > 0);
 
   // --- Site crosswalk ------------------------------------------------------------------------
-  const shared = new Map<string, number>(); // "siteId|code" -> entries with a coinciding record
-  const entriesAtSite = new Map<number, number>();
-  for (const e of data.entries) {
-    if (!usableSite(data.sites[e.siteId])) continue;
-    entriesAtSite.set(e.siteId, (entriesAtSite.get(e.siteId) ?? 0) + 1);
-    for (const code of new Set(onAir(e).map((r) => r.site))) {
-      const k = `${e.siteId}|${code}`;
-      shared.set(k, (shared.get(k) ?? 0) + 1);
-    }
-  }
-  const pairs = new Set<string>();
-  for (const [k, n] of shared) {
-    const [id, code] = k.split('|');
-    const es = data.sites[Number(id)];
-    const hs = hfcc.sites.get(code)!;
-    const km = distanceKm(es, hs);
-    const sameCountry = hs.adm === es.country;
-    const accepted =
-      es.precision === 'country'
-        ? sameCountry && km <= (es.radiusKm ?? 0) + SAME_SITE_KM
-        : km <= SAME_SITE_KM ||
-          (sameCountry && km <= SAME_CITY_KM && sharePlaceWord(es.name, hs.name)) ||
-          (sameCountry && n >= SHARED_MIN_ENTRIES && n / entriesAtSite.get(es.id)! >= SHARED_MIN_FRACTION);
-    if (accepted) pairs.add(k);
-  }
+  const pairs = new Set(siteCrosswalk(data, onAir, hfcc.sites).filter((p) => p.rule).map((p) => `${p.siteId}|${p.code}`));
 
   // --- Entries -------------------------------------------------------------------------------
   const stats: HfccMatchStats = { matched: 0, ambiguous: 0, sitePairs: pairs.size };
@@ -156,14 +193,19 @@ export function enrichFromHfcc(data: ScheduleData, hfcc: HfccData): HfccMatchSta
         r.validTo >= from,
     );
     if (!candidates.length) continue;
-    const groups = new Map<string, { record: HfccRecord; minutes: number }>();
+    const groups = new Map<string, { record: HfccRecord; minutes: number; recordMinutes: number }>();
     for (const r of candidates) {
       const k = parameterKey(r);
-      const g = groups.get(k) ?? { record: r, minutes: 0 };
+      const g = groups.get(k) ?? { record: r, minutes: 0, recordMinutes: 0 };
       g.minutes += overlapMinutes(e.startMin, e.endMin, r.startMin, r.endMin);
+      g.recordMinutes += duration(r.startMin, r.endMin);
       groups.set(k, g);
     }
-    const ranked = [...groups.values()].sort((a, b) => b.minutes - a.minutes);
+    const entryMinutes = duration(e.startMin, e.endMin);
+    const ranked = [...groups.values()]
+      .filter((g) => g.minutes >= MIN_OVERLAP_FRACTION * Math.min(entryMinutes, g.recordMinutes))
+      .sort((a, b) => b.minutes - a.minutes);
+    if (!ranked.length) continue;
     if (ranked.length > 1 && ranked[0].minutes === ranked[1].minutes) {
       stats.ambiguous++;
       continue;
@@ -173,7 +215,11 @@ export function enrichFromHfcc(data: ScheduleData, hfcc: HfccData): HfccMatchSta
     e.powerKw = r.powerKw;
     // Azimuth 0 is what the format asks for with non-directional antennas, so it is kept only
     // where the antenna type says the beam has a direction and the value is not that default.
-    if (pattern !== 'non-directional' && r.azimuthDeg > 0) e.azimuthDeg = r.azimuthDeg;
+    if (pattern !== 'non-directional' && r.azimuthDeg > 0) {
+      e.azimuthDeg = r.azimuthDeg;
+      // The slew says where the beam points relative to the antenna, which matters only with a beam azimuth.
+      if (r.slewDeg !== 0) e.antennaSlewDeg = r.slewDeg;
+    }
     if (hfcc.antennas.has(r.antennaCode)) {
       e.antennaCode = r.antennaCode;
       usedAntennas.add(r.antennaCode);

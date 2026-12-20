@@ -36,6 +36,7 @@ type EntryTuple = [
   (number | null)?, // antennaCode
   (number | null)?, // antennaDesignKhz
   (string | null)?, // technicalSource
+  (number | null)?, // antennaSlewDeg
 ];
 
 type SiteTuple = [string, string, string, number, number, 0 | 1 | 2, (number | null)?];
@@ -90,8 +91,9 @@ export function encodeSchedule(d: ScheduleData): ScheduleFile {
         e.powerKw ?? null,
         e.azimuthDeg ?? null,
       ];
-      if (e.antennaCode !== undefined || e.antennaDesignKhz !== undefined || e.technicalSource !== undefined)
+      if (e.antennaCode !== undefined || e.antennaDesignKhz !== undefined || e.technicalSource !== undefined || e.antennaSlewDeg !== undefined)
         t.push(e.antennaCode ?? null, e.antennaDesignKhz ?? null, e.technicalSource ?? null);
+      if (e.antennaSlewDeg !== undefined) t.push(e.antennaSlewDeg);
       return t;
     }),
   };
@@ -130,6 +132,7 @@ export function decodeSchedule(f: ScheduleFile): ScheduleData {
     if (typeof t[16] === 'number') e.antennaCode = t[16];
     if (typeof t[17] === 'number') e.antennaDesignKhz = t[17];
     if (typeof t[18] === 'string') e.technicalSource = t[18];
+    if (typeof t[19] === 'number') e.antennaSlewDeg = t[19];
     return e;
   });
   return {

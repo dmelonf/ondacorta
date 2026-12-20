@@ -24,6 +24,8 @@ export interface HfccRecord {
   powerKw: number;
   /** Azimuth of maximum radiation, degrees from true north; the format uses 0 for non-directional antennas. */
   azimuthDeg: number;
+  /** Slew angle (deg, −30…30): azimuth of maximum radiation minus the antenna's physical orientation. */
+  slewDeg: number;
   /** ITU reference antenna code (reference table antenna.txt). */
   antennaCode: number;
   /** Frequency the antenna is designed for (kHz), or null when it is the operating frequency. */
@@ -91,6 +93,7 @@ export function parseHfccSchedule(text: string): { records: HfccRecord[]; warnin
     const site = col(line, 48, 50);
     const powerKw = Number(col(line, 52, 55));
     const azimuthDeg = Number(col(line, 57, 63) || '0');
+    const slewDeg = Number(col(line, 65, 67) || '0');
     const antennaCode = Number(col(line, 69, 71));
     const days = isoDays(col(line, 73, 79));
     const validFrom = ddmmyy(col(line, 81, 86));
@@ -103,6 +106,7 @@ export function parseHfccSchedule(text: string): { records: HfccRecord[]; warnin
       /^[A-Z0-9-]{1,3}$/.test(site) &&
       Number.isFinite(powerKw) && powerKw > 0 &&
       Number.isFinite(azimuthDeg) && azimuthDeg >= 0 && azimuthDeg < 360 &&
+      Number.isFinite(slewDeg) && Math.abs(slewDeg) <= 30 &&
       Number.isInteger(antennaCode) && antennaCode > 0 &&
       days !== null && validFrom !== null && validTo !== null &&
       Number.isFinite(designKhz);
@@ -117,6 +121,7 @@ export function parseHfccSchedule(text: string): { records: HfccRecord[]; warnin
       site,
       powerKw,
       azimuthDeg,
+      slewDeg,
       antennaCode,
       designKhz: designKhz > 0 && designKhz !== khz ? designKhz : null,
       days: days!,

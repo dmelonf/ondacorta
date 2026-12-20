@@ -103,8 +103,19 @@ Terms and what is and is not taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTI
    - `site.txt` (site code, name, administration, coordinates in degrees and minutes);
    - `antenna.txt` (ITU antenna code and designation, e.g. 216 = AHR(S)4/4/0.5).
 2. **Validate:** at least 500 records, 100 sites and 100 antennas. If the download or the
-   validation fails, the EiBi data is published without HFCC parameters, and
-   `meta.json` records why (`schedule.hfcc`).
+   validation fails, `meta.json` records why (`schedule.hfcc`), and the parameters of the last
+   validated dataset are kept for the entries that still describe the same transmissions
+   (`retainHfccParameters` in `scripts/lib/schedule-update.ts`):
+   - same season, and the previous dataset must carry HFCC parameters;
+   - same station name, site (country, code, name, coordinates to 0.01°), frequency, times,
+     days, validity dates and category. Any change, such as a new frequency or a new time,
+     drops the parameters for that entry: they described a different transmission;
+   - if the previous dataset gave one such transmission two different sets of parameters, none
+     are kept.
+
+   The previous HFCC source entry (with its retrieval date) is kept in `sources`, and
+   `meta.json` records how many entries were kept and from which file (`retained`,
+   `retainedFrom`). A temporary HFCC outage thus loses only the transmissions that changed.
 3. **Pair the sites.** The two sources locate sites independently, and HFCC often uses a city's
    coordinates (HFCC "Kunming" lies 46 km from EiBi's "Kunming-Anning"; "Kashi" 26 km from
    EiBi's site). An HFCC site corresponds to an EiBi site when:
@@ -117,22 +128,41 @@ Terms and what is and is not taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTI
      the radius.
 
    Other coincidences are different transmitters on the same channel. In B26 these include
-   Dutch hobby sites 90–190 km apart, and broadcasters on different continents. 96 site pairs
-   are accepted.
+   Dutch hobby sites 90–190 km apart, and broadcasters on different continents. 96 of 1,015
+   candidate pairs are accepted: 80 within 30 km, 9 by place name, 4 by shared transmissions and
+   3 for sites known by country.
+
+   **Audit of the accepted pairs (B26).** No EiBi site is paired with more than one HFCC site.
+   The 13 pairs farther apart than 30 km were checked one by one:
+   - **Baoji-Sifangshan ↔ Baoji, 331 km** (shared transmissions, 34 of 34). The match is right
+     and EiBi's location is wrong: EiBi gives 37.45° N 107.68° E, about 330 km north of Baoji;
+     HFCC's site lies at 34.50° N 107.17° E, near the city. 37.45 is probably a
+     typing error for 34.45. The propagation still uses EiBi's coordinates.
+   - **Hezuo ↔ Lanzhou, 145 km** (6 of 6). The Gannan Tibetan service (3990 and 5970 kHz,
+     10 and 50 kW, quadrant antenna); HFCC names the site after the provincial capital.
+   - Jinhua 116 km, Urumqi 79 and 48 km, Hohhot/Huhhot (a spelling variant) 54 and 50 km, and
+     sites in Tajikistan, Guiyang, Kunming, Beijing, Shijiazhuang, Lhasa and Bengaluru: the
+     names agree, and HFCC uses the city's coordinates.
 4. **Match the entries:** same frequency, overlapping time, a common day, overlapping validity
-   dates, and paired sites. When several records with different parameters match, the one that
-   overlaps the entry longest is used. If two overlap equally, the entry gets no parameters
+   dates, and paired sites. The time overlap must cover at least half of the shorter of the
+   entry and the matching records (records with the same parameters summed, so that hourly
+   HFCC records still match a long EiBi entry). An entry that only touches a record at its edge
+   is a different transmission or a schedule change: in B26, 2–5 minute coincidences on
+   7260 and 9960 kHz (Vanuatu), 9470 kHz (Xinjiang) and 9490 kHz (Bible Voice), 7 entries in
+   all, which earlier received parameters. When several records with different parameters
+   match, the one that overlaps the entry longest is used. If two overlap equally, the entry gets no parameters
    (28 entries in B26). The two records of a bidirectional curtain (azimuths 180° apart) count
    as one. The broadcaster codes are not compared: HFCC lists the organisation that files the
    requirement (USAGM for VOA, CNR for provincial Chinese services, the site operator for leased
    airtime), so they often differ from EiBi's station names without the match being wrong.
 5. **Copy** to the entry: `powerKw`, `azimuthDeg` (only for antennas with a direction, and not
-   0, which the format uses for "non-directional"), `antennaCode`, `antennaDesignKhz` (when the
-   antenna is designed for another frequency), `technicalSource: "hfcc"`, and `hfcc` in
-   `sources`. The designations of the antenna codes used go into the file's `antennas` table.
+   0, which the format uses for "non-directional"), `antennaSlewDeg` (the slew, columns 65–67:
+   azimuth of maximum radiation minus the antenna's physical orientation, when non-zero and the
+   azimuth is kept; 286 entries in B26), `antennaCode`, `antennaDesignKhz` (when the antenna is
+   designed for another frequency), `technicalSource: "hfcc"`, and `hfcc` in `sources`. The designations of the antenna codes used go into the file's `antennas` table.
 
-B26 (HFCC file of 18 Dec 2026, EiBi of 20 Dec): 2,916 of 7,723 entries get parameters, 2,769 of
-them broadcasts (54 % of the 5,088 broadcasts). Most unmatched broadcasts are not in the HFCC
+B26 (HFCC file of 18 Dec 2026, EiBi of 20 Dec): 2,909 of 7,723 entries get parameters, 2,806 of
+them AM broadcasts (54 % of 5,224). Most unmatched broadcasts are not in the HFCC
 schedule at all:
 - 1,620 Sound of Hope entries (Taiwan);
 - North Korea, Cuba, Vietnam and Brazil;

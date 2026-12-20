@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidateSeasons, updateSchedule, type HfccLimits, type ValidationLimits } from '../scripts/lib/schedule-update';
+import { candidateSeasons, HFCC_SOURCE, updateSchedule, type HfccLimits, type ValidationLimits } from '../scripts/lib/schedule-update';
 import type { DataMeta } from '../src/data/meta';
 import { CSV, README } from './fixtures/eibi-fixture';
 
@@ -115,5 +115,40 @@ describe('schedule database update', () => {
     });
     expect(incomplete.hfcc).toMatchObject({ error: expect.stringMatching(/incomplete/) });
     expect(incomplete.data!.sources.map((s) => s.id)).toEqual(['eibi']);
+  });
+
+  it('keeps the last validated HFCC parameters for the same transmissions when the HFCC file cannot be used', async () => {
+    const opts = { load: async () => ({ csv: CSV, readme: README }), meta: previous, limits: SMALL, hfccLimits: SMALL_HFCC };
+    // A previously published dataset in which HFCC gave the parameters of two entries.
+    const prev = (await updateSchedule({ ...opts, now: new Date('2026-12-01T05:00:00Z') })).data!;
+    const hfccSource = { ...HFCC_SOURCE, version: 'B26, processed 30-nov-2026', retrievedAt: '2026-12-01T05:00:00.000Z' };
+    prev.sources = [...prev.sources, hfccSource];
+    prev.antennas = { 216: 'AHR(S)4/4/0.5' };
+    Object.assign(prev.entries[0], { powerKw: 250, azimuthDeg: 114, antennaSlewDeg: 15, antennaCode: 216, technicalSource: 'hfcc', sources: ['eibi', 'hfcc'] });
+    Object.assign(prev.entries[1], { powerKw: 100, technicalSource: 'hfcc', sources: ['eibi', 'hfcc'] });
+    const r = await updateSchedule({
+      ...opts,
+      now: new Date('2026-12-18T05:00:00Z'),
+      previous: prev,
+      load: async () => ({ csv: CSV, readme: README }),
+      loadHfcc: async () => {
+        throw new Error('HTTP 503');
+      },
+    });
+    const d = r.data!;
+    expect(d.entries[0]).toMatchObject({ powerKw: 250, azimuthDeg: 114, antennaSlewDeg: 15, antennaCode: 216, technicalSource: 'hfcc', sources: ['eibi', 'hfcc'] });
+    expect(d.antennas).toEqual({ 216: 'AHR(S)4/4/0.5' });
+    expect(d.sources.find((s) => s.id === 'hfcc')).toEqual(hfccSource);
+    expect(r.hfcc).toEqual({ error: 'HTTP 503', retained: { entries: 2, retrievedAt: '2026-12-01T05:00:00.000Z' } });
+    expect(r.meta.schedule!.hfcc).toMatchObject({ status: 'failed', retained: 2, retainedFrom: '2026-12-01T05:00:00.000Z' });
+
+    // Another season's parameters, or a changed transmission, are not carried over.
+    const otherSeason = { ...prev, season: { ...prev.season, code: 'A26' } };
+    const r2 = await updateSchedule({ ...opts, now: new Date('2026-12-18T05:00:00Z'), previous: otherSeason, loadHfcc: async () => { throw new Error('x'); } });
+    expect(r2.data!.entries.some((e) => e.technicalSource)).toBe(false);
+    const moved = { ...prev, entries: prev.entries.map((e, i) => (i === 0 ? { ...e, khz: e.khz + 5 } : e)) };
+    const r3 = await updateSchedule({ ...opts, now: new Date('2026-12-18T05:00:00Z'), previous: moved, loadHfcc: async () => { throw new Error('x'); } });
+    expect(r3.data!.entries[0].technicalSource).toBeUndefined();
+    expect(r3.data!.entries[1]).toMatchObject({ powerKw: 100, technicalSource: 'hfcc' });
   });
 });

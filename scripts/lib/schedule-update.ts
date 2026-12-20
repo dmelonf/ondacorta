@@ -6,8 +6,9 @@
  * (status 'failed', lastError) while preserving the last successful update time.
  *
  * The HFCC schedule only adds transmitter parameters to EiBi entries. If it cannot be downloaded
- * or does not validate, the EiBi dataset is published without them and meta.schedule.hfcc records
- * why.
+ * or does not validate, the parameters of the previously published dataset (the last ones that
+ * did validate) are kept for the entries that are still the same transmission, and
+ * meta.schedule.hfcc records why and how many were kept.
  */
 import { buildFromEibi, type BuildStats } from '../../src/data/build';
 import { enrichFromHfcc, type HfccMatchStats } from '../../src/data/hfcc-match';
@@ -15,7 +16,7 @@ import { parseHfccAntennas, parseHfccSchedule, parseHfccSites } from '../../src/
 import type { DataMeta } from '../../src/data/meta';
 import { nextSeason, seasonByCode, seasonForDate, type Season } from '../../src/data/season';
 import { parseEibiCsv, parseEibiReadme } from '../../src/data/sources/eibi';
-import type { ScheduleData } from '../../src/data/types';
+import type { ScheduleData, ScheduleEntry } from '../../src/data/types';
 
 export interface SeasonFiles {
   csv: string;
@@ -55,6 +56,8 @@ export interface ScheduleUpdateOptions {
   /** Loads the HFCC files of a season; without it, no transmitter parameters are added. */
   loadHfcc?: (season: Season) => Promise<HfccFiles>;
   meta: DataMeta;
+  /** The currently published dataset, whose HFCC parameters are kept if the HFCC files cannot be used. */
+  previous?: ScheduleData;
   countryCenters?: Record<string, [number, number]>;
   limits?: ValidationLimits;
   hfccLimits?: HfccLimits;
@@ -64,8 +67,11 @@ export interface ScheduleUpdateResult {
   /** The new dataset, or undefined if every candidate season failed. */
   data?: ScheduleData;
   stats?: BuildStats;
-  /** Outcome of adding HFCC parameters, when attempted: match statistics or the reason it failed. */
-  hfcc?: { stats: HfccMatchStats } | { error: string };
+  /**
+   * Outcome of adding HFCC parameters, when attempted: match statistics, or the reason it failed
+   * and the parameters kept from the previous dataset.
+   */
+  hfcc?: { stats: HfccMatchStats } | { error: string; retained?: { entries: number; retrievedAt: string } };
   meta: DataMeta;
   warnings: string[];
   errors: string[];
@@ -120,6 +126,62 @@ export function addHfccParameters(
   return stats;
 }
 
+/** What identifies a transmission across two builds of the schedule: station, site, frequency, times, days and dates. */
+function transmissionKey(d: ScheduleData, e: ScheduleEntry): string {
+  const site = d.sites[e.siteId];
+  const where = site ? [site.country, site.code, site.name, site.lat.toFixed(2), site.lon.toFixed(2)].join('/') : '?';
+  return [d.stations[e.stationId]?.name, where, e.khz, e.startMin, e.endMin, e.days, e.validFrom, e.validTo, e.category].join('|');
+}
+
+/**
+ * Copy the HFCC parameters of the previously published dataset of the same season into the
+ * entries of `data` that are the same transmission (transmissionKey) and have none, and add the
+ * previous HFCC source with its own retrieval time. A transmission that the previous dataset lists
+ * more than once with different parameters is left without. Returns null when the previous
+ * dataset has no HFCC parameters for this season.
+ */
+export function retainHfccParameters(
+  data: ScheduleData,
+  previous: ScheduleData,
+): { entries: number; retrievedAt: string } | null {
+  const source = previous.sources.find((s) => s.id === HFCC_SOURCE.id);
+  if (!source || previous.season.code !== data.season.code) return null;
+  const params = (e: ScheduleEntry) =>
+    JSON.stringify([e.powerKw, e.azimuthDeg, e.antennaSlewDeg, e.antennaCode, e.antennaDesignKhz]);
+  const byKey = new Map<string, ScheduleEntry | null>();
+  for (const e of previous.entries) {
+    if (e.technicalSource !== HFCC_SOURCE.id) continue;
+    const k = transmissionKey(previous, e);
+    const seen = byKey.get(k);
+    byKey.set(k, seen === undefined ? e : seen && params(seen) === params(e) ? seen : null);
+  }
+  let entries = 0;
+  const codes = new Set<number>();
+  for (const e of data.entries) {
+    if (e.powerKw !== undefined || e.azimuthDeg !== undefined || e.antennaCode !== undefined) continue;
+    const p = byKey.get(transmissionKey(data, e));
+    if (!p) continue;
+    if (p.powerKw !== undefined) e.powerKw = p.powerKw;
+    if (p.azimuthDeg !== undefined) e.azimuthDeg = p.azimuthDeg;
+    if (p.antennaSlewDeg !== undefined) e.antennaSlewDeg = p.antennaSlewDeg;
+    if (p.antennaCode !== undefined && previous.antennas?.[p.antennaCode]) {
+      e.antennaCode = p.antennaCode;
+      codes.add(p.antennaCode);
+    }
+    if (p.antennaDesignKhz !== undefined) e.antennaDesignKhz = p.antennaDesignKhz;
+    e.technicalSource = HFCC_SOURCE.id;
+    if (!e.sources.includes(HFCC_SOURCE.id)) e.sources = [...e.sources, HFCC_SOURCE.id];
+    entries++;
+  }
+  if (!entries) return null;
+  if (codes.size) {
+    data.antennas = { ...(data.antennas ?? {}) };
+    for (const c of [...codes].sort((a, b) => a - b)) data.antennas[c] = previous.antennas![c];
+  }
+  data.sources = [...data.sources, source];
+  return { entries, retrievedAt: source.retrievedAt };
+}
+
 export function validateAndBuild(
   files: SeasonFiles,
   season: Season,
@@ -163,8 +225,14 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
           hfccMeta = { status: 'ok', updatedAt: retrievedAt, lastAttempt: retrievedAt, matched: hfccStats.matched };
         } catch (err) {
           const message = (err as Error).message;
-          hfcc = { error: message };
-          hfccMeta = { status: 'failed', lastAttempt: retrievedAt, lastError: message };
+          const retained = opts.previous ? retainHfccParameters(data, opts.previous) : null;
+          hfcc = { error: message, ...(retained ? { retained } : {}) };
+          hfccMeta = {
+            status: 'failed',
+            lastAttempt: retrievedAt,
+            lastError: message,
+            ...(retained ? { retained: retained.entries, retainedFrom: retained.retrievedAt } : {}),
+          };
         }
       }
       return {

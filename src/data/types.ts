@@ -87,6 +87,8 @@ export interface ScheduleEntry {
   antennaCode?: number;
   /** Frequency the antenna is designed for (kHz), when it differs from the operating frequency. */
   antennaDesignKhz?: number;
+  /** Slew of a slewed antenna (deg, clockwise): azimuthDeg minus the antenna's physical orientation. */
+  antennaSlewDeg?: number;
   /** Id of the source of powerKw, azimuthDeg and the antenna, e.g. "hfcc". */
   technicalSource?: string;
   /** Notes about conflicting values between sources (for the details view). */
