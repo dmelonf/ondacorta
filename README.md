@@ -13,7 +13,7 @@ are in English.
 - **Hosting:** a static site for GitHub Pages. No backend, accounts, cookies, analytics or
   third-party requests at run time.
 
-> **Status:** private development version. Not deployed. Search-engine indexing is disabled
+> **Live at <https://dmelonf.github.io/ondacorta/>.** Search-engine indexing is disabled
 > (see [Publishing](#publishing)).
 
 ## Quick start
@@ -111,19 +111,22 @@ public/                static data served with the site
 
 ## Publishing
 
-Publishing is **opt-in** and has not been done. When approved:
+The site is served by GitHub Pages from its own repository, `dmelonf/ondacorta`, at
+<https://dmelonf.github.io/ondacorta/>. One workflow, `.github/workflows/data-and-pages.yml`,
+does everything. Its two outward-facing jobs are switched on by repository variables
+(Settings → Secrets and variables → Actions → Variables), and both are on:
 
-1. Create a **new, dedicated** GitHub repository (here `ondacorta`) and push this repository
-   to it. Do not use the personal-site repository.
-2. In the new repository:
-   - Settings → Pages → Source: **GitHub Actions**;
-   - Settings → Secrets and variables → Actions → Variables:
-     - `PAGES_ENABLED = true` to deploy on every push to `main`;
-     - `DATA_UPDATES_ENABLED = true` to refresh EiBi and NOAA data daily.
+- `PAGES_ENABLED = true`: type-check, test, build and deploy on every push to `main`.
+  Settings → Pages → Source is set to **GitHub Actions**.
+- `DATA_UPDATES_ENABLED = true`: refresh EiBi and NOAA data daily at 05:23 UTC, commit only
+  the changed files in `public/data/`, then build and deploy in the same run.
 
-     The workflow commits only changed files in `public/data/`.
-3. The site will be at `https://<user>.github.io/<repository>/`, here
-   `https://dmelonf.github.io/ondacorta/`.
+Without the variables the workflow only type-checks, tests and builds.
+
+To publish a copy elsewhere, push to a new, dedicated repository (not a personal-site
+repository), set the Pages source and the two variables there. The site is then at
+`https://<user>.github.io/<repository>/`. The base path follows the repository name, so no
+code change is needed.
 
 **Search engines.** A project site cannot set the domain's `robots.txt`, because that belongs
 to the user site. Every page therefore carries
