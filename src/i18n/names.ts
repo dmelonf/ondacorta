@@ -23,7 +23,7 @@ const LANG_ES: Record<string, string> = {
   LAO: 'Lao', TAG: 'Tagalo', CR: 'Criollo haitiano', SR: 'Serbio', SUD: 'Árabe sudanés',
   GR: 'Griego', SEF: 'Judeoespañol', NO: 'Noruego', KHA: 'Tibetano kham', HU: 'Húngaro',
   ML: 'Malayo', KNK: 'Kinyarwanda y kirundi', BU: 'Búlgaro', KG: 'Kirguís', SHA: 'Shan',
-  BSL: 'Bislama', CZ: 'Checo', Ros: 'Rosario', AMD: 'Tibetano amdo', SI: 'Cingalés', HR: 'Croata',
+  BSL: 'Bislama', CZ: 'Checo', Ros: 'Rezo del rosario (idioma no indicado)', AMD: 'Tibetano amdo', SI: 'Cingalés', HR: 'Croata',
   KNU: 'Kanuri', TL: 'Tai lue', LIS: 'Lisu', LAH: 'Lahu', MAN: 'Mandinga', JV: 'Javanés',
   FU: 'Fula', KA: 'Karen', AFG: 'Pastún y darí', ARO: 'Arrumano', BM: 'Bambara', MSY: 'Malgache',
   TN: 'Tai nüa', KC: 'Kachin', AR: 'Armenio', HUI: 'Chino huizhou', MON: 'Mon', RAK: 'Rakhine',
