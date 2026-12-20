@@ -9,8 +9,13 @@ import {
   inferAntenna,
   powerFor,
   rangeSigmaDb,
+  SIBLING_POWER_SIGMA_DB,
+  siblingPowerIndex,
+  voacapTxGain,
   type TransmissionContext,
 } from '../src/propagation/antenna';
+import { txPattern } from '../src/propagation/tx-gain';
+import { ALL_TX_MODEL_PIECES, TX_MODEL_PIECES } from '../src/propagation/model-pieces';
 import { sitePowersFromName } from '../src/data/site-power';
 
 const nauen = { lat: 52.65, lon: 12.91 };
@@ -74,6 +79,35 @@ describe('antennas documented by the schedule (ITU antenna codes)', () => {
     expect(antennaGainToward(a, 270)).toBe(BIDIRECTIONAL_GAIN_DBI);
     expect(antennaGainToward(a, 100)).toBeCloseTo(antennaGainToward(a, 280), 9);
     expect(antennaGainToward(a, 0)).toBe(BIDIRECTIONAL_GAIN_DBI + DIRECTIONAL_FLOOR_DB);
+  });
+
+  it("uses the documented antenna's own pattern at the operating frequency, inside VOACAP", () => {
+    const a = inferAntenna(
+      ctx({ azimuthDeg: 114, antennaCode: 216, antennaDesignation: 'AHR(S)4/4/0.5', antennaSlewDeg: 10, freqMHz: 9.65, target: 'Eu' }),
+    );
+    const p = txPattern({ designation: 'AHR(S)4/4/0.5', azimuthDeg: 114, slewDeg: 10 }, 9.65)!;
+    expect(a).toMatchObject({ kind: 'directional', azimuthDeg: 114, basis: 'source', gainDbi: p.maxGainDbi, maxElevationDeg: p.maxElevationDeg });
+    expect(a.pattern).toEqual({ designation: 'AHR(S)4/4/0.5', azimuthDeg: 114, slewDeg: 10, freqMHz: 9.65 });
+    // The generic beam shape is not used alongside the pattern.
+    expect(a.beamwidthDeg).toBeUndefined();
+    expect(antennaGainToward(a, 114)).toBeCloseTo(p.maxGainDbi, 1);
+    expect(voacapTxGain(a)?.key).toBe(p.key);
+  });
+
+  it('averages a documented non-directional pattern over azimuth', () => {
+    const a = inferAntenna(ctx({ azimuthDeg: 0, antennaCode: 930, antennaDesignation: 'HQ1/0.3', freqMHz: 6.1, target: 'SAm' }));
+    expect(a.kind).toBe('omni');
+    expect(a.pattern).toEqual({ designation: 'HQ1/0.3', freqMHz: 6.1 });
+    expect(antennaGainToward(a, 0)).toBe(antennaGainToward(a, 200));
+  });
+
+  it('keeps the generic, assumed model when the antenna type is not modelled or not documented', () => {
+    const undocumented = inferAntenna(ctx({ azimuthDeg: 114, freqMHz: 9.65 }));
+    expect(undocumented.pattern).toBeUndefined();
+    expect(voacapTxGain(undocumented)).toBeNull();
+    const unmodelled = inferAntenna(ctx({ azimuthDeg: 114, antennaCode: 216, antennaDesignation: 'ZZZ', freqMHz: 9.65 }));
+    expect(unmodelled).toMatchObject({ gainDbi: DIRECTIONAL_GAIN_DBI, beamwidthDeg: expect.any(Number) });
+    expect(unmodelled.pattern).toBeUndefined();
   });
 
   it('infers the direction as usual when a documented directional antenna has no azimuth', () => {
@@ -144,6 +178,47 @@ describe('power assumptions', () => {
     expect(powerFor(ctx({ sitePowers }), omni).source).toBe('class-prior');
   });
 
+  it("borrows the broadcaster's documented powers at the same site, as an assumption with an uncertainty", () => {
+    const omni = inferAntenna(ctx({}));
+    const p = powerFor(ctx({ siblingPowersKw: [250, 100, 250] }), omni);
+    expect(p).toEqual({
+      kw: 250,
+      assumed: true,
+      sigmaDb: Math.max(SIBLING_POWER_SIGMA_DB, rangeSigmaDb(100, 250)),
+      source: 'same-broadcaster-site',
+      documentedKw: [100, 250, 250],
+    });
+    // Agreeing values: the measured error of the rule.
+    expect(powerFor(ctx({ siblingPowersKw: [100, 100], siblingPowerSigmaDb: 1.7 }), omni).sigmaDb).toBe(1.7);
+    // Directly documented values come first.
+    expect(powerFor(ctx({ powerKw: 50, siblingPowersKw: [250] }), omni).source).toBe('schedule');
+    expect(powerFor(ctx({ sitePowers: [{ kw: [300] }], siblingPowersKw: [250] }), omni).source).toBe('site-name');
+  });
+
+  it("collects only documented powers of the broadcaster's other transmissions from the site", () => {
+    const e = (id: number, stationId: number, siteId: number, powerKw?: number, technicalSource?: string) => ({
+      id,
+      stationId,
+      siteId,
+      ...(powerKw !== undefined ? { powerKw } : {}),
+      ...(technicalSource ? { technicalSource } : {}),
+    });
+    const ix = siblingPowerIndex([
+      e(0, 1, 5, 250, 'hfcc'),
+      e(1, 1, 5, 100, 'hfcc'),
+      e(2, 1, 5),
+      e(3, 1, 5, 500), // a power without a technical source is not documented
+      e(4, 2, 5, 300, 'hfcc'), // another broadcaster
+      e(5, 1, 6, 300, 'hfcc'), // another site
+    ]);
+    expect(ix.powersFor(1, 5, 2).sort()).toEqual([100, 250]);
+    expect(ix.powersFor(1, 5, 0)).toEqual([100]);
+    expect(ix.looRmsDb).toBeNull();
+    // With enough groups the rule's leave-one-out error is measured: here 3 dB (a factor of 2).
+    const many = Array.from({ length: 20 }, (_, g) => [e(2 * g, g, 0, 100, 'hfcc'), e(2 * g + 1, g, 0, 200, 'hfcc')]).flat();
+    expect(siblingPowerIndex(many).looRmsDb).toBeCloseTo(10 * Math.log10(2), 9);
+  });
+
   it('describes an unknown power as a range by kind of service', () => {
     const omni = inferAntenna(ctx({}));
     expect(powerFor(ctx({}), omni)).toEqual({ kw: 10, assumed: true, sigmaDb: 10, source: 'class-prior', powerClass: 'regional' });
@@ -159,5 +234,43 @@ describe('power assumptions', () => {
     // 300 kW international sites both do this, so the regional range applies.
     const omni = inferAntenna(ctx({ homeCountry: 'ROU' }));
     expect(powerFor(ctx({ homeCountry: 'ROU' }), omni).powerClass).toBe('regional');
+  });
+});
+
+describe('separable pieces of the transmitter model', () => {
+  const curtain = ctx({ azimuthDeg: 114, antennaCode: 216, antennaDesignation: 'AHR(S)4/4/0.5', freqMHz: 9.65, target: 'Eu' });
+  const quadrant = ctx({ azimuthDeg: 0, antennaCode: 930, antennaDesignation: 'HQ1/0.3', freqMHz: 6.1 });
+  const withPieces = <T>(off: Partial<typeof TX_MODEL_PIECES>, f: () => T): T => {
+    Object.assign(TX_MODEL_PIECES, off);
+    try {
+      return f();
+    } finally {
+      Object.assign(TX_MODEL_PIECES, ALL_TX_MODEL_PIECES);
+    }
+  };
+
+  it('are all on in the app', () => {
+    expect(Object.values(TX_MODEL_PIECES).every(Boolean)).toBe(true);
+  });
+
+  it('can each be switched off on its own', () => {
+    // Patterns off: the generic antenna, as before documented patterns.
+    expect(withPieces({ documentedPatterns: false }, () => inferAntenna(curtain))).toMatchObject({ gainDbi: DIRECTIONAL_GAIN_DBI, beamwidthDeg: 50 });
+    // Orientation average off: the quadrant is pointed at HFCC's azimuth 0, with no spread.
+    const pointed = withPieces({ orientationAverage: false }, () => inferAntenna(quadrant));
+    expect(pointed.pattern).toMatchObject({ azimuthDeg: 0 });
+    expect(voacapTxGain(pointed)!.sigmaDb(90, 10)).toBe(0);
+    expect(voacapTxGain(inferAntenna(quadrant))!.sigmaDb(90, 10)).toBeGreaterThan(0);
+    // Take-off median off: VOACAP gets the pattern's gain at the median angle.
+    const a = inferAntenna(curtain);
+    const p = txPattern(a.pattern!, a.pattern!.freqMHz)!;
+    const raw = withPieces({ takeoffMedian: false }, () => voacapTxGain(a)!.gainFn(32.5));
+    expect(raw(114, 25)).toBe(p.gainDbi(114, 25));
+    // Screen uncertainty off.
+    expect(withPieces({ screenBackSigma: false }, () => voacapTxGain(a)!.sigmaDb(294, 8))).toBe(0);
+    expect(voacapTxGain(a)!.sigmaDb(294, 8)).toBe(2.9);
+    // Borrowed power off: the class range.
+    const omni = inferAntenna(ctx({}));
+    expect(withPieces({ siblingPower: false }, () => powerFor(ctx({ siblingPowersKw: [250] }), omni).source)).toBe('class-prior');
   });
 });

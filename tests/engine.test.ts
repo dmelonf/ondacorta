@@ -204,6 +204,41 @@ describe('prediction host', () => {
     expect(f.hours.filter((x) => x.onAir)).toHaveLength(1);
   });
 
+  it("runs a documented antenna's pattern inside VOACAP without affecting other transmissions from the site", async () => {
+    // Romania → South America on 9650 kHz: one transmission with HFCC parameters, one without, from
+    // the same site on the same frequency; and a second frequency of the documented broadcaster
+    // without a power of its own.
+    const hfcc = { powerKw: 300, azimuthDeg: 240, antennaCode: 216, technicalSource: 'hfcc' };
+    const base = { khz: 9650, startMin: 22 * 60, endMin: 23 * 60, siteId: 1 };
+    const both = {
+      ...dataset([
+        entry({ id: 0, ...base, stationId: 1, ...hfcc }),
+        entry({ id: 1, ...base, stationId: 0 }),
+        entry({ id: 2, ...base, khz: 11750, stationId: 1 }),
+      ]),
+      antennas: { '216': 'AHR(S)4/4/0.5' },
+    };
+    const alone = dataset([entry({ id: 0, ...base, stationId: 0 })]);
+    const req = { type: 'rank' as const, reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx: MDP, noise: 'residential' as const, includeOther: false };
+    const h = host();
+    h.setInputs(both, sw);
+    const r = await h.rank(req);
+    const est = (id: number, res = r) =>
+      res.programmes.flatMap((p) => [p.best, ...p.alternatives]).find((t) => t.entryId === id)!.estimate!;
+    expect(r.assumptions[0].antenna.pattern).toMatchObject({ designation: 'AHR(S)4/4/0.5', azimuthDeg: 240, freqMHz: 9.65 });
+    expect(r.assumptions[1].antenna.pattern).toBeUndefined();
+    // The undocumented transmission gets exactly what it gets alone.
+    const h2 = host();
+    h2.setInputs(alone, sw);
+    expect(est(1).snrDb).toBe(est(0, await h2.rank(req)).snrDb);
+    expect(est(0).txGainDbi).not.toBe(est(1).txGainDbi);
+    // Rank and forecast use the same antenna.
+    const f = await h.forecast({ type: 'forecast', reqId: 2, entryId: 0, fromMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential' });
+    expect(f.hours[10].snrDb).toBeCloseTo(est(0).snrDb, 6);
+    // The broadcaster's documented power at the site is borrowed, and marked as an assumption.
+    expect(r.assumptions[2].power).toMatchObject({ kw: 300, assumed: true, source: 'same-broadcaster-site', documentedKw: [300] });
+  });
+
   it('runs without space-weather data, using the labelled assumption', async () => {
     const h = host();
     h.setInputs(data, null);

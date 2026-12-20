@@ -15,23 +15,31 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    - by default, only listings that are probably on air and whose transmitter location is
      known (next section). The others are shown on request.
 2. **Propagate** (`src/worker/engine-host.ts`). For each transmitter site, run VOACAP method 30
-   once per site at a reference of 1 kW with an isotropic antenna, for all frequencies on air
-   from that site:
+   at a reference of 1 kW for all frequencies on air from that site:
    - receiver: the user's location;
    - month and hour: the chosen time;
-   - sunspot number: R12 as described below.
+   - sunspot number: R12 as described below;
+   - transmitting antenna: for a transmission whose antenna is documented (HFCC), its own
+     radiation pattern at the operating frequency, so that VOACAP evaluates the gain of each
+     propagation mode at that mode's take-off angle and chooses among modes with it
+     ("Transmitting-antenna patterns" below). Otherwise an isotropic antenna. When several
+     antennas share a site and frequency, each gets its own run.
 
    Paths longer than 15,000 km are also evaluated by the long path.
 3. **Adjust per transmission** (`src/propagation/reception.ts`). The VOACAP link budget is
    linear in dB, so each transmission's value is the reference result plus:
    - `10·log10(P / 1 kW)`;
-   - the transmitting antenna's gain toward the receiver, along the path actually used.
+   - for an undocumented antenna, the generic antenna's gain toward the receiver along the path
+     actually used. This gain does not depend on elevation, so adding it afterwards is the same
+     as running it inside VOACAP (a constant shifts every mode alike; tested in
+     `tests/reception.test.ts`), and the isotropic run is shared by all such transmissions.
 
    The better of short and long path is kept.
 4. **SNR distribution** (`snrDistribution` in `src/propagation/reception.ts`). VOACAP gives the
    monthly-median SNR and its day-to-day deciles, which already include VOACAP's allowance for
    days on which the frequency is above the MUF. The deciles are widened by the uncertainty of an
-   assumed transmitter power (next sections), giving the median SNR, deciles and reliability.
+   assumed transmitter power and by the documented uncertainty of the antenna gain (next
+   sections), giving the median SNR, deciles and reliability.
 5. **Group and rank.** Simultaneous transmissions of the same station in the same language form
    one programme, and its best frequency is shown first. Programmes are sorted by the predicted
    median SNR. **Distance is never a ranking criterion.**
@@ -59,8 +67,12 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    show the prediction for the selected slot's transmitter, as if it were on air.
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
-hour and noise setting. A full ranking of the ~8,000-entry schedule takes about 50–100 ms on
-a laptop.
+hour, noise setting and antenna pattern. On an Apple-silicon laptop, a full ranking of the
+~7,700-entry B26 schedule with HFCC parameters takes 23–90 ms, and the first one after loading
+225 ms, which includes computing the patterns of the documented antennas on air (0.1–1 ms
+each, then cached).
+With the generic antenna for every transmission the same rankings took 10–61 ms. A 24-hour
+forecast takes about 2 ms.
 
 ## On air, and where from: kept apart from reception
 
@@ -106,7 +118,7 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 |---|---|---|
 | `snrDb` | VOACAP's monthly-median SNR in the 5 kHz AM bandwidth, adjusted for power and antenna | Ranking, categories, Datos técnicos |
 | `snrDbHz` | The same in 1 Hz: `snrDb + 37.0` | Datos técnicos |
-| deciles | VOACAP's day-to-day deciles, widened by the power uncertainty | Datos técnicos |
+| deciles | VOACAP's day-to-day deciles, widened by the power and antenna-gain uncertainties | Datos técnicos |
 | `reliability` | Probability that the SNR reaches the "Regular" threshold, from the same distribution | Datos técnicos |
 | `signalDbw`, `fieldDbuV` | Received power and field strength on the median night | Datos técnicos |
 | quality category | Label derived from `snrDb` (table below) | Cards and details |
@@ -153,6 +165,13 @@ distribution is used unchanged.
 number (`POWER_PRIORS` in `src/propagation/antenna.ts`, below). Its standard deviation in dB is
 added in quadrature to the day-to-day spread. The median is unchanged, but a marginal link
 whose power is only guessed gets a less certain estimate.
+
+**Antenna-gain uncertainty.** A documented antenna's gain has an uncertainty only where one is
+documented ("Transmitting-antenna patterns", below): 2.9 dB behind an aperiodic screen, and the
+spread over azimuth when the antenna's orientation is unknown. It is added in quadrature like
+the power's (`hypot(σ_power, σ_antenna)`, times 1.28 for a decile). The day-to-day variation
+of the gain as the take-off angle changes from night to night is not added: VOACAP's deciles
+were measured with real antennas and already contain it.
 
 ## Quality categories
 
@@ -202,26 +221,40 @@ broadcasts (54 % including Sound of Hope's 1,620 entries), the HFCC public sched
 source values when they exist. Otherwise it falls back to the assumptions below.
 
 - **Antenna** (`src/propagation/antenna.ts`):
-  - With an ITU antenna code from the source, its type (`src/data/codes/antenna-codes.ts`,
-    after the ITU antenna-code list based on ITU-R BS.705) decides the horizontal pattern:
-    - curtains with reflector, log-periodic, rhombic and Yagi antennas: directional, along the
-      source azimuth;
-    - curtains without reflector (CH): the same lobe forwards and backwards, 3 dB lower
-      (14 dBi), since each lobe carries half the power;
-    - tropical arrays, quadrants, crossed dipoles and monopoles: non-directional, 2 dBi.
+  - **Documented antenna.** With an ITU antenna code from the source whose type is modelled
+    (all types in B26's HFCC data: curtains with aperiodic screen, tuned reflector or none,
+    tropical arrays, quadrants, crossed dipoles, log-periodic, rhombic and monopole antennas),
+    the antenna's own radiation pattern at the operating frequency is used, computed from its
+    designation (e.g. AHR(S)4/4/0.5) and design frequency ("Transmitting-antenna patterns"
+    below). The type, after the ITU antenna-code list (`src/data/codes/antenna-codes.ts`),
+    decides how it is pointed:
+    - curtains with reflector, log-periodic and rhombic antennas: along the source azimuth,
+      with the notified slew;
+    - curtains without reflector (CH): along the source azimuth; the pattern itself radiates
+      forwards and backwards;
+    - tropical arrays, quadrants, crossed dipoles and monopoles: HFCC gives no orientation
+      (azimuth 0 in all their records), so the pattern is averaged over azimuth.
 
     A directional antenna whose source gives azimuth 0 (the format's value for
-    "non-directional") is treated as having no documented direction.
-    Only the type is used so far, not the size: the gain and beamwidth below are the same
-    generic values for an HR 4/4 curtain and a single dipole (see Limitations).
-  - With an azimuth from a source, or a compass target such as "NE": a directional curtain
-    array of 17 dBi, 50° half-power beamwidth, gain `−12·(Δ/50°)²` dB off-axis, and a floor at
-    −20 dB (typical front-to-back ratio, ITU-R BS.705).
-  - With a target area farther than 1,500 km: the same directional pattern, aimed at a
-    representative point of the area.
-  - Domestic, worldwide, unknown or nearby targets: non-directional, 2 dBi.
-  - **Stations beamed elsewhere are never excluded.** The −20 dB floor keeps them in the
-    ranking, and they can rank high when the ionosphere favours them.
+    "non-directional") is treated as having no documented direction: the direction is inferred
+    as for an undocumented antenna (below) and the antenna's own pattern is pointed there, or
+    averaged over azimuth when no direction can be inferred. Whether the gain comes from a
+    documented pattern is recorded in the assumptions (`AntennaModel.pattern` is present only
+    then).
+  - **Undocumented antenna** (no code, or a type that is not modelled), the generic model:
+    - with an azimuth from a source, or a compass target such as "NE": a directional curtain
+      array of 17 dBi, 50° half-power beamwidth, gain `−12·(Δ/50°)²` dB off-axis, and a floor at
+      −20 dB (typical front-to-back ratio, ITU-R BS.705); with a type whose beam goes both ways
+      (CH), 14 dBi in each direction;
+    - with a target area farther than 1,500 km: the same directional pattern, aimed at a
+      representative point of the area;
+    - domestic, worldwide, unknown or nearby targets, or a non-directional type: 2 dBi.
+
+    These gains do not depend on elevation, and no uncertainty is attached to them (see
+    Possible improvements).
+  - **Stations beamed elsewhere are never excluded.** The floor of the pattern (25 dB below its
+    maximum, BS.705-2) or of the generic model (−20 dB) keeps them in the ranking, and they can
+    rank high when the ionosphere favours them.
 - **Power**, in this order (`powerFor`; the source is kept with the value as `source` and
   `documentedKw`):
   1. the schedule's value for the transmission (`schedule`, with `documentedBy: "hfcc"`): the
@@ -249,10 +282,23 @@ source values when they exist. Otherwise it falls back to the assumptions below.
        transmitter twice; the first description is used.
      - 14 sites carry such values. In B26, 174 entries at 5 sites use one; at Beijing-Matoucun
        and Baoji-Xinjie, 112 entries of the other broadcasters do not;
-  3. otherwise (`class-prior`), a log-normal range by kind of service (median, ±1σ):
+  3. the powers HFCC documents for the same broadcaster's other transmissions from the same
+     site (`same-broadcaster-site`, `siblingPowerIndex`): their median in dB, marked as an
+     assumption. Broadcasters usually run a site's transmitters at the same power: in B26,
+     predicting each of 2,858 documented entries (186 broadcaster-site groups) from the median
+     of the others gives the exact power for 87 % and an r.m.s. error of 1.76 dB; the largest
+     spread within a group is 8.8 dB. The uncertainty is the larger of that measured error
+     (recomputed for each dataset; 1.8 dB when it has fewer than 20 groups) and the spread of
+     the group's values, `(range in dB)/√12`. Only directly documented powers are used, never
+     other assumptions. In B26, 149 entries (143 AM broadcasts) use it;
+  4. otherwise (`class-prior`), a log-normal range by kind of service (median, ±1σ):
      - international (directional antenna, or clandestine): 100 kW, ±5 dB (≈ 30–300 kW);
      - regional (non-directional, domestic or leased abroad): 10 kW, ±10 dB (1–100 kW);
      - pirate: 0.1 kW, ±10 dB (10 W–1 kW).
+
+     These ranges are not derived from HFCC's powers: HFCC lists mainly the large
+     international broadcasters, so its values would bias the ranges upwards for the stations
+     that fall through to this step.
 
   The details show a single documented value as "… kW", and a range or a class median as
   "no informada (el cálculo supone …)". Leasing a transmitter
@@ -277,6 +323,81 @@ source values when they exist. Otherwise it falls back to the assumptions below.
     error".
   - Site code `xx`, or a country with no listed sites: location unknown, no estimate (see
     above).
+
+### Transmitting-antenna patterns
+
+`src/propagation/antenna-pattern.ts` computes the gain of a documented antenna from its ITU
+designation at the operating frequency, after ITU-R BS.705-2 (11/2025), Annex 1:
+
+- thin wires carrying sinusoidal currents, over average ground (εr = 4, σ = 0.01 S/m, § 3.1),
+  with the Fresnel reflection coefficients for horizontal and vertical polarisation;
+- curtains (H, HR, AHR, CHR, EHR): dipole factor × horizontal and vertical array factors. The
+  aperiodic screen is BS.705-2's reference screen (§ 4.7.4.1: 3 mm wires, 40 per design
+  wavelength, 0.25 λd behind the dipoles); the tuned reflector follows § 4.7.4.2. A slewed
+  curtain's phase gradient is solved so that the maximum lies at the notified slew, which
+  HFCC gives as the azimuth of maximum radiation minus the physical orientation;
+- tropical arrays (CT), quadrants (HQ, a bent dipole), crossed dipoles (HX, fed in phase),
+  log-periodic arrays (LPH, the § 5.3.2.1 approximation), rhombics (RH, four travelling-wave
+  wires) and monopoles (VM, eq. 19);
+- gain normalised with the power radiated over perfect ground, as in BS.705-2's figures, and
+  never below the planning floor: 25 dB under the maximum, or 0 dBi when the maximum exceeds
+  25 dBi (BS.705-2 Part 2, § 5.3). Real antennas do not reach the calculated depth of nulls.
+
+The design frequency is HFCC's (`antennaDesignKhz`), or the operating frequency when HFCC gives
+none. A pattern takes 0.1–1 ms to compute and is cached per antenna and frequency.
+
+**Gain for each propagation mode** (`src/propagation/tx-gain.ts`). VOACAP asks for the gain of
+each mode at that mode's take-off angle, a single monthly-median angle. The reflection height,
+and with it the angle, varies from night to night, and near a null or a narrow peak of the
+pattern the gain at the median angle is not representative. The gain handed to VOACAP is
+therefore the median of the pattern's gain over the distribution of the take-off angle:
+
+- the angle is taken as normally distributed, not the gain in dB, so no normal distribution in
+  dB is assumed near nulls;
+- its spread comes from the day-to-day spread of the F2-layer peak height: 12.5 km by day and
+  32.5 km at night, from J. W. Wright (1962), "Mean electron density variations of the quiet
+  ionosphere, No. 13: Summary of one year of data, May 1959 – April 1960", NBS Technical Note
+  40-13, Fig. 28 (quiet days, 15–50° N along 75° W: 10–15 km at midday, 25–40 km after
+  midnight). The two are joined linearly in the solar zenith angle at the transmitter between
+  90° and 107° (the Earth's shadow at 300 km). It is converted to an angle with spherical
+  geometry at a reflection height of 300 km: `dΔ/dh = cos²Δ·R / ((R + h)²·sin φ)`, with φ half
+  the hop's central angle. That gives 0.5–1.2° by day and 1–3° at night;
+- the median is taken over 15 equiprobable points. It equals the gain at the median angle
+  wherever the gain changes monotonically with the angle, raises it in a null and lowers it at
+  a sharp peak.
+
+The deciles are not widened for this: VOACAP's decile tables are empirical, measured with real
+antennas, and CCIR Report 252-2 (Supplement, Kyoto 1978, § 8.8) names the change of ray
+direction, "thereby affecting the antenna gain", among the day-to-day effects they contain.
+Adding it again would count it twice.
+
+**Documented uncertainty of the gain**, added to the deciles like the power's:
+
+- **behind an aperiodic screen** (more than 90° from the physical orientation): 2.9 dB.
+  BS.705-2 Part 2, Fig. 54, compares measured and calculated front-to-back ratios of an
+  HR 4/4/1.0 curtain: 26 measurements between 0.67 and 1.28 times the design frequency lie about
+  the calculation with a mean difference of 0.1 dB and an r.m.s. difference of 2.9 dB (read
+  from the figure). No such comparison exists for the main lobe, side lobes, tuned reflectors
+  or other types, so no uncertainty is added there;
+- **unknown orientation** (non-directional types, whose orientation HFCC does not give): the
+  pattern averaged over azimuth in power, with the standard deviation over azimuth of the gain
+  in dB as the uncertainty (0.4–0.6 dB for quadrants and crossed dipoles at low angles);
+- **undocumented antennas**: none (see Possible improvements).
+
+**Departures from the ITU text, both checked against BS.705-2's own figures:**
+
+- **Slew.** BS.705-2 § 4.7.3 writes the horizontal array factor of a slewed curtain as
+  `Σ exp(j·k·yᵢ·cosθ·(sin φ − sin s))`, which multiplies the feed phase by cos θ, although the
+  feed phases are fixed. The model uses `Σ exp(j·k·yᵢ·(cosθ·sin φ − sin s))`. The two agree at
+  the elevation of maximum radiation and give identical results for BS.80-3 Table 4. They
+  differ at high elevations in slewed patterns, 13 dB or more below the maximum: with the ITU
+  formula the model reproduces the vertical cut of BS.705-2 Fig. 80 to 0.5 dB, with the
+  physical one 30 of 66 points differ by more than 10 dB. `VALIDATION.slewLaw` switches to
+  the ITU formula for such comparisons.
+- **Quadrant (HQ).** The § 4.7.5.1 formula combines terms for in-phase currents (in θ) with
+  terms for a bent dipole (in φ). Taken as written, it puts the maximum at 72° elevation and
+  does not reproduce BS.705-2's own Fig. 87. A bent dipole, its bisector at azimuth 0, does:
+  maximum at 0° and 180° azimuth and 51° elevation, 5.1 dBi against 5.3 dBi.
 
 ### Solar activity
 
@@ -331,6 +452,58 @@ do not change.
   - grouping that prefers a propagating frequency over one above the MUF;
   - entries with unknown sites;
   - operation without space-weather data.
+- **Antenna patterns** (`tests/antenna-pattern.test.ts`; full comparison with scripts kept
+  outside the repository), against the ITU reference patterns, not only their peak gains:
+  - ITU-R BS.80-3, numeric tables for HR(S) 4/4/0.5 and 2/4/0.5 at 0.6–1.4 times the design
+    frequency (directivity over real ground, screen of 50 wires per wavelength, which gives
+    BS.80-3's 21 dB front-to-back ratio). Vertical pattern (Table 2): mean difference 0.02 dB
+    and at most 0.1 dB within 10 dB of the maximum, at most 0.1 dB from 10 to 30 dB below it.
+    Azimuthal patterns (Tables 3a and 3b): 0.02 dB in the main lobe, at most 0.6 dB in the side
+    and back lobes. Slewed patterns (Table 4, slews 5–30°): 0.16 dB mean, 0.6 dB at most in the
+    main lobe; 0.3 dB mean in the side lobes. Points ITU gives as 30 dB or more below the
+    maximum are at least 25 dB below it in the model.
+  - BS.80-3 Table 1 (maximum gain and elevation of 24 curtains): within 0.1 dB and 1° for
+    aperiodic screens, curtains without reflector and one-bay tuned reflectors. For tuned
+    reflectors two or four bays wide, BS.80-3 gives 0.3–2.3 dB more than the model (CHR 2/1/0.3:
+    13.4 against 11.1 dBi). BS.705-2's figures of the same antennas (Fig. 69, CHR 2/1/0.5,
+    12.6 dBi; Fig. 70, CHR 2/2/0.5, 15.5 dBi) agree with the model to 0.05 dB, while BS.80-3
+    gives 14.5 and 16.5 dBi for them, more than the difference in normalisation explains. The two
+    Recommendations disagree there; the model follows BS.705-2. 106 B26 entries use such
+    antennas (EHR and CHR, two or more bays).
+  - BS.705-2 Attachment 1, 21 pattern figures (curtains, slewed curtains, tropical, log-periodic,
+    quadrant, crossed-dipole, rhombic and monopole antennas), digitised: 2,258 points within
+    10 dB of the maximum differ by 0.43 dB on average (90 % within 1.2 dB; 9 digitising
+    outliers above 10 dB excluded). The stated gains agree within 0.1 dB and the elevations of
+    maximum within 1°, except: quadrant 5.1 against 5.3 dBi and crossed dipoles 5.4 against
+    5.8 dBi (horizontal cut 1.7 dB off on average); the rhombic's maximum, 15.0 dBi, lies on its
+    two lobes 20° either side of the axis at 26° elevation, where the figure states 14.4 dBi
+    along the axis at 15°; for the log-periodic array the cuts agree to 0.2–0.4 dB, but the
+    stated 17.3 dBi does not match the figure's own pattern (11.4 dBi in the model).
+  - The normalisation does not depend on the integration step (2° × 4° against 1° × 2°: within
+    0.01 dB for every type).
+- **What each piece changes** (`scripts/compare-pieces.ts`). The pieces of the transmitter
+  model can be switched off one by one (`TX_MODEL_PIECES` in `src/propagation/model-pieces.ts`):
+  documented patterns, the azimuth average for unknown orientations, the median over the
+  take-off spread, the uncertainty behind aperiodic screens, and borrowed powers. With all of
+  them off, the model gives exactly the estimates it gave before (all 5,256 compared). Switched
+  on one after the other, on the B26 schedule with HFCC parameters (20 December 2026, every
+  3 hours, Heidelberg and Mar del Plata; 1,814 listed programmes, best frequency of each):
+  - 283 programmes (16 %) change level, 247 down and 36 up. Most are in Heidelberg (192 of
+    907, against 91 of 907 in Mar del Plata), where more of the listed stations have HFCC data.
+    Among the 863 listings not "Improbable" before and after, the median SNR changes by
+    −0.8 dB (10th–90th percentile −9.1 to +2.3 dB).
+  - The patterns move 982 listings by more than 1 dB and 714 by more than 3 dB. The azimuth
+    average moves 73 and 30 (against pointing at HFCC's azimuth 0), borrowed powers 39 and 39.
+    The take-off median moves 2 by more than 1 dB and changes no level: VOACAP already chooses
+    among modes with the antenna gain, and the BS.705-2 floor already flattens the nulls. The
+    screen uncertainty changes reliabilities by at most 3 percentage points.
+  - Of the 189 changes of 6 dB or more (or two levels) in listings that are not "Improbable"
+    both times, the pattern causes 187 and borrowed powers 2; 179 are reductions. The generic
+    beam (50°, −3 dB at 25° off-axis) is about twice as wide as a four-bay curtain's, which is
+    3 dB down at about 13° (BS.80-3 Table 3a); long paths leave at 3–8°, below the maximum of
+    most curtains; back and side lobes lie below the generic −3 dBi floor; and quadrants and
+    single dipoles radiate little at low angles. Increases come from large curtains (HR 8/4,
+    up to 22 dBi) near their beam and from tropical arrays on short paths.
 - `scripts/diagnose-cli.ts` prints every step of the estimate for chosen stations (schedule
   status, site and its precision, antenna and power assumptions, the VOACAP reference result and
   the final SNR), including listings hidden by default.
@@ -400,16 +573,21 @@ do not change.
   absolute levels can be off by ±10 dB or more, e.g. 300–500 kW broadcasters are assumed to be
   100 kW and 1 kW private stations 10 kW. The power ranges widen the estimate accordingly but
   cannot tell such stations apart.
-- **Generic antenna gain.** Every directional antenna is modelled as a 17 dBi, 50° curtain at
-  every elevation, whatever its size and VOACAP's take-off angle. For the large curtains most
-  HFCC entries use (AHR 4/n: 1,560 matched broadcasts), the peak is about right but the
-  pattern ignores elevation: an HR 4/4/0.5 radiates ≥ 13 dB below its maximum above about 21°
-  (ITU-R BS.80-3), the take-off angles of short paths. For small antennas the generic pattern is
-  wrong in azimuth as well. KBS via Woofferton on 3955 kHz uses an AHR 1/1/0.3, about 10 dBi
-  with a maximum at 44°. HCJB at Weenermoor uses a single dipole without reflector (CH 1/1/0.3,
-  1 kW). The generic model gives it −6 dBi toward Heidelberg; a dipole at 0.3 λ gives about
-  +5 dBi at the 60° take-off angle in almost every direction. About 70 matched broadcasts use
-  single-dipole antennas.
+- **Antennas without HFCC data** keep the generic gain: a 17 dBi, 50° curtain or 2 dBi at every
+  elevation, with no uncertainty. For small antennas this is wrong in azimuth and elevation
+  alike.
+- **Calculated, not measured, patterns.** The patterns assume ideal wires over average ground.
+  Measured front-to-back ratios scatter by 2.9 dB about the calculation for an HR 4/4/1.0
+  (included as an uncertainty), but BS.705-2 Part 2 Fig. 55 shows HR 2/x curtains measuring
+  6–9 dB lower front-to-back ratios than calculated, and an HR 4/3/0.55 about 3 dB lower: their
+  back radiation is probably underestimated. This bias is not applied. The slew law and the
+  quadrant formula depart from the ITU text (see "Transmitting-antenna patterns"), and BS.80-3
+  and BS.705-2 disagree on the gain of wide tuned-reflector curtains.
+- **One take-off angle per mode.** VOACAP evaluates the gain at one monthly-median angle per
+  mode (the long-path model at one average angle). The median over the take-off spread
+  smooths nulls and peaks of the pattern, but its spread rests on one station chain (Wright
+  1962, 75° W, 1959–60, quiet days) and a linear day–night transition chosen by the shadow
+  height. Sporadic-E and multi-mode angles are not represented.
 - **Unimodal day-to-day statistics.** On a short path near the MUF at night, real nights are
   closer to open or closed than VOACAP's two-piece normal suggests; VOACAP represents this by a
   lower median and a wider lower decile. An explicit two-case model was tried and removed (see
@@ -424,9 +602,11 @@ do not change.
 
 ## Possible improvements
 
-- **Antenna patterns by ITU type**: gain as a function of azimuth and VOACAP's take-off angle,
-  computed from the antenna designation (array factor over ground, as in ITU-R BS.705) instead
-  of the generic 17 dBi.
+- **Gain uncertainty for assumed antennas** (postponed): a range for undocumented antennas, as
+  for unknown powers, correlated with the power assumption. It needs priors that HFCC alone
+  cannot give, since it lists mainly large broadcasters.
+- **Measured front-to-back ratios for HR 2/x curtains** (BS.705-2 Fig. 55), as a correction of
+  the calculated back radiation, if a documented relation can be established.
 - **Transmitter-site powers for entries HFCC does not list**, each value with a cited public
   source.
 - **ITU-R P.533 (ITURHFProp)** as an alternative engine, if its data terms allow it.

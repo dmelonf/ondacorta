@@ -10,7 +10,8 @@ are in English.
 - **Schedules:** EiBi, the current season, updated daily. Transmitter power, azimuth and
   antenna from the HFCC public schedule, for the transmissions it also lists.
 - **Propagation:** VOACAP method 30 (a TypeScript port of DVOACAP), run in a Web Worker, with
-  solar activity from NOAA SWPC.
+  solar activity from NOAA SWPC and, for antennas the HFCC documents, their radiation patterns
+  after ITU-R BS.705-2.
 - **Hosting:** a static site for GitHub Pages. No backend, accounts, cookies, analytics or
   third-party requests at run time.
 
@@ -42,6 +43,7 @@ The repository already contains processed data, so the app works right after `np
 | `npm run data:iono` | Rebuild the ionospheric coefficient files from DVOACAP (never needed in normal use) |
 | `npx tsx scripts/rank-cli.ts [--lat … --lon … --time ISO --top N --es --uncertain]` | Print the ranking for a place and time (same code path as the app) |
 | `npx tsx scripts/diagnose-cli.ts [--lat … --lon … --time ISO --match "Name,Name" --khz 3955,5900]` | Step-by-step breakdown of the estimate for chosen stations or frequencies, including hidden listings: schedule status, site, antenna, power range, VOACAP result, MUFday, final SNR distribution |
+| `npx tsx scripts/compare-pieces.ts [--schedule … --date … --hours 0,3,… --rx "Name:lat,lon;…" --threshold 6 --json out.json]` | Switch the pieces of the transmitter model on one by one (antenna patterns, azimuth average, take-off median, screen uncertainty, borrowed powers) and report what each changes in the ranking |
 | `npx tsx scripts/voacap-probe.ts txLat txLon rxLat rxLon month ssn MHz` | Raw VOACAP output for one circuit over 24 h |
 
 Raw downloads go to `data-raw/`, which is git-ignored.
@@ -147,17 +149,18 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/schedule.test.ts` | Day rules, midnight crossing, validity dates, seasons |
 | `tests/eibi.test.ts` | EiBi parsing, site resolution and precision, season-only entries, classification, file round trip |
 | `tests/ranking.test.ts` | Selection, run extension, grouping, ranking; irregular, unconfirmed and unknown-site listings; contradictions inside the schedule; language changes on one frequency and the "En castellano" filter |
-| `tests/reception.test.ts` | SNR distribution (VOACAP's deciles widened by the power uncertainty), estimate from the 1 kW reference |
-| `tests/engine.test.ts` | End to end with the real coefficients (poles, antimeridian, sea, antipodes, no space-weather data) |
+| `tests/reception.test.ts` | SNR distribution (VOACAP's deciles widened by the power and antenna uncertainties), estimate from the 1 kW reference, documented patterns inside VOACAP (equivalent to a gain added afterwards when it does not depend on the angle) |
+| `tests/engine.test.ts` | End to end with the real coefficients (poles, antimeridian, sea, antipodes, no space-weather data, documented and generic antennas on one site and frequency) |
 | `tests/propagation/voacap.test.ts` | Engine against VOACAP/DVOACAP reference output |
 | `tests/propagation/voacapl.test.ts` | Engine against the original VOACAP 16.1207 (voacapl) on 16 circuits |
 | `tests/spaceweather.test.ts` | R12 conversion, fallbacks, Kp, update parsing |
-| `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data, EiBi-only data when HFCC fails |
-| `tests/hfcc.test.ts` | HFCC file parsing (ITU format, days, dates), ITU antenna classes, site pairing and entry matching |
+| `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data, EiBi-only data or the last validated HFCC parameters when HFCC fails |
+| `tests/hfcc.test.ts` | HFCC file parsing (ITU format, days, dates, slew), ITU antenna classes, site pairing and entry matching (time overlap) |
 | `tests/zip.test.ts` | ZIP reader for the HFCC download |
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline; place search (word matching, small Argentine towns) |
-| `tests/antenna.test.ts` | Antenna assumptions, documented antenna types (directional, bidirectional, non-directional) and power sources (schedule, site name, class range) |
+| `tests/antenna.test.ts` | Antenna assumptions, documented antenna patterns and types (directional, bidirectional, non-directional), power sources (schedule, site name, borrowed, class range), switching off each piece |
+| `tests/antenna-pattern.test.ts` | Antenna patterns against ITU-R BS.80-3 tables and BS.705-2 figures, slew, floor, integration step; take-off spread and median; documented gain uncertainty |
 | `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names, and the broadcasters they are tied to |
 | `tests/settings.test.ts` | Stored preferences and validation |
 

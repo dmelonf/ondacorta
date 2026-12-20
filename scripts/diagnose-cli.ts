@@ -4,7 +4,8 @@
  * For every transmission on air at the given time whose station name contains one of the
  * --match strings (case-insensitive), it prints each step of the estimate: schedule metadata,
  * transmitter location and its precision, the antenna and power assumptions, the VOACAP reference
- * result (1 kW into an isotropic antenna) and the final SNR.
+ * result (1 kW into an isotropic antenna, or into the documented antenna's BS.705-2 pattern) and
+ * the final SNR.
  *
  *   npx tsx scripts/diagnose-cli.ts --lat 49.3988 --lon 8.6724 --time 2026-12-18T21:23:00Z \
  *     --match "Indy Radio,Radio Europa,Voice of Turkey,China Radio"
@@ -16,7 +17,9 @@ import { fileURLToPath } from 'node:url';
 import { DATA_PATHS, DEFAULT_LOCATION } from '../src/config/app';
 import { decodeSchedule, type ScheduleFile } from '../src/data/schedule-file';
 import { distanceKm, initialBearing } from '../src/geo/geodesy';
-import { antennaGainToward, inferAntenna, powerFor } from '../src/propagation/antenna';
+import { antennaGainToward, inferAntenna, powerFor, voacapTxGain } from '../src/propagation/antenna';
+import { transmissionContext } from '../src/propagation/transmission-context';
+import { hmF2SigmaKm } from '../src/propagation/tx-gain';
 import {
   BANDWIDTH_DB,
   NOISE_ENVIRONMENTS,
@@ -112,20 +115,7 @@ function main() {
       );
       continue;
     }
-    const ctx = {
-      tx: { lat: site.lat, lon: site.lon },
-      txCountry: site.country,
-      homeCountry: st.country,
-      stationName: st.name,
-      target: e.target,
-      category: e.category,
-      azimuthDeg: e.azimuthDeg,
-      powerKw: e.powerKw,
-      sitePowers: site.nominalPowers,
-      antennaCode: e.antennaCode,
-      antennaDesignation: e.antennaCode !== undefined ? data.antennas?.[e.antennaCode] : undefined,
-      technicalSource: e.technicalSource,
-    };
+    const ctx = transmissionContext(data, e)!;
     const antenna = inferAntenna(ctx);
     const power = powerFor(ctx, antenna);
     const bearing = initialBearing(ctx.tx, rx);
@@ -137,21 +127,32 @@ function main() {
     console.log(
       `  antenna    ${antenna.kind}${antenna.bidirectional ? ' bidirectional' : ''} (${antenna.basis})` +
         (antenna.designation ? ` ${antenna.designation} from ${e.technicalSource ?? 'the schedule'}` : '') +
-        `  ${antenna.gainDbi} dBi main lobe` +
+        (antenna.pattern
+          ? `  BS.705-2 pattern at ${antenna.pattern.freqMHz} MHz` +
+            (antenna.pattern.designMHz ? ` (design ${antenna.pattern.designMHz} MHz)` : '') +
+            (antenna.pattern.slewDeg ? ` slew ${antenna.pattern.slewDeg}°` : '') +
+            (antenna.pattern.azimuthDeg === undefined ? ' averaged over azimuth' : '') +
+            `  max ${f1(antenna.gainDbi)} dBi at ${f1(antenna.maxElevationDeg ?? NaN)}°`
+          : `  ${antenna.gainDbi} dBi main lobe (generic)`) +
         (antenna.azimuthDeg !== undefined ? `  azimuth ${antenna.azimuthDeg.toFixed(0)}°` : '') +
-        `  → ${f1(antennaGainToward(antenna, bearing))} dBi towards rx`,
+        `  → ${f1(antennaGainToward(antenna, bearing))} dBi towards rx` +
+        (antenna.pattern ? ' at the elevation of maximum' : ''),
     );
     console.log(
       `  power      ${f1(power.kw)} kW` +
         (power.source === 'class-prior'
           ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB`
-          : ` from ${power.source === 'site-name' ? 'the site name' : power.documentedBy ? power.documentedBy.toUpperCase() : 'the schedule'} (${power.documentedKw?.join(', ')} kW` +
+          : power.source === 'same-broadcaster-site'
+            ? ` inferred from this broadcaster's documented powers at the site (${power.documentedKw?.join(', ')} kW), uncertainty ±${f1(power.sigmaDb)} dB`
+            : ` from ${power.source === 'site-name' ? 'the site name' : power.documentedBy ? power.documentedBy.toUpperCase() : 'the schedule'} (${power.documentedKw?.join(', ')} kW` +
             (power.documentedFor ? ` for ${power.documentedFor.join('/')}` : '') +
             ')' +
             (power.sigmaDb > 0 ? `, range → uncertainty ±${f1(power.sigmaDb)} dB` : '')) +
         `  → ${f1(10 * Math.log10(power.kw))} dB rel. 1 kW`,
     );
 
+    const g = voacapTxGain(antenna);
+    const sigmaHKm = hmF2SigmaKm(ctx.tx, month, utcHour);
     const ref = model.reference({
       tx: ctx.tx,
       rx,
@@ -160,11 +161,13 @@ function main() {
       utcHour,
       freqsMHz: [e.khz / 1000],
       noiseDbwAt3MHz: NOISE_ENVIRONMENTS[noise],
+      ...(g ? { txGains: new Map([[e.khz / 1000, { key: g.key, gainDbi: g.gainFn(sigmaHKm) }]]) } : {}),
     });
     const r = ref.shortPath.byFreq.get(e.khz / 1000);
     if (r) {
       console.log(
-        `  VOACAP     1 kW isotropic, short path: MUF ${f1(ref.shortPath.path.circuitMufMHz)} MHz  ` +
+        `  VOACAP     1 kW ${g ? `into the pattern (take-off spread from σ(hmF2) ${f1(sigmaHKm)} km; gain ${f1(r.txGainDbi)} dBi at the mode's angle)` : 'isotropic'}, ` +
+          `short path: MUF ${f1(ref.shortPath.path.circuitMufMHz)} MHz  ` +
           `mode ${r.modeLabel || 'none'}  hops ${r.hops}  takeoff ${f1(r.takeoffAngleDeg)}°  loss ${f1(r.totalLossDb)} dB  ` +
           `signal ${f1(r.signalPowerDbw)} dBW  noise ${f1(r.noisePowerDbw)} dBW  SNR ${f1(r.snrDb)} dB-Hz`,
       );
@@ -175,7 +178,8 @@ function main() {
     }
     const est = estimateFromReference(ref, e.khz / 1000, antenna, power);
     if (est) {
-      if (est.powerSigmaDb > 0) console.log(`  spread     VOACAP deciles widened by the power spread ±${est.powerSigmaDb} dB`);
+      if (est.powerSigmaDb > 0) console.log(`  spread     VOACAP deciles widened by the power spread ±${f1(est.powerSigmaDb)} dB`);
+      if (est.antennaSigmaDb > 0) console.log(`  spread     and by the antenna-gain uncertainty ±${f1(est.antennaSigmaDb)} dB`);
       console.log(
         `  result     signal ${f1(est.signalDbw)} dBW  field ${f1(est.fieldDbuV)} dBµV/m  SNR ${f1(est.snrDb)} dB in 5 kHz ` +
           `(deciles −${f1(est.snrLowerDecileDb)}/+${f1(est.snrUpperDecileDb)})  reliability ${(est.reliability * 100).toFixed(0)}%  → ${est.quality}`,

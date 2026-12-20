@@ -5,23 +5,30 @@
  * azimuth or power. To use that information without inventing data, the model:
  *
  *  - uses the power, azimuth and antenna type given by a source when available (the HFCC
- *    schedule, matched to EiBi entries in src/data/hfcc-match.ts);
+ *    schedule, matched to EiBi entries in src/data/hfcc-match.ts); when the antenna's ITU
+ *    designation is a modelled type, its radiation pattern at the operating frequency
+ *    (ITU-R BS.705-2, see antenna-pattern.ts and tx-gain.ts) replaces the generic patterns below
+ *    and is evaluated by VOACAP at the take-off angle of each mode;
  *  - otherwise infers the beam direction from the target area (bearing from the transmitter to a
  *    representative point of the area, or the compass direction for codes such as "NE");
  *  - models international broadcasts with a generic curtain-array pattern and domestic or global
  *    services with a low-gain non-directional antenna;
- *  - assumes a nominal power by service type when the power is unknown.
+ *  - when the power is unknown, uses the powers the schedule documents for the same broadcaster
+ *    at the same site, else assumes a nominal power by service type.
  *
  * Every assumption is labelled in the results so the interface can say so. Reception outside the
- * main beam is never excluded: side and back radiation are modelled with a floor of −20 dB
- * relative to the main lobe (typical front-to-back ratio of screened HF curtain arrays,
- * ITU-R BS.705), so a station beamed elsewhere can still rank well if the ionosphere is favourable.
+ * main beam is never excluded: in the generic pattern, side and back radiation are modelled with
+ * a floor of −20 dB relative to the main lobe (typical front-to-back ratio of screened HF curtain
+ * arrays, ITU-R BS.705); documented patterns use the BS.705-2 floor (25 dB below the maximum).
+ * A station beamed elsewhere can still rank well if the ionosphere is favourable.
  */
 import { bearingDiff, distanceKm, initialBearing, type LatLon } from '../geo/geodesy';
 import { ITU_TO_ISO } from '../data/codes/countries';
 import countryCenters from '../data/codes/country-centers.json';
 import { sitePowersForStation, type SitePower } from '../data/site-power';
 import { antennaPatternForCode } from '../data/codes/antenna-codes';
+import { medianGainOverTakeoff, txPattern, type PatternSpec } from './tx-gain';
+import { TX_MODEL_PIECES } from './model-pieces';
 
 export interface AntennaModel {
   kind: 'directional' | 'omni';
@@ -39,6 +46,16 @@ export interface AntennaModel {
   bidirectional?: boolean;
   /** ITU designation of the antenna when a source gives it, e.g. "AHR(S)4/4/0.5". */
   designation?: string;
+  /**
+   * Present when the gain comes from the documented antenna's BS.705-2 pattern (gainDbi is then
+   * its maximum at the operating frequency, and beamwidthDeg and floorDb do not apply); absent
+   * when the generic pattern above is assumed. azimuthDeg in the spec is the azimuth the pattern
+   * is pointed at (documented or inferred, see basis), absent when the orientation is unknown
+   * and the pattern is averaged over azimuth.
+   */
+  pattern?: PatternSpec & { freqMHz: number };
+  /** Elevation of maximum radiation (deg), with a documented pattern. */
+  maxElevationDeg?: number;
 }
 
 export const DIRECTIONAL_GAIN_DBI = 17;
@@ -126,6 +143,18 @@ export interface TransmissionContext {
   /** ITU reference antenna code given by the schedule, and its designation. */
   antennaCode?: number;
   antennaDesignation?: string;
+  /** Design frequency of the antenna (kHz) when it differs from the operating frequency, and slew (deg). */
+  antennaDesignKhz?: number;
+  antennaSlewDeg?: number;
+  /** Operating frequency (MHz): needed to evaluate a documented antenna's pattern. */
+  freqMHz?: number;
+  /**
+   * Powers (kW) the schedule documents for other transmissions of the same broadcaster from the
+   * same site (see powerFor).
+   */
+  siblingPowersKw?: readonly number[];
+  /** Uncertainty (dB) of a power inferred from those, measured on the data (siblingPowerIndex). */
+  siblingPowerSigmaDb?: number;
   /** Id of the source of powerKw, azimuthDeg and the antenna (e.g. "hfcc"). */
   technicalSource?: string;
   /** Nominal transmitter powers written in the site's name in the source (see site-power.ts). */
@@ -143,29 +172,87 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
   });
   const omni: AntennaModel = { kind: 'omni', gainDbi: OMNI_GAIN_DBI, basis: 'none' };
   const hasAzimuth = ctx.azimuthDeg !== undefined && ctx.azimuthDeg >= 0;
+  const designation = ctx.antennaDesignation ? { designation: ctx.antennaDesignation } : {};
+
+  // The documented antenna's own pattern, pointed at azimuthDeg (or averaged over azimuth), when
+  // its type is modelled; otherwise the generic model is kept.
+  const documented = (m: AntennaModel, azimuthDeg?: number, slewDeg?: number): AntennaModel => {
+    if (!TX_MODEL_PIECES.documentedPatterns || !ctx.antennaDesignation || !ctx.freqMHz) return m;
+    // Without the azimuth average, an unoriented antenna is pointed where the source says (HFCC: 0).
+    const az = azimuthDeg ?? (TX_MODEL_PIECES.orientationAverage ? undefined : Math.max(0, ctx.azimuthDeg ?? 0));
+    const spec: PatternSpec = {
+      designation: ctx.antennaDesignation,
+      ...(ctx.antennaDesignKhz ? { designMHz: ctx.antennaDesignKhz / 1000 } : {}),
+      ...(slewDeg ? { slewDeg } : {}),
+      ...(az !== undefined ? { azimuthDeg: az } : {}),
+    };
+    const p = txPattern(spec, ctx.freqMHz);
+    if (!p) return m;
+    const { beamwidthDeg: _bw, floorDb: _floor, ...rest } = m;
+    return { ...rest, gainDbi: p.maxGainDbi, maxElevationDeg: p.maxElevationDeg, pattern: { ...spec, freqMHz: ctx.freqMHz } };
+  };
 
   // An antenna documented by the source: its type says whether the beam has a direction.
   const pattern = ctx.antennaCode !== undefined ? antennaPatternForCode(ctx.antennaCode) : null;
-  const designation = ctx.antennaDesignation ? { designation: ctx.antennaDesignation } : {};
-  if (pattern === 'non-directional') return { ...omni, ...designation };
+  if (pattern === 'non-directional') return documented({ ...omni, ...designation });
   if (pattern === 'bidirectional' && hasAzimuth)
-    return { ...directional(ctx.azimuthDeg!, 'source'), gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true, ...designation };
-  if (pattern === 'directional' && hasAzimuth) return { ...directional(ctx.azimuthDeg!, 'source'), ...designation };
-  // A directional antenna whose source gives no azimuth is handled like an undocumented one.
+    return documented(
+      { ...directional(ctx.azimuthDeg!, 'source'), gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true, ...designation },
+      ctx.azimuthDeg,
+    );
+  if (pattern === 'directional' && hasAzimuth)
+    return documented({ ...directional(ctx.azimuthDeg!, 'source'), ...designation }, ctx.azimuthDeg, ctx.antennaSlewDeg);
+  // A directional antenna whose source gives no azimuth: the beam direction is inferred as for an
+  // undocumented one, and its own pattern is pointed there; when no direction can be inferred,
+  // its pattern is averaged over azimuth (every orientation equally likely).
+  const pointed = (m: AntennaModel): AntennaModel => {
+    if (pattern === null) return m;
+    const bidirectional = pattern === 'bidirectional' ? { bidirectional: true } : {};
+    return m.kind === 'directional'
+      ? documented({ ...m, ...bidirectional, ...designation }, m.azimuthDeg)
+      : documented({ ...m, ...designation });
+  };
 
-  if (hasAzimuth) return directional(ctx.azimuthDeg!, 'source');
+  if (hasAzimuth) return pointed(directional(ctx.azimuthDeg!, 'source'));
   const t = ctx.target;
-  if (COMPASS[t] !== undefined) return directional(COMPASS[t], 'compass');
-  if (!t || t === 'Glo' || t === ctx.txCountry || t === ctx.homeCountry) return omni;
+  if (COMPASS[t] !== undefined) return pointed(directional(COMPASS[t], 'compass'));
+  if (!t || t === 'Glo' || t === ctx.txCountry || t === ctx.homeCountry) return pointed(omni);
   const p = targetPoint(t);
-  if (!p) return omni;
+  if (!p) return pointed(omni);
   // Regional services close to the transmitter (< 1500 km) are treated as non-directional.
-  if (distanceKm(ctx.tx, p) < 1500) return omni;
-  return directional(initialBearing(ctx.tx, p), 'target-area');
+  if (distanceKm(ctx.tx, p) < 1500) return pointed(omni);
+  return pointed(directional(initialBearing(ctx.tx, p), 'target-area'));
+}
+
+/** A documented antenna's gain as VOACAP evaluates it, mode by mode (see tx-gain.ts). */
+export interface VoacapTxGain {
+  /** Identifies the pattern and frequency, to key VOACAP runs. */
+  key: string;
+  /** The gain for each mode: median over the day-to-day spread of the take-off angle, for a reflection-height spread (km). */
+  gainFn(sigmaHKm: number): (azimuthDeg: number, elevationDeg: number) => number;
+  /** Documented uncertainty of the gain (dB) towards a path azimuth and take-off angle. */
+  sigmaDb(azimuthDeg: number, elevationDeg: number): number;
+}
+
+/** The pattern VOACAP should evaluate for this antenna, or null when the generic model applies (added after VOACAP). */
+export function voacapTxGain(a: AntennaModel): VoacapTxGain | null {
+  if (!a.pattern) return null;
+  const p = txPattern(a.pattern, a.pattern.freqMHz);
+  if (!p) return null;
+  return {
+    key: p.key,
+    gainFn: (sigmaHKm) => (TX_MODEL_PIECES.takeoffMedian ? medianGainOverTakeoff(p, sigmaHKm) : p.gainDbi),
+    sigmaDb: p.sigmaDb,
+  };
 }
 
 /** Gain (dBi) towards a bearing, using the parabolic main-lobe model of ITU-R antenna patterns. */
 export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
+  // A documented pattern: its gain at the elevation of maximum radiation (VOACAP uses the take-off angle of each mode).
+  if (a.pattern) {
+    const p = txPattern(a.pattern, a.pattern.freqMHz);
+    if (p) return p.gainDbi(bearingDeg, p.maxElevationDeg);
+  }
   if (a.kind === 'omni' || a.azimuthDeg === undefined) return a.gainDbi;
   const off = a.bidirectional
     ? Math.min(bearingDiff(bearingDeg, a.azimuthDeg), bearingDiff(bearingDeg, a.azimuthDeg + 180))
@@ -180,9 +267,11 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
  *  - 'schedule': the schedule gives the power of this transmission;
  *  - 'site-name': the site's name in the source documents the nominal power of its transmitters
  *    (of this broadcaster's transmitters, when the name ties a power to a broadcaster);
+ *  - 'same-broadcaster-site': inferred from the powers the schedule gives for other transmissions
+ *    of the same broadcaster from the same site (see siblingPowerIndex);
  *  - 'class-prior': nothing documents it; a typical range for the kind of service is assumed.
  */
-export type PowerSource = 'schedule' | 'site-name' | 'class-prior';
+export type PowerSource = 'schedule' | 'site-name' | 'same-broadcaster-site' | 'class-prior';
 
 export interface PowerAssumption {
   /** Power used for the median estimate (kW): documented, the middle of a documented range, or the median of an assumed range. */
@@ -192,7 +281,7 @@ export interface PowerAssumption {
   /** Uncertainty of the power (dB, one standard deviation); 0 when a single value is documented. */
   sigmaDb: number;
   source: PowerSource;
-  /** The documented values behind `kw` (kW), for 'schedule' and 'site-name'. */
+  /** The documented values behind `kw` (kW), for 'schedule', 'site-name' and 'same-broadcaster-site'. */
   documentedKw?: number[];
   /** For 'schedule': the id of the source that gives the power (e.g. "hfcc"), when known. */
   documentedBy?: string;
@@ -233,6 +322,17 @@ export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): Power
       ? { kw: lo, assumed: false, sigmaDb: 0, source: 'site-name', documentedKw: site, ...scope }
       : { kw: Math.sqrt(lo * hi), assumed: true, sigmaDb: rangeSigmaDb(lo, hi), source: 'site-name', documentedKw: site, ...scope };
   }
+  // Powers documented for the same broadcaster at the same site: their median, with the larger of
+  // the rule's measured error and the spread of the values (see siblingPowerIndex).
+  const siblings = TX_MODEL_PIECES.siblingPower ? (ctx.siblingPowersKw?.filter((kw) => kw > 0) ?? []) : [];
+  if (siblings.length) {
+    const kw = medianKw(siblings);
+    const sigmaDb = Math.max(
+      ctx.siblingPowerSigmaDb ?? SIBLING_POWER_SIGMA_DB,
+      rangeSigmaDb(Math.min(...siblings), Math.max(...siblings)),
+    );
+    return { kw, assumed: true, sigmaDb, source: 'same-broadcaster-site', documentedKw: [...siblings].sort((a, b) => a - b) };
+  }
   const cls: PowerClass =
     ctx.category === 'pirate'
       ? 'pirate'
@@ -240,4 +340,62 @@ export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): Power
         ? 'international'
         : 'regional';
   return { kw: POWER_PRIORS[cls].kw, assumed: true, sigmaDb: POWER_PRIORS[cls].sigmaDb, source: 'class-prior', powerClass: cls };
+}
+
+/** Median of powers, taken in dB (the geometric mean of the middle two for an even count). */
+export function medianKw(kws: readonly number[]): number {
+  const a = [...kws].sort((x, y) => x - y);
+  const n = a.length;
+  return n % 2 ? a[(n - 1) / 2] : Math.sqrt(a[n / 2 - 1] * a[n / 2]);
+}
+
+/**
+ * Uncertainty (dB) of a power inferred from the same broadcaster's other transmissions from the
+ * same site: the r.m.s. error with which the median of the others reproduces each power the HFCC
+ * schedule documents, leave-one-out over all broadcaster–site groups with two or more documented
+ * transmissions. B26 schedule matched on 2026-12-20: 2858 transmissions in 186 groups, exact in
+ * 87 %, r.m.s. 1.76 dB (largest spread within a group 8.8 dB). siblingPowerIndex recomputes it
+ * for the data in use; this value is used when that is not possible.
+ */
+export const SIBLING_POWER_SIGMA_DB = 1.8;
+
+export interface SiblingPowerIndex {
+  /** Documented powers (kW) of the broadcaster's other transmissions from the site. */
+  powersFor(stationId: number, siteId: number, entryId: number): number[];
+  /** Leave-one-out r.m.s. error (dB) of the median rule over the data, or null with too few groups. */
+  looRmsDb: number | null;
+}
+
+/**
+ * Index of the powers a schedule source documents (technicalSource set, powerKw given) by
+ * broadcaster and site. Only documented values enter; inferred powers never feed other inferences.
+ */
+export function siblingPowerIndex(
+  entries: readonly { id: number; stationId: number; siteId: number; powerKw?: number; technicalSource?: string }[],
+): SiblingPowerIndex {
+  const groups = new Map<string, { id: number; kw: number }[]>();
+  for (const e of entries) {
+    if (!e.technicalSource || !(e.powerKw !== undefined && e.powerKw > 0) || e.siteId < 0) continue;
+    const k = `${e.stationId}|${e.siteId}`;
+    const g = groups.get(k);
+    if (g) g.push({ id: e.id, kw: e.powerKw });
+    else groups.set(k, [{ id: e.id, kw: e.powerKw }]);
+  }
+  let n = 0, sq = 0, multi = 0;
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    multi++;
+    for (let i = 0; i < g.length; i++) {
+      const others = g.filter((_, j) => j !== i).map((x) => x.kw);
+      const err = 10 * Math.log10(g[i].kw / medianKw(others));
+      sq += err * err;
+      n++;
+    }
+  }
+  return {
+    powersFor(stationId, siteId, entryId) {
+      return (groups.get(`${stationId}|${siteId}`) ?? []).filter((x) => x.id !== entryId).map((x) => x.kw);
+    },
+    looRmsDb: multi >= 20 ? Math.sqrt(sq / n) : null,
+  };
 }

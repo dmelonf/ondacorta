@@ -5,16 +5,18 @@
 import { DATA_PATHS } from '../config/app';
 import { decodeSchedule, type ScheduleFile } from '../data/schedule-file';
 import type { ScheduleData, ScheduleEntry } from '../data/types';
-import { inferAntenna, powerFor, type TransmissionContext } from '../propagation/antenna';
+import { inferAntenna, powerFor, voacapTxGain, type VoacapTxGain } from '../propagation/antenna';
+import { transmissionContext } from '../propagation/transmission-context';
+import { hmF2SigmaKm } from '../propagation/tx-gain';
 import {
   NOISE_ENVIRONMENTS,
   ReceptionModel,
   estimateFromReference,
   type NoiseEnvironment,
   type ReferencePrediction,
+  type TxGainInput,
 } from '../propagation/reception';
 import { parseIonoMonth } from '../propagation/voacap';
-import { locationUsable } from '../ranking/certainty';
 import { activeTransmissions, groupProgrammes, toRanked, type RankedTransmission } from '../ranking/rank';
 import { occurrencesBetween } from '../schedule/occurrence';
 import { kpAt, solarIndexFor, type SpaceWeatherSnapshot } from '../spaceweather';
@@ -85,34 +87,17 @@ export class EngineHost {
     this.model.addMonth(parseIonoMonth(buf));
   }
 
-  private context(e: ScheduleEntry): TransmissionContext | null {
-    const data = this.data!;
-    const site = e.siteId >= 0 ? data.sites[e.siteId] : undefined;
-    // No propagation path without a usable transmitter location (never a guessed one).
-    if (!site || !locationUsable(site)) return null;
-    return {
-      tx: { lat: site.lat, lon: site.lon },
-      txCountry: site.country,
-      homeCountry: data.stations[e.stationId].country,
-      stationName: data.stations[e.stationId].name,
-      target: e.target,
-      category: e.category,
-      azimuthDeg: e.azimuthDeg,
-      powerKw: e.powerKw,
-      sitePowers: site.nominalPowers,
-      antennaCode: e.antennaCode,
-      antennaDesignation: e.antennaCode !== undefined ? data.antennas?.[e.antennaCode] : undefined,
-      technicalSource: e.technicalSource,
-    };
-  }
-
   assumptionsFor(e: ScheduleEntry): TransmissionAssumptions | null {
-    const ctx = this.context(e);
+    const ctx = transmissionContext(this.data!, e);
     if (!ctx) return null;
     const antenna = inferAntenna(ctx);
     return { antenna, power: powerFor(ctx, antenna) };
   }
 
+  /**
+   * One VOACAP run at 1 kW from a site to the receiver, for a set of frequencies; frequencies in
+   * `gains` use that documented antenna pattern, the others an isotropic antenna.
+   */
   private reference(
     siteId: number,
     rx: { lat: number; lon: number },
@@ -121,19 +106,27 @@ export class EngineHost {
     utcHour: number,
     freqsMHz: number[],
     noise: NoiseEnvironment,
+    gains: ReadonlyMap<number, VoacapTxGain> = new Map(),
   ): ReferencePrediction {
     const site = this.data!.sites[siteId];
-    const key = [siteId, rx.lat.toFixed(3), rx.lon.toFixed(3), month, ssn, utcHour, noise, freqsMHz.join(',')].join('|');
+    const freqKeys = freqsMHz.map((f) => (gains.has(f) ? `${f}:${gains.get(f)!.key}` : String(f)));
+    const key = [siteId, rx.lat.toFixed(3), rx.lon.toFixed(3), month, ssn, utcHour, noise, freqKeys.join(',')].join('|');
     let ref = this.cache.get(key);
     if (!ref) {
+      const tx = { lat: site.lat, lon: site.lon };
+      // Day-to-day spread of the reflection height above the transmitter at this hour (tx-gain.ts).
+      const sigmaHKm = hmF2SigmaKm(tx, month, utcHour);
+      const txGains = new Map<number, TxGainInput>();
+      for (const [f, g] of gains) txGains.set(f, { key: g.key, gainDbi: g.gainFn(sigmaHKm) });
       ref = this.model.reference({
-        tx: { lat: site.lat, lon: site.lon },
+        tx,
         rx,
         month,
         ssn,
         utcHour,
         freqsMHz,
         noiseDbwAt3MHz: NOISE_ENVIRONMENTS[noise],
+        txGains,
       });
       if (this.cache.size > 4000) this.cache.clear();
       this.cache.set(key, ref);
@@ -157,25 +150,51 @@ export class EngineHost {
       includeOther: req.includeOther,
       includeUncertain: req.includeUncertain === true,
     });
-    const bySite = new Map<number, number[]>();
+    // One VOACAP run per site covers all its frequencies. Transmissions with a documented antenna
+    // need their own pattern in the run; when two transmissions share a site and a frequency with
+    // different antennas, the second goes into a further run ("layer") of that site.
+    const assumptions: Record<number, TransmissionAssumptions> = {};
+    const gainOf = new Map<number, VoacapTxGain | null>();
+    const bySite = new Map<number, Map<number, (VoacapTxGain | null)[]>>();
     for (const a of active) {
       if (!a.locationKnown) continue;
-      const f = bySite.get(a.entry.siteId) ?? [];
-      f.push(a.entry.khz / 1000);
-      bySite.set(a.entry.siteId, f);
-    }
-    const refs = new Map<number, ReferencePrediction>();
-    for (const [siteId, freqs] of bySite) {
-      const uniq = [...new Set(freqs)].sort((a, b) => a - b);
-      refs.set(siteId, this.reference(siteId, req.rx, month, solar.r12, utcHour, uniq, req.noise));
-    }
-    const assumptions: Record<number, TransmissionAssumptions> = {};
-    const ranked: RankedTransmission[] = active.map((a) => {
       const as = this.assumptionsFor(a.entry);
-      const ref = refs.get(a.entry.siteId);
-      if (!as || !ref) return toRanked(a, null);
+      if (!as) continue;
       assumptions[a.entry.id] = as;
-      return toRanked(a, estimateFromReference(ref, a.entry.khz / 1000, as.antenna, as.power));
+      const g = voacapTxGain(as.antenna);
+      gainOf.set(a.entry.id, g);
+      const byFreq = bySite.get(a.entry.siteId) ?? new Map<number, (VoacapTxGain | null)[]>();
+      const f = a.entry.khz / 1000;
+      const list = byFreq.get(f) ?? [];
+      if (!list.some((x) => (x?.key ?? null) === (g?.key ?? null))) list.push(g);
+      byFreq.set(f, list);
+      bySite.set(a.entry.siteId, byFreq);
+    }
+    const refs = new Map<number, ReferencePrediction[]>();
+    for (const [siteId, byFreq] of bySite) {
+      const layers = Math.max(...[...byFreq.values()].map((l) => l.length));
+      const runs: ReferencePrediction[] = [];
+      for (let i = 0; i < layers; i++) {
+        const freqs: number[] = [];
+        const gains = new Map<number, VoacapTxGain>();
+        for (const [f, list] of byFreq) {
+          if (i >= list.length) continue;
+          freqs.push(f);
+          if (list[i]) gains.set(f, list[i]!);
+        }
+        freqs.sort((a, b) => a - b);
+        runs.push(this.reference(siteId, req.rx, month, solar.r12, utcHour, freqs, req.noise, gains));
+      }
+      refs.set(siteId, runs);
+    }
+    const ranked: RankedTransmission[] = active.map((a) => {
+      const as = assumptions[a.entry.id];
+      if (!as) return toRanked(a, null);
+      const f = a.entry.khz / 1000;
+      const key = gainOf.get(a.entry.id)?.key ?? null;
+      const layer = bySite.get(a.entry.siteId)!.get(f)!.findIndex((x) => (x?.key ?? null) === key);
+      const ref = refs.get(a.entry.siteId)![layer];
+      return toRanked(a, estimateFromReference(ref, f, as.antenna, as.power));
     });
     return {
       type: 'rank',
@@ -232,8 +251,10 @@ export class EngineHost {
       await this.ensureMonth(month);
       const solar = solarIndexFor(t, this.spaceWeather);
       const utcHour = t.getUTCHours() + 0.5;
-      const ref = this.reference(src.siteId, req.rx, month, solar.r12, utcHour, [e.khz / 1000], req.noise);
-      const est = estimateFromReference(ref, e.khz / 1000, as.antenna, as.power);
+      const g = voacapTxGain(as.antenna);
+      const f = e.khz / 1000;
+      const ref = this.reference(src.siteId, req.rx, month, solar.r12, utcHour, [f], req.noise, g ? new Map([[f, g]]) : undefined);
+      const est = estimateFromReference(ref, f, as.antenna, as.power);
       hours.push({
         timeMs: hourStart,
         onAir,
