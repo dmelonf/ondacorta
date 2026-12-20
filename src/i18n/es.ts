@@ -123,7 +123,6 @@ export const es = {
     invalidLat: 'La latitud debe estar entre −90 y 90.',
     invalidLon: 'La longitud debe estar entre −180 y 180.',
     timeZone: 'Zona horaria',
-    timeZoneAuto: 'Detectada automáticamente',
     timeZoneNone:
       'Este punto no tiene una zona horaria civil (por ejemplo, en alta mar). Elegí una o usá UTC.',
     useThisPlace: 'Usar este lugar',

@@ -75,18 +75,26 @@ export function LocationDialog({
   }, [query]);
 
   const tz = useMemo(() => (draft ? timeZoneFor(draft.lat, draft.lon) : null), [draft]);
-  useEffect(() => {
-    if (tz?.nautical) setManualZone('UTC');
-  }, [tz]);
 
   const latNum = Number(latText.replace(',', '.'));
   const lonNum = Number(lonText.replace(',', '.'));
   const latErr = latText.trim() === '' || !Number.isFinite(latNum) || Math.abs(latNum) > 90 ? T.invalidLat : null;
   const lonErr = lonText.trim() === '' || !Number.isFinite(lonNum) || Math.abs(lonNum) > 180 ? T.invalidLon : null;
 
+  /**
+   * A place picked by search, map, geolocation or coordinates is used at once. Only a point with no
+   * civil time zone (open sea) waits, so that the user can choose the zone first.
+   */
   const pick = (lat: number, lon: number, label?: string) => {
     const d = { lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(normalizeLon(lon) * 1e4) / 1e4 };
-    setDraft({ ...d, label: label ?? `${T.custom} (${formatCoords(d.lat, d.lon)})` });
+    const picked = { ...d, label: label ?? `${T.custom} (${formatCoords(d.lat, d.lon)})` };
+    const guess = timeZoneFor(d.lat, d.lon);
+    if (guess.zone && !guess.nautical) {
+      onSave({ ...picked, timeZone: guess.zone });
+      return;
+    }
+    setManualZone('UTC');
+    setDraft(picked);
     setLatText(String(d.lat));
     setLonText(String(d.lon));
   };
@@ -108,9 +116,8 @@ export function LocationDialog({
   };
 
   const confirm = () => {
-    if (!draft || !tz) return;
-    const zone = tz.nautical || !tz.zone ? manualZone : tz.zone;
-    onSave({ label: draft.label, lat: draft.lat, lon: draft.lon, timeZone: zone });
+    if (!draft) return;
+    onSave({ label: draft.label, lat: draft.lat, lon: draft.lon, timeZone: manualZone });
   };
 
   return (
@@ -160,33 +167,29 @@ export function LocationDialog({
         )}
       </section>
 
-      {/* Right below the search: the picked place, its time zone and the buttons to use it. */}
+      {/* Right below the search: a point at sea, which needs a time zone chosen before it is used. */}
       {draft && tz && (
         <section className="sheet-section" aria-live="polite">
           <h3>{T.selectedPoint}</h3>
           <p style={{ color: 'var(--md-on-surface)' }}>{draft.label}</p>
-          {tz.nautical || !tz.zone ? (
-            <div className="field">
-              <label htmlFor="tz">{T.timeZone}</label>
-              <select id="tz" value={manualZone} onChange={(e) => setManualZone(e.target.value)}>
-                {zoneChoices(tz.zone).map((z) => (
-                  <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>
-                ))}
-              </select>
-              <span className="hint">{T.timeZoneNone}</span>
-            </div>
-          ) : (
-            <p>
-              {T.timeZone}: {tz.zone.replace(/_/g, ' ')} <span className="hint">({T.timeZoneAuto})</span>
-            </p>
-          )}
+          <div className="field">
+            <label htmlFor="tz">{T.timeZone}</label>
+            <select id="tz" value={manualZone} onChange={(e) => setManualZone(e.target.value)}>
+              {zoneChoices(tz.zone).map((z) => (
+                <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>
+              ))}
+            </select>
+            <span className="hint">{T.timeZoneNone}</span>
+          </div>
         </section>
       )}
 
       <div className="button-row sheet-section">
-        <button type="button" className="primary" disabled={!draft} onClick={confirm}>
-          {T.useThisPlace}
-        </button>
+        {draft && (
+          <button type="button" className="primary" onClick={confirm}>
+            {T.useThisPlace}
+          </button>
+        )}
         <button type="button" className="secondary" onClick={() => onSave(DEFAULT_LOCATION)}>
           {T.restoreDefault}
         </button>
@@ -238,7 +241,7 @@ export function LocationDialog({
               disabled={!!latErr || !!lonErr}
               onClick={() => pick(latNum, lonNum)}
             >
-              {T.selectedPoint}: {latErr || lonErr ? '—' : formatCoords(latNum, lonNum)}
+              {T.useThisPlace}: {latErr || lonErr ? '—' : formatCoords(latNum, lonNum)}
             </button>
           </div>
         </details>
