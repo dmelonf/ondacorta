@@ -396,28 +396,24 @@ export function DetailsSheet({
 interface Segment {
   from: number;
   to: number;
-  /** This programme on air, the frequency in another language, or neither. */
-  kind: 'on' | 'other' | 'off';
+  /** The station on this frequency (in any language), or nothing. */
+  kind: 'on' | 'off';
 }
 
 /** The parts of a forecast hour, left to right, as fractions of the hour. */
 function segments(x: ForecastHour): Segment[] {
-  const parts: Segment[] = [
-    ...x.onAirSpans.map(([from, to]) => ({ from, to, kind: 'on' as const })),
-    ...x.otherLanguageSpans.map(([from, to]) => ({ from, to, kind: 'other' as const })),
-  ].sort((a, b) => a.from - b.from);
   const out: Segment[] = [];
   let pos = 0;
-  for (const p of parts) {
-    if (p.from > pos) out.push({ from: pos, to: p.from, kind: 'off' });
-    out.push(p);
-    pos = p.to;
+  for (const [from, to] of x.onAirSpans) {
+    if (from > pos) out.push({ from: pos, to: from, kind: 'off' });
+    out.push({ from, to, kind: 'on' });
+    pos = to;
   }
   if (pos < 1) out.push({ from: pos, to: 1, kind: 'off' });
   return out;
 }
 
-/** A bar's background: each part of the hour in its colour (--on, --other, --off in styles.css). */
+/** A bar's background: each part of the hour in its colour (--on, --off in styles.css). */
 function barFill(segs: Segment[]): string {
   if (segs.length === 1) return `var(--${segs[0].kind})`;
   const pct = (f: number) => `${+(f * 100).toFixed(2)}%`;
@@ -429,13 +425,12 @@ function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: stri
   if (!hours.length) return <p>—</p>;
   const h = (snr: number | null) => (snr === null ? 3 : Math.max(3, Math.min(84, ((snr + 3) / 48) * 84)));
   const at = (x: ForecastHour, f: number) => formatTime(x.timeMs + f * 3600_000, tz);
-  const anyOther = hours.some((x) => x.otherLanguageSpans.length > 0);
   return (
     <div>
       <div className="forecast" role="img" aria-label={D.forecast}>
         {hours.map((x) => {
           const segs = segments(x);
-          const label = { on: qualityText(x.quality), other: D.forecastOtherTitle, off: D.forecastOffTitle };
+          const label = { on: qualityText(x.quality), off: D.forecastOffTitle };
           const title =
             segs.length === 1
               ? `${at(x, 0)} · ${label[segs[0].kind]}`
@@ -460,7 +455,6 @@ function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: stri
       <ul className="forecast-legend">
         <li><i className="on" />{D.forecastOn}</li>
         <li><i className="weak" />{D.forecastWeak}</li>
-        {anyOther && <li><i className="other" />{D.forecastOther}</li>}
         <li><i />{D.forecastOff}</li>
       </ul>
     </div>

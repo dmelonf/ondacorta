@@ -40,21 +40,6 @@ function hourSpans(e: ScheduleEntry, hourStart: number): [number, number][] {
   ]);
 }
 
-/** The parts of sorted, merged intervals `from` not covered by sorted, merged intervals `cut`. */
-function subtractSpans(from: [number, number][], cut: [number, number][]): [number, number][] {
-  const out: [number, number][] = [];
-  for (const [a, b] of from) {
-    let pos = a;
-    for (const [c, d] of cut) {
-      if (d <= pos || c >= b) continue;
-      if (c > pos) out.push([pos, c]);
-      pos = Math.max(pos, d);
-    }
-    if (pos < b) out.push([pos, b]);
-  }
-  return out;
-}
-
 /** Sorts intervals and joins those that overlap or touch. */
 function mergeSpans(spans: [number, number][]): [number, number][] {
   const out: [number, number][] = [];
@@ -206,52 +191,38 @@ export class EngineHost {
    * 24 hourly predictions for one frequency of a programme.
    *
    * The parts of an hour on air are those covered by any entry of the same station, frequency and
-   * language(s), the same rule the station card uses to follow back-to-back entries (EiBi often
-   * splits one broadcast into several slots, sometimes from different transmitter sites). They
-   * are given as fractions of the hour, so a half-hour slot fills half of its bar: a station that
-   * alternates two languages every 30 minutes is on air in both, for half of each hour. That
-   * hour's prediction, at its middle, comes from an entry on air during it: the selected one if
-   * it is, otherwise one from the same site, otherwise one with a known site. Off-air hours use
-   * the selected entry, to show how the frequency would be heard if it were on air.
+   * category, in any language: what a listener tuned to that frequency hears. This follows
+   * back-to-back entries (EiBi often splits one broadcast into several slots, sometimes from
+   * different transmitter sites) and language changes (the "Idiomas en … kHz" list). They are
+   * given as fractions of the hour, so a half-hour slot fills half of its bar.
    *
-   * The parts of the hour when the station uses the same frequency for another language (same
-   * station, frequency and category, as in the "Idiomas en … kHz" list) are given separately,
-   * so the page can tell them apart from silence.
+   * That hour's prediction, at its middle, comes from an entry on air during it: the selected one
+   * if it is; otherwise one of the same programme (same languages), else one in another language;
+   * among those, one from the selected entry's site, else one with a known site. Off-air hours use
+   * the selected entry, to show how the frequency would be heard if it were on air.
    */
   async forecast(req: ForecastRequest): Promise<ForecastResponse> {
     const data = this.data;
     if (!data) throw new Error('not initialised');
     const e = data.entries[req.entryId];
     const langs = e.languages.join(',');
-    const programme = data.entries.filter(
-      (s) => s.stationId === e.stationId && s.khz === e.khz && s.languages.join(',') === langs,
-    );
-    const otherLanguages = data.entries.filter(
-      (s) =>
-        s.stationId === e.stationId &&
-        s.khz === e.khz &&
-        s.category === e.category &&
-        s.languages.length > 0 &&
-        s.languages.join(',') !== langs,
-    );
+    const carrier = data.entries.filter((s) => s.stationId === e.stationId && s.khz === e.khz && s.category === e.category);
+    const pick = (xs: ScheduleEntry[]) =>
+      xs.find((s) => s.siteId === e.siteId) ?? xs.find((s) => this.assumptionsFor(s)) ?? xs[0];
     const first = Math.floor(req.fromMs / HOUR) * HOUR;
     const hours: ForecastHour[] = [];
     for (let i = 0; i < 24; i++) {
       const hourStart = first + i * HOUR;
       const t = new Date(hourStart + HOUR / 2);
-      const onAirNow = programme.filter((s) => hourSpans(s, hourStart).length > 0);
+      const onAirNow = carrier.filter((s) => hourSpans(s, hourStart).length > 0);
       const onAirSpans = mergeSpans(onAirNow.flatMap((s) => hourSpans(s, hourStart)));
-      const otherLanguageSpans = subtractSpans(
-        mergeSpans(otherLanguages.flatMap((s) => hourSpans(s, hourStart))),
-        onAirSpans,
-      );
       const src = onAirNow.includes(e)
         ? e
-        : (onAirNow.find((s) => s.siteId === e.siteId) ?? onAirNow.find((s) => this.assumptionsFor(s)) ?? onAirNow[0] ?? e);
+        : (pick(onAirNow.filter((s) => s.languages.join(',') === langs)) ?? pick(onAirNow) ?? e);
       const onAir = onAirSpans.length > 0;
       const as = this.assumptionsFor(src);
       if (!as) {
-        hours.push({ timeMs: hourStart, onAir, onAirSpans, otherLanguageSpans, snrDb: null, quality: null });
+        hours.push({ timeMs: hourStart, onAir, onAirSpans, snrDb: null, quality: null });
         continue;
       }
       const month = t.getUTCMonth() + 1;
@@ -264,7 +235,6 @@ export class EngineHost {
         timeMs: hourStart,
         onAir,
         onAirSpans,
-        otherLanguageSpans,
         snrDb: est && Number.isFinite(est.snrDb) ? est.snrDb : null,
         quality: est ? est.quality : null,
       });

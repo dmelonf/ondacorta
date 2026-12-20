@@ -56,15 +56,10 @@ export interface RankResponse {
 
 export interface ForecastHour {
   timeMs: number;
-  /** Some part of the hour is on air. */
+  /** The station is on this frequency during some part of the hour, in any language. */
   onAir: boolean;
   /** The parts of the hour on air, as [start, end) fractions of the hour, sorted and merged. */
   onAirSpans: [number, number][];
-  /**
-   * The parts of the hour when the station uses this frequency for another language (and this
-   * programme is not on air), as [start, end) fractions of the hour, sorted and merged.
-   */
-  otherLanguageSpans: [number, number][];
   snrDb: number | null;
   quality: QualityLevel | null;
 }

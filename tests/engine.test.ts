@@ -142,57 +142,54 @@ describe('prediction host', () => {
     expect(none.hours.every((x) => x.snrDb === null)).toBe(true);
   });
 
-  it('counts the following slots of the same programme as on air in the forecast', async () => {
-    // One programme split into two EiBi slots from different sites, then another language.
+  it('counts the following slots on the frequency as on air, in any language', async () => {
+    // One programme split into two EiBi slots from different sites, then another language from
+    // each site; another station on the same frequency does not count.
     const split = dataset([
       entry({ id: 0, khz: 9650, startMin: 21 * 60, endMin: 22 * 60, stationId: 1, siteId: 1 }),
       entry({ id: 1, khz: 9650, startMin: 22 * 60, endMin: 23 * 60, stationId: 1, siteId: 0 }),
       entry({ id: 2, khz: 9650, startMin: 23 * 60, endMin: 24 * 60, stationId: 1, siteId: 1, languages: ['E'] }),
+      entry({ id: 3, khz: 9650, startMin: 0, endMin: 60, stationId: 1, siteId: 0, languages: ['E'] }),
+      entry({ id: 4, khz: 9650, startMin: 60, endMin: 120, stationId: 0, siteId: 0 }),
     ]);
     const h = host();
     h.setInputs(split, sw);
     const req = { type: 'forecast' as const, fromMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential' as const };
     const f = await h.forecast({ ...req, reqId: 1, entryId: 0 });
-    expect(f.hours.filter((x) => x.onAir).map((x) => new Date(x.timeMs).getUTCHours())).toEqual([21, 22]);
-    // The 22 UTC hour is predicted from the second slot's transmitter (Buenos Aires, not Romania).
+    expect(f.hours.filter((x) => x.onAir).map((x) => new Date(x.timeMs).getUTCHours())).toEqual([21, 22, 23, 0]);
+    // The 22 UTC hour is predicted from the second slot's transmitter (Buenos Aires, not Romania),
+    // and the 00 UTC hour, in English, from the transmitter of that slot (Buenos Aires again).
     const second = await h.forecast({ ...req, reqId: 2, entryId: 1 });
     expect(f.hours[10].snrDb).toBe(second.hours[10].snrDb);
     expect(f.hours[10].snrDb).not.toBe(f.hours[9].snrDb);
+    const english = await h.forecast({ ...req, reqId: 3, entryId: 3 });
+    expect(f.hours[12].snrDb).toBe(english.hours[12].snrDb);
+    expect(f.hours[12].snrDb).not.toBe(f.hours[11].snrDb);
   });
 
-  it('gives the part of each hour on air when languages alternate every half hour', async () => {
-    // Like VOA Radio Ashna on 12140 kHz: Dari and Pashto take turns, 30 minutes each.
+  it('gives the part of each hour on air, whatever the language', async () => {
+    // Like VOA Radio Ashna on 12140 kHz: Dari and Pashto take turns, 30 minutes each, then a
+    // lone half-hour slot.
     const alternating = dataset([
       entry({ id: 0, khz: 12140, startMin: 15 * 60, endMin: 15 * 60 + 30, stationId: 1, siteId: 1, languages: ['DR'] }),
       entry({ id: 1, khz: 12140, startMin: 15 * 60 + 30, endMin: 16 * 60, stationId: 1, siteId: 1, languages: ['PS'] }),
       entry({ id: 2, khz: 12140, startMin: 16 * 60, endMin: 16 * 60 + 30, stationId: 1, siteId: 1, languages: ['DR'] }),
       entry({ id: 3, khz: 12140, startMin: 16 * 60 + 30, endMin: 17 * 60 + 30, stationId: 1, siteId: 1, languages: ['PS'] }),
-      // A third language from another site, overlapping the first Dari and Pashto slots.
-      entry({ id: 4, khz: 12140, startMin: 15 * 60 + 15, endMin: 15 * 60 + 45, stationId: 1, siteId: 0, languages: ['E'] }),
+      entry({ id: 4, khz: 12140, startMin: 19 * 60, endMin: 19 * 60 + 30, stationId: 1, siteId: 1, languages: ['DR'] }),
     ]);
     const h = host();
     h.setInputs(alternating, sw);
     const req = { type: 'forecast' as const, fromMs: Date.parse('2026-12-18T15:10:00Z'), rx: MDP, noise: 'residential' as const };
     const spans = (f: { hours: { timeMs: number; onAirSpans: [number, number][] }[] }) =>
       f.hours.filter((x) => x.onAirSpans.length).map((x) => [new Date(x.timeMs).getUTCHours(), x.onAirSpans]);
-    // The current hour is on air in Dari, although Pashto has taken over by its middle.
-    const dari = await h.forecast({ ...req, reqId: 1, entryId: 0 });
-    expect(spans(dari)).toEqual([
-      [15, [[0, 0.5]]],
-      [16, [[0, 0.5]]],
-    ]);
-    // The rest of those hours, and the last Pashto slot, are the frequency in another language;
-    // minutes of the programme itself never count as another language.
-    expect(dari.hours.filter((x) => x.otherLanguageSpans.length).map((x) => [new Date(x.timeMs).getUTCHours(), x.otherLanguageSpans])).toEqual([
-      [15, [[0.5, 1]]],
-      [16, [[0.5, 1]]],
+    const expected = [
+      [15, [[0, 1]]],
+      [16, [[0, 1]]],
       [17, [[0, 0.5]]],
-    ]);
-    expect(spans(await h.forecast({ ...req, reqId: 2, entryId: 1 }))).toEqual([
-      [15, [[0.5, 1]]],
-      [16, [[0.5, 1]]],
-      [17, [[0, 0.5]]],
-    ]);
+      [19, [[0, 0.5]]],
+    ];
+    expect(spans(await h.forecast({ ...req, reqId: 1, entryId: 0 }))).toEqual(expected);
+    expect(spans(await h.forecast({ ...req, reqId: 2, entryId: 1 }))).toEqual(expected);
   });
 
   it('joins back-to-back slots of one programme into a whole hour on air', async () => {

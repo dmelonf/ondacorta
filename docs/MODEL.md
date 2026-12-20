@@ -47,19 +47,16 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    "En castellano" filter, a programme in another language is listed too if one of its
    frequencies switches to Spanish within 60 minutes (`SWITCH_SOON_MIN`), shown on that frequency.
 7. **24-hour forecast** (`EngineHost.forecast`). The details sheet shows one bar per hour for
-   the selected frequency, its height evaluated at the middle of each hour. The minutes on air
-   are those covered by any slot of the same station, frequency and language, the same rule the
-   card uses for "Hasta las …": EiBi often splits one broadcast into several slots, sometimes
-   from different transmitter sites. A bar is coloured only across the part of the hour on air,
-   left to right. A station that alternates two languages every 30 minutes (VOA Radio Ashna on
-   12140 kHz, Dari and Pashto) therefore fills half of each bar in either language, where a
-   single check at the middle of the hour had shown the Dari half-hours as off air. An hour is
-   predicted from the transmitter of a slot on air during it. Minutes when the station uses the
-   frequency for another language (same station, frequency and category, as in the "Idiomas en
-   … kHz" list) are drawn in a muted orange (`--chart-other-language`, checked for colour-vision
-   deficiencies against the other bar colours), apart from minutes off air (dark grey). Hours
-   without the programme show the prediction for the selected slot's transmitter, as if it
-   were on air.
+   the selected frequency, its height evaluated at the middle of each hour. A bar is coloured
+   across the minutes when the station is on that frequency, in any language (same station,
+   frequency and category): what a listener tuned to it hears. This follows back-to-back slots
+   (EiBi often splits one broadcast into several, sometimes from different transmitter sites)
+   and language changes. A station that alternates two languages every 30 minutes (VOA Radio
+   Ashna on 12140 kHz, Dari and Pashto) therefore fills its bars, where a single check at the
+   middle of the hour had shown the selected language's half-hours as off air; a lone
+   half-hour slot fills half of its bar. An hour is predicted from the transmitter of a slot on
+   air during it, of the same programme if there is one. Off-air hours and minutes (dark grey)
+   show the prediction for the selected slot's transmitter, as if it were on air.
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour and noise setting. A full ranking of the ~8,000-entry schedule takes about 50–100 ms on
