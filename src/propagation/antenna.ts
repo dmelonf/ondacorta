@@ -27,7 +27,7 @@ import { ITU_TO_ISO } from '../data/codes/countries';
 import countryCenters from '../data/codes/country-centers.json';
 import { sitePowersForStation, type SitePower } from '../data/site-power';
 import { antennaPatternForCode } from '../data/codes/antenna-codes';
-import { medianGainOverTakeoff, txPattern, type PatternSpec } from './tx-gain';
+import { txPattern, type PatternSpec } from './tx-gain';
 import { TX_MODEL_PIECES } from './model-pieces';
 
 export interface AntennaModel {
@@ -228,8 +228,8 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
 export interface VoacapTxGain {
   /** Identifies the pattern and frequency, to key VOACAP runs. */
   key: string;
-  /** The gain for each mode: median over the day-to-day spread of the take-off angle, for a reflection-height spread (km). */
-  gainFn(sigmaHKm: number): (azimuthDeg: number, elevationDeg: number) => number;
+  /** Gain (dBi) towards a path azimuth at a mode's take-off angle (degrees). */
+  gainDbi(azimuthDeg: number, elevationDeg: number): number;
   /** Documented uncertainty of the gain (dB) towards a path azimuth and take-off angle. */
   sigmaDb(azimuthDeg: number, elevationDeg: number): number;
 }
@@ -239,11 +239,7 @@ export function voacapTxGain(a: AntennaModel): VoacapTxGain | null {
   if (!a.pattern) return null;
   const p = txPattern(a.pattern, a.pattern.freqMHz);
   if (!p) return null;
-  return {
-    key: p.key,
-    gainFn: (sigmaHKm) => (TX_MODEL_PIECES.takeoffMedian ? medianGainOverTakeoff(p, sigmaHKm) : p.gainDbi),
-    sigmaDb: p.sigmaDb,
-  };
+  return { key: p.key, gainDbi: p.gainDbi, sigmaDb: p.sigmaDb };
 }
 
 /** Gain (dBi) towards a bearing, using the parabolic main-lobe model of ITU-R antenna patterns. */

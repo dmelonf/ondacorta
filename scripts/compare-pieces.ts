@@ -30,7 +30,6 @@ type Piece = keyof typeof TX_MODEL_PIECES;
 const STEPS: { piece: Piece; label: string }[] = [
   { piece: 'documentedPatterns', label: 'pattern' },
   { piece: 'orientationAverage', label: 'orient.' },
-  { piece: 'takeoffMedian', label: 'take-off' },
   { piece: 'screenBackSigma', label: 'screen σ' },
   { piece: 'siblingPower', label: 'borrowed' },
 ];

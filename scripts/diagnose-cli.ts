@@ -19,7 +19,6 @@ import { decodeSchedule, type ScheduleFile } from '../src/data/schedule-file';
 import { distanceKm, initialBearing } from '../src/geo/geodesy';
 import { antennaGainToward, inferAntenna, powerFor, voacapTxGain } from '../src/propagation/antenna';
 import { transmissionContext } from '../src/propagation/transmission-context';
-import { hmF2SigmaKm } from '../src/propagation/tx-gain';
 import {
   BANDWIDTH_DB,
   NOISE_ENVIRONMENTS,
@@ -152,7 +151,6 @@ function main() {
     );
 
     const g = voacapTxGain(antenna);
-    const sigmaHKm = hmF2SigmaKm(ctx.tx, month, utcHour);
     const ref = model.reference({
       tx: ctx.tx,
       rx,
@@ -161,12 +159,12 @@ function main() {
       utcHour,
       freqsMHz: [e.khz / 1000],
       noiseDbwAt3MHz: NOISE_ENVIRONMENTS[noise],
-      ...(g ? { txGains: new Map([[e.khz / 1000, { key: g.key, gainDbi: g.gainFn(sigmaHKm) }]]) } : {}),
+      ...(g ? { txGains: new Map([[e.khz / 1000, { key: g.key, gainDbi: g.gainDbi }]]) } : {}),
     });
     const r = ref.shortPath.byFreq.get(e.khz / 1000);
     if (r) {
       console.log(
-        `  VOACAP     1 kW ${g ? `into the pattern (take-off spread from σ(hmF2) ${f1(sigmaHKm)} km; gain ${f1(r.txGainDbi)} dBi at the mode's angle)` : 'isotropic'}, ` +
+        `  VOACAP     1 kW ${g ? `into the pattern (gain ${f1(r.txGainDbi)} dBi at the mode's angle)` : 'isotropic'}, ` +
           `short path: MUF ${f1(ref.shortPath.path.circuitMufMHz)} MHz  ` +
           `mode ${r.modeLabel || 'none'}  hops ${r.hops}  takeoff ${f1(r.takeoffAngleDeg)}°  loss ${f1(r.totalLossDb)} dB  ` +
           `signal ${f1(r.signalPowerDbw)} dBW  noise ${f1(r.noisePowerDbw)} dBW  SNR ${f1(r.snrDb)} dB-Hz`,

@@ -15,8 +15,6 @@ export const TX_MODEL_PIECES = {
    * azimuth as its uncertainty; off: it is pointed at the azimuth the source gives (HFCC: 0).
    */
   orientationAverage: true,
-  /** VOACAP gets the median gain over the take-off spread; off: the gain at the median take-off angle. */
-  takeoffMedian: true,
   /** The 2.9 dB uncertainty behind an aperiodic screen; off: none. */
   screenBackSigma: true,
   /** The broadcaster's documented powers at the same site are borrowed; off: the class range. */

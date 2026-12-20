@@ -43,7 +43,7 @@ The repository already contains processed data, so the app works right after `np
 | `npm run data:iono` | Rebuild the ionospheric coefficient files from DVOACAP (never needed in normal use) |
 | `npx tsx scripts/rank-cli.ts [--lat … --lon … --time ISO --top N --es --uncertain]` | Print the ranking for a place and time (same code path as the app) |
 | `npx tsx scripts/diagnose-cli.ts [--lat … --lon … --time ISO --match "Name,Name" --khz 3955,5900]` | Step-by-step breakdown of the estimate for chosen stations or frequencies, including hidden listings: schedule status, site, antenna, power range, VOACAP result, MUFday, final SNR distribution |
-| `npx tsx scripts/compare-pieces.ts [--schedule … --date … --hours 0,3,… --rx "Name:lat,lon;…" --threshold 6 --json out.json]` | Switch the pieces of the transmitter model on one by one (antenna patterns, azimuth average, take-off median, screen uncertainty, borrowed powers) and report what each changes in the ranking |
+| `npx tsx scripts/compare-pieces.ts [--schedule … --date … --hours 0,3,… --rx "Name:lat,lon;…" --threshold 6 --json out.json]` | Switch the pieces of the transmitter model on one by one (antenna patterns, azimuth average, screen uncertainty, borrowed powers) and report what each changes in the ranking |
 | `npx tsx scripts/voacap-probe.ts txLat txLon rxLat rxLon month ssn MHz` | Raw VOACAP output for one circuit over 24 h |
 
 Raw downloads go to `data-raw/`, which is git-ignored.
@@ -160,7 +160,7 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline; place search (word matching, small Argentine towns) |
 | `tests/antenna.test.ts` | Antenna assumptions, documented antenna patterns and types (directional, bidirectional, non-directional), power sources (schedule, site name, borrowed, class range), switching off each piece |
-| `tests/antenna-pattern.test.ts` | Antenna patterns against ITU-R BS.80-3 tables and BS.705-2 figures, slew, floor, integration step; take-off spread and median; documented gain uncertainty |
+| `tests/antenna-pattern.test.ts` | Antenna patterns against ITU-R BS.80-3 tables and BS.705-2 figures, slew, floor, integration step; documented gain uncertainty |
 | `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names, and the broadcasters they are tied to |
 | `tests/settings.test.ts` | Stored preferences and validation |
 

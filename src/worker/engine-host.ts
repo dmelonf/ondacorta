@@ -7,7 +7,6 @@ import { decodeSchedule, type ScheduleFile } from '../data/schedule-file';
 import type { ScheduleData, ScheduleEntry } from '../data/types';
 import { inferAntenna, powerFor, voacapTxGain, type VoacapTxGain } from '../propagation/antenna';
 import { transmissionContext } from '../propagation/transmission-context';
-import { hmF2SigmaKm } from '../propagation/tx-gain';
 import {
   NOISE_ENVIRONMENTS,
   ReceptionModel,
@@ -113,13 +112,10 @@ export class EngineHost {
     const key = [siteId, rx.lat.toFixed(3), rx.lon.toFixed(3), month, ssn, utcHour, noise, freqKeys.join(',')].join('|');
     let ref = this.cache.get(key);
     if (!ref) {
-      const tx = { lat: site.lat, lon: site.lon };
-      // Day-to-day spread of the reflection height above the transmitter at this hour (tx-gain.ts).
-      const sigmaHKm = hmF2SigmaKm(tx, month, utcHour);
       const txGains = new Map<number, TxGainInput>();
-      for (const [f, g] of gains) txGains.set(f, { key: g.key, gainDbi: g.gainFn(sigmaHKm) });
+      for (const [f, g] of gains) txGains.set(f, { key: g.key, gainDbi: g.gainDbi });
       ref = this.model.reference({
-        tx,
+        tx: { lat: site.lat, lon: site.lon },
         rx,
         month,
         ssn,

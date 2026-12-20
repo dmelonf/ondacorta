@@ -261,11 +261,10 @@ describe('separable pieces of the transmitter model', () => {
     expect(pointed.pattern).toMatchObject({ azimuthDeg: 0 });
     expect(voacapTxGain(pointed)!.sigmaDb(90, 10)).toBe(0);
     expect(voacapTxGain(inferAntenna(quadrant))!.sigmaDb(90, 10)).toBeGreaterThan(0);
-    // Take-off median off: VOACAP gets the pattern's gain at the median angle.
+    // VOACAP gets the pattern's gain at each mode's take-off angle.
     const a = inferAntenna(curtain);
     const p = txPattern(a.pattern!, a.pattern!.freqMHz)!;
-    const raw = withPieces({ takeoffMedian: false }, () => voacapTxGain(a)!.gainFn(32.5));
-    expect(raw(114, 25)).toBe(p.gainDbi(114, 25));
+    expect(voacapTxGain(a)!.gainDbi(114, 25)).toBe(p.gainDbi(114, 25));
     // Screen uncertainty off.
     expect(withPieces({ screenBackSigma: false }, () => voacapTxGain(a)!.sigmaDb(294, 8))).toBe(0);
     expect(voacapTxGain(a)!.sigmaDb(294, 8)).toBe(2.9);

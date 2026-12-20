@@ -68,7 +68,7 @@ TypeScript port of VOACAP via DVOACAP) is documented in
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour, noise setting and antenna pattern. On an Apple-silicon laptop, a full ranking of the
-~7,700-entry B26 schedule with HFCC parameters takes 23–90 ms, and the first one after loading
+~7,700-entry B26 schedule with HFCC parameters takes 15–80 ms, and the first one after loading
 225 ms, which includes computing the patterns of the documented antennas on air (0.1–1 ms
 each, then cached).
 With the generic antenna for every transmission the same rankings took 10–61 ms. A 24-hour
@@ -346,30 +346,23 @@ designation at the operating frequency, after ITU-R BS.705-2 (11/2025), Annex 1:
 The design frequency is HFCC's (`antennaDesignKhz`), or the operating frequency when HFCC gives
 none. A pattern takes 0.1–1 ms to compute and is cached per antenna and frequency.
 
-**Gain for each propagation mode** (`src/propagation/tx-gain.ts`). VOACAP asks for the gain of
-each mode at that mode's take-off angle, a single monthly-median angle. The reflection height,
-and with it the angle, varies from night to night, and near a null or a narrow peak of the
-pattern the gain at the median angle is not representative. The gain handed to VOACAP is
-therefore the median of the pattern's gain over the distribution of the take-off angle:
+**Gain for each propagation mode** (`src/propagation/tx-gain.ts`). VOACAP evaluates the
+pattern at each mode's take-off angle, the single monthly-median angle it computes for the mode
+(the long-path model uses one average angle). The deciles are not widened for the night-to-night
+change of that angle: VOACAP's decile tables are empirical, measured with real antennas, and
+CCIR Report 252-2 (Supplement, Kyoto 1978, § 8.8) names the change of ray direction, "thereby
+affecting the antenna gain", among the day-to-day effects they contain. Adding it again would
+count it twice.
 
-- the angle is taken as normally distributed, not the gain in dB, so no normal distribution in
-  dB is assumed near nulls;
-- its spread comes from the day-to-day spread of the F2-layer peak height: 12.5 km by day and
-  32.5 km at night, from J. W. Wright (1962), "Mean electron density variations of the quiet
-  ionosphere, No. 13: Summary of one year of data, May 1959 – April 1960", NBS Technical Note
-  40-13, Fig. 28 (quiet days, 15–50° N along 75° W: 10–15 km at midday, 25–40 km after
-  midnight). The two are joined linearly in the solar zenith angle at the transmitter between
-  90° and 107° (the Earth's shadow at 300 km). It is converted to an angle with spherical
-  geometry at a reflection height of 300 km: `dΔ/dh = cos²Δ·R / ((R + h)²·sin φ)`, with φ half
-  the hop's central angle. That gives 0.5–1.2° by day and 1–3° at night;
-- the median is taken over 15 equiprobable points. It equals the gain at the median angle
-  wherever the gain changes monotonically with the angle, raises it in a null and lowers it at
-  a sharp peak.
-
-The deciles are not widened for this: VOACAP's decile tables are empirical, measured with real
-antennas, and CCIR Report 252-2 (Supplement, Kyoto 1978, § 8.8) names the change of ray
-direction, "thereby affecting the antenna gain", among the day-to-day effects they contain.
-Adding it again would count it twice.
+**A smoothing over the take-off angle was tried and removed.** In `9e79772` the gain handed to
+VOACAP was the median of the pattern's gain over a normal distribution of the take-off angle,
+whose spread came from the day-to-day spread of the F2-peak height (12.5 km by day, 32.5 km at
+night; Wright 1962, NBS Technical Note 40-13, Fig. 28, quiet days along 75° W in 1959–60),
+joined across twilight by a linear ramp in the solar zenith angle. It rested on those two
+assumptions and changed almost nothing: of 1,814 listed programmes (Heidelberg and Mar del
+Plata, every 3 hours), it moved 2 by more than 1 dB and changed no level. VOACAP already chooses
+among modes with the antenna gain, and the BS.705-2 floor already bounds the nulls. It was
+removed.
 
 **Documented uncertainty of the gain**, added to the deciles like the power's:
 
@@ -483,8 +476,8 @@ do not change.
     0.01 dB for every type).
 - **What each piece changes** (`scripts/compare-pieces.ts`). The pieces of the transmitter
   model can be switched off one by one (`TX_MODEL_PIECES` in `src/propagation/model-pieces.ts`):
-  documented patterns, the azimuth average for unknown orientations, the median over the
-  take-off spread, the uncertainty behind aperiodic screens, and borrowed powers. With all of
+  documented patterns, the azimuth average for unknown orientations, the uncertainty behind
+  aperiodic screens, and borrowed powers. With all of
   them off, the model gives exactly the estimates it gave before (all 5,256 compared). Switched
   on one after the other, on the B26 schedule with HFCC parameters (20 December 2026, every
   3 hours, Heidelberg and Mar del Plata; 1,814 listed programmes, best frequency of each):
@@ -494,9 +487,8 @@ do not change.
     −0.8 dB (10th–90th percentile −9.1 to +2.3 dB).
   - The patterns move 982 listings by more than 1 dB and 714 by more than 3 dB. The azimuth
     average moves 73 and 30 (against pointing at HFCC's azimuth 0), borrowed powers 39 and 39.
-    The take-off median moves 2 by more than 1 dB and changes no level: VOACAP already chooses
-    among modes with the antenna gain, and the BS.705-2 floor already flattens the nulls. The
-    screen uncertainty changes reliabilities by at most 3 percentage points.
+    The screen uncertainty changes reliabilities by at most 3 percentage points. (A smoothing
+    over the take-off angle, measured in the same way, moved 2 and was removed; see above.)
   - Of the 189 changes of 6 dB or more (or two levels) in listings that are not "Improbable"
     both times, the pattern causes 187 and borrowed powers 2; 179 are reductions. The generic
     beam (50°, −3 dB at 25° off-axis) is about twice as wide as a four-bay curtain's, which is
@@ -584,10 +576,9 @@ do not change.
   quadrant formula depart from the ITU text (see "Transmitting-antenna patterns"), and BS.80-3
   and BS.705-2 disagree on the gain of wide tuned-reflector curtains.
 - **One take-off angle per mode.** VOACAP evaluates the gain at one monthly-median angle per
-  mode (the long-path model at one average angle). The median over the take-off spread
-  smooths nulls and peaks of the pattern, but its spread rests on one station chain (Wright
-  1962, 75° W, 1959–60, quiet days) and a linear day–night transition chosen by the shadow
-  height. Sporadic-E and multi-mode angles are not represented.
+  mode (the long-path model at one average angle). On a night when the angle differs, a mode
+  near a sharp lobe edge or null can be stronger or weaker than predicted; VOACAP's empirical
+  deciles cover this only on average. Sporadic-E angles are not represented.
 - **Unimodal day-to-day statistics.** On a short path near the MUF at night, real nights are
   closer to open or closed than VOACAP's two-piece normal suggests; VOACAP represents this by a
   lower median and a wider lower decile. An explicit two-case model was tried and removed (see

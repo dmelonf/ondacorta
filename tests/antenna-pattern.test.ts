@@ -14,15 +14,7 @@ import {
   computePattern,
   parseAntennaDesignation,
 } from '../src/propagation/antenna-pattern';
-import {
-  HMF2_SIGMA_KM,
-  SCREEN_BACK_SIGMA_DB,
-  hmF2SigmaKm,
-  medianGainOverTakeoff,
-  takeoffSigmaDeg,
-  txPattern,
-  type TxPattern,
-} from '../src/propagation/tx-gain';
+import { SCREEN_BACK_SIGMA_DB, txPattern } from '../src/propagation/tx-gain';
 
 const P = (d: string) => {
   const g = parseAntennaDesignation(d);
@@ -174,47 +166,6 @@ describe('patterns against ITU-R BS.705-2 Attachment 1 (normalised with perfect 
     } finally {
       Object.assign(INTEGRATION, saved);
     }
-  });
-});
-
-describe('spread of the take-off angle', () => {
-  it('follows the spread of the reflection height, day and night (Wright 1962)', () => {
-    const equator = { lat: 0, lon: 0 };
-    expect(hmF2SigmaKm(equator, 3, 12)).toBe(HMF2_SIGMA_KM.day);
-    expect(hmF2SigmaKm(equator, 3, 0)).toBe(HMF2_SIGMA_KM.night);
-    const dusk = hmF2SigmaKm(equator, 3, 18.5);
-    expect(dusk).toBeGreaterThan(HMF2_SIGMA_KM.day);
-    expect(dusk).toBeLessThan(HMF2_SIGMA_KM.night);
-  });
-
-  it('converts a height spread into an angle spread with spherical geometry', () => {
-    // Elevation of a ray reflected at height h over a fixed ground range (half central angle φ):
-    // tan Δ = (cos φ − R/(R+h)) / sin φ. Compare dΔ/dh by finite differences.
-    const R = 6370, h = 300;
-    const elevation = (phi: number, hk: number) => Math.atan((Math.cos(phi) - R / (R + hk)) / Math.sin(phi));
-    for (const km of [500, 1500, 3000]) {
-      const phi = km / 2 / R;
-      const d = (elevation(phi, h + 0.5) - elevation(phi, h - 0.5)) * (180 / Math.PI);
-      expect(takeoffSigmaDeg(elevation(phi, h) * (180 / Math.PI), 1)).toBeCloseTo(d, 3);
-    }
-  });
-});
-
-describe('gain handed to VOACAP: median over the take-off spread', () => {
-  const fake = (gain: (el: number) => number): TxPattern =>
-    ({ key: 'test', maxGainDbi: 0, maxElevationDeg: 0, oriented: true, gainDbi: (_az: number, el: number) => gain(el), sigmaDb: () => 0 }) as unknown as TxPattern;
-
-  it('leaves the gain unchanged where it varies monotonically with the angle', () => {
-    const f = medianGainOverTakeoff(fake((el) => 0.7 * el - 3), 32.5);
-    for (const el of [3, 8, 15, 30]) expect(f(0, el)).toBeCloseTo(0.7 * el - 3, 12);
-  });
-
-  it('fills in a null and trims a sharp peak, without assuming a normal distribution in dB', () => {
-    const nullAt20 = medianGainOverTakeoff(fake((el) => 3 * Math.abs(el - 20) - 10), 32.5);
-    expect(nullAt20(0, 20)).toBeGreaterThan(-10);
-    const peakAt20 = medianGainOverTakeoff(fake((el) => -3 * Math.abs(el - 20)), 32.5);
-    expect(peakAt20(0, 20)).toBeLessThan(0);
-    expect(medianGainOverTakeoff(fake((el) => 5 - 3 * Math.abs(el - 20)), 0)(0, 20)).toBe(5);
   });
 });
 
