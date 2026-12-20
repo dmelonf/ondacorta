@@ -75,6 +75,8 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
        set the reception mode only, and the marker is removed from the displayed name. A few
        broadcasters transmit in single sideband; the sideband utilities are recognised by name.
        The details sheet tells the listener to switch the radio to SSB and pick USB or LSB.
+     - Data transmissions (weather fax, teletype, NAVTEX, FSK…) are labelled data ("Datos"), not
+       USB: they are tuned in USB but carry tones for a decoder, not voice.
      - Unknown cases default to **broadcast**, so a real broadcaster is never hidden by a
        missing rule.
      - Only broadcast is shown by default.

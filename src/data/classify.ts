@@ -38,6 +38,11 @@ const RE_JAMMER = /jammer|firedrake|\bnoise\b/i;
 const RE_NUMBERS = /\bspy\b|numbers|\bbuzzer\b|squeaky wheel|^[EGMSVX]\d{2}[a-z]?\s|^HM\d{2}\b/i;
 const RE_TIME = /time signal|^(WWVH?|CHU|BPM|RWM|BPL|HLA|LOL|YVTO|JJY)\b/i;
 const RE_DIGITAL = /\bdigital\b|\bDRM\b/i;
+/**
+ * Data transmissions (weather fax, teletype, NAVTEX, FSK…). They are tuned in USB but carry tones
+ * for a decoder, not voice, so they are labelled data. Tested on the full name ("… USB/FSK").
+ */
+const RE_DATA_SIGNAL = /\bfax\b|rtty|navtex|\bsitor\b|\bfsk\b|hfdl|squitter|\brfid\b|hf trading/i;
 const RE_PIRATE = /pirate/i;
 const RE_UTILITY =
   /\bfax\b|meteo|\bmet\b|volmet|aeradio|\buscg\b|coast ?guard|coastgd|navtex|radio wx|\bwx\b|maritime|marine r|kystradio|harbou?r|squitter|\bnavy\b|naval|air ?force|\bafb\b|military|\bldoc\b|hf trading|\brfid\b|rtty|\bsitor\b|\bale\b|aero|search and rescue|weather|beacon|channel marker|hfdl|\scontrol$/i;
@@ -76,6 +81,7 @@ export function classifyEntry(
   if (lang === '-CW') return { category: 'utility', mode: 'CW' };
   if (lang === '-TY' || lang === '-HF') return { category: 'utility', mode: 'DATA' };
   if (lang === '-EC') return { category: 'utility', mode: 'AM' };
+  if (RE_DATA_SIGNAL.test(stationName)) return { category: 'utility', mode: 'DATA' };
   if (RE_DIGITAL.test(name)) return { category: 'digital', mode: 'DRM' };
   if (RE_UTILITY.test(name) || RE_AERO_NETWORK.test(name) || RE_AMATEUR_CALL.test(name)) return { category: 'utility', mode: sideband ?? 'USB' };
   const lower = name.toLowerCase();

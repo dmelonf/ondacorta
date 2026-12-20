@@ -131,8 +131,13 @@ describe('classification', () => {
     // Sideband utilities are recognised by name; the marker only sets the mode.
     expect(classifyEntry('Guangzhou Volmet x00,30', ['E'], 'USB')).toEqual({ category: 'utility', mode: 'USB' });
     expect(classifyEntry('Beijing Volmet x15,x45', ['E'], 'LSB')).toEqual({ category: 'utility', mode: 'LSB' });
-    expect(classifyEntry('FUE French Navy USB/FSK', ['F'], '')).toEqual({ category: 'utility', mode: 'USB' });
-    expect(classifyEntry('Armor French Ny USB/FSK', ['F'], '')).toEqual({ category: 'utility', mode: 'USB' });
+    // Data transmissions tuned in USB (tones for a decoder, not voice) are labelled data.
+    expect(classifyEntry('FUE French Navy USB/FSK', ['F'], '')).toEqual({ category: 'utility', mode: 'DATA' });
+    expect(classifyEntry('Armor French Ny USB/FSK', ['F'], '')).toEqual({ category: 'utility', mode: 'DATA' });
+    expect(classifyEntry('DWD Pinneberg Met Fax', [''], '')).toEqual({ category: 'utility', mode: 'DATA' });
+    expect(classifyEntry('DWD 1 Pinneberg RTTY', ['E'], '')).toEqual({ category: 'utility', mode: 'DATA' });
+    expect(classifyEntry('NMO NAVTEX Honolulu', ['E'], '')).toEqual({ category: 'utility', mode: 'DATA' });
+    expect(classifyEntry('Shannon Volmet', ['E'], '')).toEqual({ category: 'utility', mode: 'USB' });
     expect(cat('WWV Colorado (m.ann.)')).toBe('time');
     expect(cat('LOL Buenos Aires', '-TS')).toBe('time');
     expect(cat('China Radio Int.DIGITAL', 'M')).toBe('digital');
