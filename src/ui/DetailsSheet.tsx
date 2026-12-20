@@ -403,6 +403,23 @@ export function DetailsSheet({
   );
 }
 
+/**
+ * Background of an hour that is on air for only part of it: the on-air colour across those
+ * minutes, left to right, and the off-air colour elsewhere (both set in styles.css).
+ */
+function partialFill(spans: [number, number][]): string {
+  const pct = (f: number) => `${+(f * 100).toFixed(2)}%`;
+  const stops: string[] = [];
+  let pos = 0;
+  for (const [a, b] of spans) {
+    if (a > pos) stops.push(`var(--off) ${pct(pos)} ${pct(a)}`);
+    stops.push(`var(--on) ${pct(a)} ${pct(b)}`);
+    pos = b;
+  }
+  if (pos < 1) stops.push(`var(--off) ${pct(pos)} 100%`);
+  return `linear-gradient(to right, ${stops.join(', ')})`;
+}
+
 function Forecast({
   hours,
   tz,
@@ -421,16 +438,22 @@ function Forecast({
   return (
     <div>
       <div className="forecast" role="img" aria-label={es.details.forecast}>
-        {hours.map((x) => (
-          <span
-            key={x.timeMs}
-            className={`${x.onAir ? 'on' : ''} ${x.quality === 'weak' || x.quality === 'unlikely' ? 'weak' : ''} ${
-              nowMs >= x.timeMs && nowMs < x.timeMs + 3600_000 ? 'now' : ''
-            }`}
-            style={{ height: h(x.snrDb) }}
-            title={`${formatTime(x.timeMs, tz)} · ${x.onAir ? qualityText(x.quality) : es.details.forecastOffTitle}`}
-          />
-        ))}
+        {hours.map((x) => {
+          const whole = x.onAirSpans.length === 1 && x.onAirSpans[0][0] <= 0 && x.onAirSpans[0][1] >= 1;
+          const when = whole || !x.onAir
+            ? formatTime(x.timeMs, tz)
+            : x.onAirSpans.map(([a, b]) => `${formatTime(x.timeMs + a * 3600_000, tz)}–${formatTime(x.timeMs + b * 3600_000, tz)}`).join(', ');
+          return (
+            <span
+              key={x.timeMs}
+              className={`${x.onAir ? 'on' : ''} ${x.quality === 'weak' || x.quality === 'unlikely' ? 'weak' : ''} ${
+                nowMs >= x.timeMs && nowMs < x.timeMs + 3600_000 ? 'now' : ''
+              }`}
+              style={{ height: h(x.snrDb), background: x.onAir && !whole ? partialFill(x.onAirSpans) : undefined }}
+              title={`${when} · ${x.onAir ? qualityText(x.quality) : es.details.forecastOffTitle}`}
+            />
+          );
+        })}
       </div>
       <div className="forecast-axis">
         {hours.filter((_, i) => i % 3 === 0).map((x) => (

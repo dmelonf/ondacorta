@@ -160,6 +160,43 @@ describe('prediction host', () => {
     expect(f.hours[10].snrDb).not.toBe(f.hours[9].snrDb);
   });
 
+  it('gives the part of each hour on air when languages alternate every half hour', async () => {
+    // Like VOA Radio Ashna on 12140 kHz: Dari and Pashto take turns, 30 minutes each.
+    const alternating = dataset([
+      entry({ id: 0, khz: 12140, startMin: 15 * 60, endMin: 15 * 60 + 30, stationId: 1, siteId: 1, languages: ['DR'] }),
+      entry({ id: 1, khz: 12140, startMin: 15 * 60 + 30, endMin: 16 * 60, stationId: 1, siteId: 1, languages: ['PS'] }),
+      entry({ id: 2, khz: 12140, startMin: 16 * 60, endMin: 16 * 60 + 30, stationId: 1, siteId: 1, languages: ['DR'] }),
+      entry({ id: 3, khz: 12140, startMin: 16 * 60 + 30, endMin: 17 * 60 + 30, stationId: 1, siteId: 1, languages: ['PS'] }),
+    ]);
+    const h = host();
+    h.setInputs(alternating, sw);
+    const req = { type: 'forecast' as const, fromMs: Date.parse('2026-12-18T15:10:00Z'), rx: MDP, noise: 'residential' as const };
+    const spans = (f: { hours: { timeMs: number; onAirSpans: [number, number][] }[] }) =>
+      f.hours.filter((x) => x.onAirSpans.length).map((x) => [new Date(x.timeMs).getUTCHours(), x.onAirSpans]);
+    // The current hour is on air in Dari, although Pashto has taken over by its middle.
+    expect(spans(await h.forecast({ ...req, reqId: 1, entryId: 0 }))).toEqual([
+      [15, [[0, 0.5]]],
+      [16, [[0, 0.5]]],
+    ]);
+    expect(spans(await h.forecast({ ...req, reqId: 2, entryId: 1 }))).toEqual([
+      [15, [[0.5, 1]]],
+      [16, [[0.5, 1]]],
+      [17, [[0, 0.5]]],
+    ]);
+  });
+
+  it('joins back-to-back slots of one programme into a whole hour on air', async () => {
+    const split = dataset([
+      entry({ id: 0, khz: 9650, startMin: 21 * 60, endMin: 21 * 60 + 30, stationId: 1, siteId: 1 }),
+      entry({ id: 1, khz: 9650, startMin: 21 * 60 + 30, endMin: 22 * 60, stationId: 1, siteId: 0 }),
+    ]);
+    const h = host();
+    h.setInputs(split, sw);
+    const f = await h.forecast({ type: 'forecast', reqId: 1, entryId: 0, fromMs: Date.parse('2026-12-18T12:00:00Z'), rx: MDP, noise: 'residential' });
+    expect(f.hours[9].onAirSpans).toEqual([[0, 1]]);
+    expect(f.hours.filter((x) => x.onAir)).toHaveLength(1);
+  });
+
   it('runs without space-weather data, using the labelled assumption', async () => {
     const h = host();
     h.setInputs(data, null);

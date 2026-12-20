@@ -56,7 +56,10 @@ export interface RankResponse {
 
 export interface ForecastHour {
   timeMs: number;
+  /** Some part of the hour is on air. */
   onAir: boolean;
+  /** The parts of the hour on air, as [start, end) fractions of the hour, sorted and merged. */
+  onAirSpans: [number, number][];
   snrDb: number | null;
   quality: QualityLevel | null;
 }

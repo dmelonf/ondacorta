@@ -377,9 +377,9 @@ details.disclosure > .disclosure-body { padding: 0 16px 16px; }
 .schedule-day { color: var(--md-on-surface-variant); }
 
 .forecast { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 2px; height: 80px; }
-.forecast span { border-radius: 2px 2px 0 0; background: var(--md-surface-container-highest); min-height: 3px; }
-.forecast span.on { background: var(--md-tertiary); }
-.forecast span.on.weak { background: var(--md-outline); }
+.forecast span { --off: var(--md-surface-container-highest); --on: var(--md-tertiary); border-radius: 2px 2px 0 0; background: var(--off); min-height: 3px; }
+.forecast span.weak { --on: var(--md-outline); }
+.forecast span.on { background: var(--on); }
 .forecast span.now { box-shadow: 0 0 0 2px var(--md-primary); }
 .forecast-axis { display: grid; grid-template-columns: repeat(8, 1fr); font-size: 11px; color: var(--md-on-surface-variant); margin-top: 4px; }
 .forecast-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); }
