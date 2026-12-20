@@ -130,6 +130,10 @@ export function InfoSheet({
             adaptada a TypeScript para este sitio. Incluye los mapas ionosféricos numéricos CCIR/URSI.
           </li>
           <li>
+            <strong>Diagramas de radiación de las antenas transmisoras: UIT</strong> (Unión Internacional de Telecomunicaciones),
+            Recomendación UIT-R BS.705-2, <a href="https://www.itu.int/rec/R-REC-BS.705/es" rel="noopener noreferrer">itu.int</a>.
+          </li>
+          <li>
             <strong>Lugares del buscador: GeoNames</strong>, <a href="https://www.geonames.org/" rel="noopener noreferrer">geonames.org</a>, licencia{' '}
             <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>.
           </li>
