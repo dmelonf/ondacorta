@@ -36,7 +36,7 @@ export function qualityText(q: QualityLevel | null): string {
   return es.quality[q];
 }
 
-type IconName = 'info' | 'close' | 'search' | 'clock' | 'pin' | 'copy' | 'chevron' | 'locate' | 'plus' | 'minus' | 'back' | 'check';
+type IconName = 'info' | 'close' | 'search' | 'clock' | 'pin' | 'copy' | 'chevron' | 'locate' | 'plus' | 'minus' | 'back' | 'check' | 'tune';
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   const p = {
@@ -75,6 +75,9 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       return (<svg {...p}><path d="M15 6l-6 6 6 6" /></svg>);
     case 'check':
       return (<svg {...p}><path d="M5 12.5l4.2 4.2L19 7" /></svg>);
+    case 'tune':
+      // Three sliders: "Opciones avanzadas".
+      return (<svg {...p}><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="17" r="2" /></svg>);
   }
 }
 

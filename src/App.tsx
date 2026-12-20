@@ -179,9 +179,14 @@ export default function App() {
             <Logo wordmark />
             <span className="brand-name">{APP.name}</span>
           </a>
-          <button type="button" className="icon-button" onClick={() => setSheet('info')} aria-label={es.info.button}>
-            <Icon name="info" />
-          </button>
+          <div className="topbar-actions">
+            <button type="button" className="icon-button" onClick={() => setSheet('advanced')} aria-label={es.advanced.title} title={es.advanced.title}>
+              <Icon name="tune" />
+            </button>
+            <button type="button" className="icon-button" onClick={() => setSheet('info')} aria-label={es.info.button} title={es.info.button}>
+              <Icon name="info" />
+            </button>
+          </div>
         </div>
         <div className="location-bar">
           <span aria-hidden="true">📍</span>
@@ -309,7 +314,6 @@ export default function App() {
         {outdated && <p className="notice">{es.info.outdated}</p>}
         <div className="footer-links">
           <button type="button" className="link-button" onClick={() => setSheet('info')}>{es.info.button}</button>
-          <button type="button" className="link-button" onClick={() => setSheet('advanced')}>{es.advanced.title}</button>
         </div>
       </footer>
 

@@ -70,6 +70,7 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 
 /* ── Top app bar ────────────────────────────────────────── */
 .topbar { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+.topbar-actions { display: flex; align-items: center; gap: 4px; }
 /* The logo is as tall as the "O" of the name: the cap height (1cap; 15.5px in the usual system
    fonts at 22px, for browsers without the unit) plus the small overshoot of round letters above
    the cap height and below the baseline (about 0.017em each). */
