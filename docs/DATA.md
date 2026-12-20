@@ -195,6 +195,13 @@ schedule at all:
 Without Sound of Hope, about 80 % of the broadcasts are matched. The match is checked against
 the nominal powers in EiBi's site names: all 151 entries that have both agree.
 
+**HFCC records without an EiBi entry are deliberately not imported.** In B26, 776 of 3,148 HFCC
+records (659 transmissions) have no EiBi entry. A study of them found mostly alternative
+frequencies, reserves, spares and registrations that outlived the service, and no confirmed
+broadcast that EiBi lacks. The method, the counts, the cross-checks with their limitations, and
+the reasons for not merging the two schedules are in
+[reports/hfcc-only-transmissions-b26.md](reports/hfcc-only-transmissions-b26.md).
+
 ## Space weather (NOAA SWPC)
 
 `scripts/update-space-weather.ts` → `scripts/lib/space-weather-update.ts`.
@@ -250,8 +257,10 @@ the month it needs. Layout and checksums: `src/propagation/voacap/ionodata.ts`,
 
 ## Adding another schedule source
 
-EiBi is the only source of entries; HFCC only adds parameters to them. No merging of entries is
-implemented yet. The data model is prepared for it: every entry has a `sources` list, optional
+EiBi is the only source of entries; HFCC only adds parameters to them. For HFCC this is a
+decision, not a gap: see
+[reports/hfcc-only-transmissions-b26.md](reports/hfcc-only-transmissions-b26.md). No merging of
+entries is implemented yet. The data model is prepared for it: every entry has a `sources` list, optional
 `powerKw`, `azimuthDeg`, `antennaCode`, `antennaDesignKhz` and `technicalSource`, and a
 `conflicts` list. To add a source:
 

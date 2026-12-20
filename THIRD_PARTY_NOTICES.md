@@ -80,7 +80,11 @@ What it does not take. HFCC records without an EiBi counterpart, target zones, b
 frequency-manager codes, languages, request numbers and the reference tables of broadcasters,
 frequency managers (which contain contact details), languages and administrations are not read
 or published. The HFCC files themselves are not committed or redistributed; the downloads stay
-in the updater's memory.
+in the updater's memory. A one-off study of the HFCC records without an EiBi entry
+([docs/reports/hfcc-only-transmissions-b26.md](docs/reports/hfcc-only-transmissions-b26.md))
+read target zones, languages, broadcaster codes and the broadcaster-name table offline. It
+publishes aggregate counts and a few example transmissions, not the records, and it did not open
+the frequency managers' table.
 
 **Remaining uncertainty.** The HFCC states that its schedules are published for free public
 access, but it has not granted an explicit licence for reuse in third-party software. Individual technical facts such as a transmitter's power are

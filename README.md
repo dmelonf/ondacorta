@@ -66,7 +66,7 @@ src/
   ui/                  React components (cards, sheets, map)
 scripts/               data update and build scripts (Node)
 tests/                 Vitest suites and fixtures
-docs/                  MODEL.md, DATA.md, PROPAGATION_ENGINE.md
+docs/                  MODEL.md, DATA.md, PROPAGATION_ENGINE.md, reports/
 public/                static data served with the site
 ```
 
@@ -76,6 +76,8 @@ public/                static data served with the site
   validation and limitations.
 - [docs/DATA.md](docs/DATA.md): data sources, processing, update and failure handling.
 - [docs/PROPAGATION_ENGINE.md](docs/PROPAGATION_ENGINE.md): the VOACAP port and its validation.
+- [docs/reports/](docs/reports/): one-off studies behind data decisions, such as why HFCC
+  records without an EiBi entry are not imported.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): licenses, attribution, and sources that
   were investigated and excluded.
 
