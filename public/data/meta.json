@@ -5,23 +5,46 @@
     "season": "B26",
     "seasonStart": "2026-10-25T01:00:00.000Z",
     "seasonEnd": "2027-03-28T01:00:00.000Z",
-    "updatedAt": "2026-12-20T17:40:04.341Z",
-    "lastAttempt": "2026-12-20T17:40:04.341Z",
+    "updatedAt": "2026-12-21T13:19:53.335Z",
+    "lastAttempt": "2026-12-21T13:19:53.335Z",
     "sources": [
       "eibi",
       "hfcc"
     ],
     "entries": 7723,
+    "siteCorrections": [
+      {
+        "country": "CHN",
+        "code": "as",
+        "name": "Baoji-Sifangshan (Shaanxi; CNR1,8) \"724\"",
+        "from": [
+          37.45,
+          107.6833
+        ],
+        "to": [
+          34.45,
+          107.6833
+        ],
+        "reason": "Latitude 37°27′ N written for 34°27′ N. EiBi names the site Baoji-Sifangshan, station \"724\" (Shaanxi), but 37.45° N 107.68° E is in Dingbian County (Yulin), about 340 km north of Baoji. At 34°27′ N, with EiBi's own longitude, the point is in Gujun, Qishan County (Baoji), 4 km from Sifangshan village.",
+        "evidence": [
+          "Chinese Wikipedia, \"国家广播电视总局无线电台管理局\" (revision 90249567): station 724 at 陕西省宝鸡市岐山县画鲁路, Qishan County, Baoji.",
+          "OpenStreetMap: 四方山村 (Sifangshan village), Gujun, Qishan County, Baoji, at 34.484° N 107.692° E (node 14045804797).",
+          "OpenStreetMap (Nominatim reverse geocoding): 37.45° N 107.6833° E lies in Youfangzhuang, Dingbian County, Yulin; 34.45° N 107.6833° E in Gujun, Qishan County, Baoji.",
+          "HFCC B26: the 34 transmissions EiBi lists at Baoji-Sifangshan are all filed at HFCC site BJI \"Baoji\" (34°30′ N 107°10′ E), HFCC's only site near Baoji."
+        ],
+        "checked": "2026-12-20"
+      }
+    ],
     "hfcc": {
       "status": "ok",
-      "updatedAt": "2026-12-20T17:40:04.341Z",
-      "lastAttempt": "2026-12-20T17:40:04.341Z",
+      "updatedAt": "2026-12-21T13:19:53.335Z",
+      "lastAttempt": "2026-12-21T13:19:53.335Z",
       "matched": 2909
     }
   },
   "spaceWeather": {
     "status": "ok",
-    "updatedAt": "2026-12-20T17:40:06.907Z",
-    "lastAttempt": "2026-12-20T17:40:06.907Z"
+    "updatedAt": "2026-12-21T13:19:56.267Z",
+    "lastAttempt": "2026-12-21T13:19:56.267Z"
   }
 }
