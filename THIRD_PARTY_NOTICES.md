@@ -12,7 +12,7 @@ Last reviewed: 2026-12-20.
 | Material | Where | Source | Terms |
 |---|---|---|---|
 | Shortwave schedules | `public/data/schedule.json` (processed) | EiBi, Eike Bierwirth — <http://www.eibispace.de/> | Free use and redistribution (see below) |
-| Transmitter power, azimuth and antenna of transmissions also listed by EiBi | `public/data/schedule.json` (fields of matched entries only) | HFCC public operational schedule — <http://www.hfcc.org/data/> | Published for free public access, © HFCC, no explicit licence (see below) |
+| Transmitter power, azimuth and antenna of transmissions also listed by EiBi | `public/data/schedule.json` (fields of matched entries only) | HFCC public operational schedule — <http://www.hfcc.org/data/> | © HFCC; used with the HFCC's express permission (see below) |
 | Solar and geomagnetic indices | `public/data/space-weather.json` | NOAA Space Weather Prediction Center — <https://www.swpc.noaa.gov/> | Public domain (U.S. Government work) |
 | HF propagation engine | `src/propagation/voacap/` | DVOACAP by Alex Shovkoplyas, VE3NEA — <https://github.com/VE3NEA/DVOACAP> (commit `5acb7cea9a316a46f4576ec12516918afe900de5`) | MIT |
 | Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
@@ -86,15 +86,13 @@ read target zones, languages, broadcaster codes and the broadcaster-name table o
 publishes aggregate counts and a few example transmissions, not the records, and it did not open
 the frequency managers' table.
 
-**Remaining uncertainty.** The HFCC states that its schedules are published for free public
-access, but it has not granted an explicit licence for reuse in third-party software. Individual technical facts such as a transmitter's power are
-generally not protected by copyright. A systematic extraction from a database made in the EU can
-still fall under the EU database right (Directive 96/9/EC) if the extracted part is substantial.
-Onda Corta copies 4 of the roughly 24 fields of each record, and only for the transmissions EiBi
-also lists. In B26 that is about 2,900 entries out of about 3,150 records. The use is
-non-commercial, attributed, and serves the listener information the HFCC says it wants to
-provide. If the HFCC objects, the parameters can be dropped by running the updater with
-`--no-hfcc` (in the workflow); the rest of the data does not depend on them.
+**Permission.** The author of Onda Corta informed the HFCC of this use by email. On
+21 December 2026 the HFCC Secretary replied: "Let me confirm that we are fine with the use of
+the public HFCC data as you describe it, including the credit to the HFCC as a source." The
+in-app credits say so ("Datos utilizados con autorización expresa de la HFCC"). The permission
+covers the use documented above. A wider use, such as importing HFCC records that EiBi does not
+list, would be checked with the HFCC first. The updater keeps its `--no-hfcc` option, which
+drops the parameters; the rest of the data does not depend on them.
 
 ### NOAA SWPC
 
@@ -198,14 +196,17 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
 - **Horarios de emisoras:** EiBi (Eike Bierwirth), <http://www.eibispace.de/>. Su autor permite
   descargar, usar, copiar y distribuir las listas, también dentro de otros programas.
 - **Potencia, rumbo y antena de los transmisores:** horario público de la HFCC (High Frequency
-  Coordination Conference), <http://www.hfcc.org/data/>, que la HFCC publica para el libre acceso
-  de los oyentes. Se toman solo esos datos técnicos, y solo para las emisiones que también figuran
-  en EiBi.
+  Coordination Conference), <http://www.hfcc.org/data/>. Se toman solo esos datos técnicos, y solo
+  para las emisiones que también figuran en EiBi, con autorización expresa de la HFCC (21 de
+  diciembre de 2026).
 - **Actividad solar y geomagnética:** NOAA Space Weather Prediction Center (dominio público,
   Gobierno de EE. UU.).
 - **Modelo de propagación:** VOACAP (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de
   Alex Shovkoplyas (VE3NEA), licencia MIT, adaptada a TypeScript. Incluye los mapas
   ionosféricos y de ruido numéricos del CCIR.
+- **Diagramas de radiación de las antenas transmisoras:** UIT (Unión Internacional de
+  Telecomunicaciones), Recomendación UIT-R BS.705-2, <https://www.itu.int/rec/R-REC-BS.705/es>.
+  Se implementan sus ecuaciones; no se reproduce texto, figuras ni tablas de la UIT.
 - **Lugares del buscador:** GeoNames, licencia CC BY 4.0 (datos filtrados y reducidos).
 - **Mapa:** Natural Earth (dominio público), a través del paquete world-atlas.
 - **Zonas horarias:** tz-lookup (CC0), con límites de timezone-boundary-builder (datos de ©
