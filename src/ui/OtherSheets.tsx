@@ -116,7 +116,7 @@ export function InfoSheet({
           </li>
           <li>
             <strong>Potencia, rumbo y antena de los transmisores: HFCC</strong> (High Frequency Coordination Conference),{' '}
-            <a href="http://www.hfcc.org/data/" rel="noopener noreferrer">hfcc.org</a>.
+            <a href="http://www.hfcc.org/data/" rel="noopener noreferrer">hfcc.org</a>. Datos utilizados con autorización expresa de la HFCC.
           </li>
           <li>
             <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.),{' '}
