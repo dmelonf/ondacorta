@@ -11,6 +11,9 @@
  *  - power: the value the model uses (the median of the power in use) and its uncertainty. A
  *    power is 'documented' when a regulator or the operator gives it for these transmissions, and
  *    'estimated' otherwise; the app shows an estimated power as one it assumes.
+ *  - power class: when the sources establish only the kind of site (e.g. that its transmitters are
+ *    rated at hundreds of kilowatts) and no power for the transmissions, the class assumption for
+ *    that kind of service, as the model uses when nothing is documented, with no number of its own.
  *  - antenna: whether the antenna is directional, the beam azimuths the sources give and, only
  *    when a source documents its dimensions, an ITU-R BS.705 designation whose pattern is
  *    calculated as for HFCC antennas. When sources disagree on the azimuth, every azimuth they
@@ -46,7 +49,8 @@ export interface PowerFact {
 export interface AntennaFact {
   /**
    * non-directional: the model's generic low-gain antenna, no pattern assumed. directional: a
-   * beam towards the azimuths below, or towards the target area when no source gives one.
+   * beam towards the azimuths below (a directional antenna with no documented azimuth is left to
+   * the generic rule, which infers the beam from the target area).
    */
   kind: 'non-directional' | 'directional';
   /** Azimuths of maximum radiation the sources give (deg). Several: the sources disagree. */
@@ -69,6 +73,11 @@ export interface TransmitterFact {
   /** Frequencies (kHz, matched within 1 kHz); every frequency of the station at the site when absent. */
   khz?: readonly number[];
   power?: PowerFact;
+  /**
+   * Instead of a power: the kind of service the sources establish for the site's transmitters
+   * (see the header). Only 'international' is used.
+   */
+  powerClass?: 'international';
   antenna?: AntennaFact;
   /** Why the transmission may not be on the air (Spanish, shown in the app). */
   possiblyInactive?: string;
@@ -234,27 +243,19 @@ export const TRANSMITTER_FACTS: readonly TransmitterFact[] = [
     power: { kw: 5, sigmaDb: 4, basis: 'estimated' },
   },
   {
-    // 200 kW transmitters (secondary sources), consistent with ITU field-strength measurements.
+    // Transmitters rated 200 kW (secondary sources, unsourced): a high-power international site,
+    // not a power. Its transmissions to nearby targets are not small regional ones.
     id: 'voice-of-korea-kujang',
     station: /^Voice of Korea/,
     site: { country: 'KRE', code: 'u' },
-    power: { kw: 200, sigmaDb: 5, basis: 'estimated' },
+    powerClass: 'international',
   },
   {
-    // 300 kW transmitters and curtain antennas (trade press, 2013); azimuths not published.
+    // Four transmitters rated 300 kW for "the site near Taipei" (trade press, 2013): as above.
     id: 'rti-tamsui',
     station: /^Radio Taiwan Int/,
     site: { country: 'TWN', code: 's' },
-    power: { kw: 300, sigmaDb: 3, basis: 'estimated' },
-    antenna: { kind: 'directional', basis: 'estimated' },
-  },
-  {
-    // As for Tamsui.
-    id: 'rti-paochung',
-    station: /^Radio Taiwan Int/,
-    site: { country: 'TWN', code: 'p' },
-    power: { kw: 300, sigmaDb: 3, basis: 'estimated' },
-    antenna: { kind: 'directional', basis: 'estimated' },
+    powerClass: 'international',
   },
 ];
 

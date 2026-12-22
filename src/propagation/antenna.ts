@@ -136,23 +136,6 @@ export function targetPoint(code: string): LatLon | null {
   return c ? { lat: c[0], lon: c[1] } : null;
 }
 
-/**
- * Direction of a beam aimed at a target code, at any distance: a compass direction ("NE"), or the
- * bearing to the area's or country's representative point. Null for a global or domestic target,
- * or an unknown code. inferAntenna treats near targets as non-directional services; this is for
- * antennas a source says are directional.
- */
-export function targetBearing(
-  tx: LatLon,
-  target: string,
-  txCountry?: string,
-): { azimuthDeg: number; basis: 'compass' | 'target-area' } | null {
-  if (COMPASS[target] !== undefined) return { azimuthDeg: COMPASS[target], basis: 'compass' };
-  if (!target || target === 'Glo' || target === txCountry) return null;
-  const p = targetPoint(target);
-  return p ? { azimuthDeg: initialBearing(tx, p), basis: 'target-area' } : null;
-}
-
 export interface TransmissionContext {
   tx: LatLon;
   /** Host country of the transmitter (ITU code). */
@@ -196,10 +179,14 @@ export interface TransmissionContext {
    * the schedule gives none; `id` names the fact.
    */
   citedPower?: PowerFact & { id: string };
+  /**
+   * The kind of service a cited fact establishes for the site's transmitters, when it documents no
+   * power that applies to the transmission: the class assumption for that kind is used, whatever
+   * the antenna (see powerFor). `id` names the fact.
+   */
+  citedPowerClass?: { cls: PowerClass; id: string };
   /** Whether the antenna has a beam, when a cited fact says so and the schedule names no antenna. */
   antennaClass?: AntennaPattern;
-  /** Where azimuthDeg comes from, when it is not the schedule (default 'source'). */
-  azimuthBasis?: AntennaModel['basis'];
   /** Beam azimuths of a cited fact whose sources disagree (two or more; azimuthDeg is then absent). */
   azimuthCandidatesDeg?: readonly number[];
 }
@@ -215,7 +202,6 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
   });
   const omni: AntennaModel = { kind: 'omni', gainDbi: OMNI_GAIN_DBI, basis: 'none' };
   const hasAzimuth = ctx.azimuthDeg !== undefined && ctx.azimuthDeg >= 0;
-  const azimuthBasis = ctx.azimuthBasis ?? 'source';
   const designation = ctx.antennaDesignation ? { designation: ctx.antennaDesignation } : {};
 
   // The documented antenna's own pattern, pointed at azimuthDeg (or averaged over azimuth), when
@@ -243,17 +229,17 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
   // Azimuths that the sources dispute: the generic beam, averaged over them (antennaGainToward).
   const candidates = ctx.azimuthCandidatesDeg;
   if (pattern !== null && candidates && candidates.length > 1) {
-    const { azimuthDeg: _az, ...beam } = directional(candidates[0], azimuthBasis);
+    const { azimuthDeg: _az, ...beam } = directional(candidates[0], 'source');
     const both = pattern === 'bidirectional' ? { gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true } : {};
     return { ...beam, ...both, azimuthCandidatesDeg: [...candidates] };
   }
   if (pattern === 'bidirectional' && hasAzimuth)
     return documented(
-      { ...directional(ctx.azimuthDeg!, azimuthBasis), gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true, ...designation },
+      { ...directional(ctx.azimuthDeg!, 'source'), gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true, ...designation },
       ctx.azimuthDeg,
     );
   if (pattern === 'directional' && hasAzimuth)
-    return documented({ ...directional(ctx.azimuthDeg!, azimuthBasis), ...designation }, ctx.azimuthDeg, ctx.antennaSlewDeg);
+    return documented({ ...directional(ctx.azimuthDeg!, 'source'), ...designation }, ctx.azimuthDeg, ctx.antennaSlewDeg);
   // A directional antenna whose source gives no azimuth: the beam direction is inferred as for an
   // undocumented one, and its own pattern is pointed there; when no direction can be inferred,
   // its pattern is averaged over azimuth (every orientation equally likely).
@@ -265,7 +251,7 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
       : documented({ ...m, ...designation });
   };
 
-  if (hasAzimuth) return pointed(directional(ctx.azimuthDeg!, azimuthBasis));
+  if (hasAzimuth) return pointed(directional(ctx.azimuthDeg!, 'source'));
   const t = ctx.target;
   if (COMPASS[t] !== undefined) return pointed(directional(COMPASS[t], 'compass'));
   if (!t || t === 'Glo' || t === ctx.txCountry || t === ctx.homeCountry) return pointed(omni);
@@ -373,6 +359,8 @@ export interface PowerAssumption {
   documentedFor?: string[];
   /** Which assumption applies (for 'class-prior' only). */
   powerClass?: PowerClass;
+  /** For 'class-prior': the cited fact that sets the class, when one does (else the antenna sets it). */
+  classFrom?: string;
 }
 
 /**
@@ -444,13 +432,25 @@ export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): Power
     );
     return { kw, assumed: true, sigmaDb, source: 'same-broadcaster-site', documentedKw: [...siblings].sort((a, b) => a - b) };
   }
+  // The class assumption: the kind of service a cited fact establishes for the site (e.g. a
+  // high-power international site, also for its transmissions to nearby targets), else the one
+  // the antenna implies.
+  const fromFact = ctx.citedPowerClass;
   const cls: PowerClass =
-    ctx.category === 'pirate'
+    fromFact?.cls ??
+    (ctx.category === 'pirate'
       ? 'pirate'
       : antenna.kind === 'directional' || ctx.homeCountry === 'CLA'
         ? 'international'
-        : 'regional';
-  return { kw: POWER_PRIORS[cls].kw, assumed: true, sigmaDb: POWER_PRIORS[cls].sigmaDb, source: 'class-prior', powerClass: cls };
+        : 'regional');
+  return {
+    kw: POWER_PRIORS[cls].kw,
+    assumed: true,
+    sigmaDb: POWER_PRIORS[cls].sigmaDb,
+    source: 'class-prior',
+    powerClass: cls,
+    ...(fromFact ? { classFrom: fromFact.id } : {}),
+  };
 }
 
 /** Median of powers, taken in dB (the geometric mean of the middle two for an even count). */

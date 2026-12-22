@@ -389,7 +389,8 @@ Radio Prague's French 2300 UTC (5850 kHz, 2023), both in WRMI's current tables.
 ## Facts about individual transmitters (cited sources)
 
 For some transmitters that HFCC does not cover, a regulator or the operator documents the power
-or the antenna, and for a few large broadcasters credible third-party reports do. Each such fact
+or the antenna; for a few, third-party reports give an estimate, and for two large broadcasters
+they establish only the kind of site. Each such fact
 is written by hand in two files, under the same id: `src/data/transmitter-facts.ts` holds what
 the model uses, and `src/data/transmitter-evidence.ts` the evidence (kept out of the app, whose
 bundle needs only the values). A test checks that the two agree. Terms:
@@ -402,8 +403,9 @@ bundle needs only the values). A test checks that the two agree. Terms:
 - **What is recorded.** In the evidence, for each power value: the figure, what it is
   (`operating`, the power in use; `nominal`, the transmitter's rating; `authorised-maximum`, a
   licence's ceiling), which source gives it, and the reasoning. In the fact, the value the model
-  uses and its uncertainty in dB. The value used must be one a source gives, or the middle (in
-  dB) of a documented range. A
+  uses and its uncertainty in dB, or only the kind of service when the sources establish no power
+  for the transmissions (Voice of Korea, RTI). The value used must be one a source gives, or the
+  middle (in dB) of a documented range. A
   fact is **documented** when a regulator or the operator gives it for these transmissions, and
   **estimated** otherwise; estimated powers are shown as assumptions ("no informada (el cálculo
   supone …)"). Every source has its URL, its date and the words that support the fact.
@@ -432,10 +434,23 @@ The facts in B26 (checked 22 December 2026):
 | CFRX, Toronto, 6070 kHz | 1 kW ±3 dB | operating, estimated | Engineering Radio (2011), citing the Ontario DX Association |
 | Radio Tarma, 4775 kHz | 1 kW ±3 dB | nominal, estimated | a listener's visit (2018, published 2019): a new 1 kW transmitter replacing a 500 W one |
 | Rádio Inconfidência, Belo Horizonte, 6010 and 15190 kHz | 5 kW ±4 dB | operating, estimated | a forum post (2025): both at 5 kW |
-| Voice of Korea, Kujang (141 entries) | 200 kW ±5 dB | nominal, estimated | Wikipedia and a DX blog (2026) give 200 kW, without source; ITU monitoring at Ócsa (summaries 391, 392) implies about 190 kW (37–1,300 kW across three in-beam measurements) |
-| Radio Taiwan International, Tamsui and Paochung (46 entries) | 300 kW ±3 dB; directional, aimed at the target area | nominal, estimated | Radio World (2013): ten 300 kW transmitters and twelve rigid-dipole (curtain) antennas for the two sites; no azimuths published |
+| Voice of Korea, Kujang (141 entries) | no power: the international class assumption (100 kW ±5 dB) for every transmission, also to nearby targets | class only, estimated | Wikipedia and a DX blog (2026) give transmitters of 200 kW, without source: a rating, not a power in use; satellite images show a large site with directional arrays |
+| Radio Taiwan International, Tamsui (22 entries) | no power: the international class assumption, as above; antenna by the generic rule | class only, estimated | Radio World (2013): four transmitters rated 300 kW and two curtain antennas for "the site near Taipei"; no azimuths |
 | Roll FM, 7400 kHz | 15 W ±6 dB; **Sin confirmar** | operating, estimated | no shortwave licence in Traficom's register; BDXC (December 2026) |
 | Radio Northern Star, 5895 kHz | 50 W ±6 dB; **Sin confirmar** | nominal (old transmitter), estimated | the operator (October 2026, via BDXC): transmitter damaged in January, return "soon"; no logs of its return found |
+
+**Voice of Korea and Radio Taiwan International: why only a class.** A transmitter's rating says
+what it can deliver, not what it runs at, nor which transmissions use it. Taken as the power in
+use, the ratings would have raised these stations by 3 dB (Voice of Korea, beamed services) to
+about 25 dB (RTI to nearby targets, where a curtain's gain was also applied without an elevation
+pattern). They establish that the sites are high-power international ones, so the class
+assumption for that kind of service replaces the regional one (10 kW ±10 dB, non-directional)
+that the distance rule gives their transmissions to nearby targets: +10 dB for those, no change
+for the others. ITU monitoring at Ócsa (summaries 391 and 392) measured three Voice of Korea
+broadcasts beamed to Europe; against the model's prediction at 1 kW into its generic curtain they
+imply 37, 138 and 1,293 kW, whose mean is uncertain by ±19 dB at 95 % and cannot tell 100 kW from
+200 kW. It is recorded as a check and not used. Radio World does not name RTI's second site, so
+Paochung and Kouhu keep the generic assumptions.
 
 **Considered and not used.** Third-party powers that were older than ten years, could not be
 traced to a page we could check, or did not differ from the class prior: Radio Mali (50 kW,

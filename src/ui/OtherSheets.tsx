@@ -124,11 +124,11 @@ export function InfoSheet({
             potencia y rumbo de las transmisiones desde Okeechobee (Florida), según los datos publicados por WRMI.
           </li>
           <li>
-            <strong>Datos de transmisores individuales:</strong> licencias de radio de{' '}
-            <a href="https://opendata.traficom.fi/" rel="noopener noreferrer">Traficom</a> (Finlandia), licencia{' '}
-            <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>; registros del Ministério das
-            Comunicações (Brasil), MinTIC (Colombia) e IFT (México); datos publicados por las propias emisoras y, para algunas
-            potencias estimadas, por otras fuentes.
+            <strong>Datos técnicos adicionales de los transmisores:</strong> licencias y registros de <a href="https://opendata.traficom.fi/" rel="noopener noreferrer">Traficom</a> (Finlandia, licencia{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>), del <a href="https://www.gov.br/mcom/pt-br/acesso-a-informacao/dados-abertos" rel="noopener noreferrer">Ministério das Comunicações</a> (Brasil), del <a href="https://mintic.gov.co/portal/715/articles-77536_plan_am.pdf" rel="noopener noreferrer">MinTIC</a> (Colombia) y del <a href="https://www.ift.org.mx/sites/default/files/conocenos/pleno/sesiones/acuerdoliga/pift140716398completo.pdf" rel="noopener noreferrer">IFT</a> (México); información publicada por{' '}
+            <a href="https://www.jb.com.br/ciencia-e-tecnologia/2024/03/1049075-parque-de-transmissoes-criado-ha-50-anos-democratiza-a-comunicacao.html" rel="noopener noreferrer">EBC</a>, <a href="https://hcjb.org/wp-content/uploads/2025/07/Rendicion-de-cuentas-2024-Version-Narrativa.pdf" rel="noopener noreferrer">HCJB</a>, <a href="https://www.dxing.info/profiles/Voz_Missionaria.pdf" rel="noopener noreferrer">Rádio Voz Missionária</a>, <a href="https://www.hagcm.org/_files/ugd/22d1db_7c995d70d0a744c4816791791016444a.pdf" rel="noopener noreferrer">Bible Voice Broadcasting</a>, <a href="https://realmix.fi/" rel="noopener noreferrer">RealMix</a> y{' '}
+            <a href="https://rbsk6120.radio.am/" rel="noopener noreferrer">Radio Blacksmith Knoll</a>. Como fuentes complementarias se consultan <a href="https://en.wikipedia.org/" rel="noopener noreferrer">Wikipedia</a>, <a href="https://www.radioworld.com/?p=44820" rel="noopener noreferrer">Radio World</a>, <a href="https://swling.com/blog/" rel="noopener noreferrer">SWLing Post</a>,{' '}
+            <a href="https://mail.bdxc.org.uk/europeSW.pdf" rel="noopener noreferrer">British DX Club</a>, <a href="https://www.engineeringradio.us/blog/?p=2137" rel="noopener noreferrer">Engineering Radio</a>, <a href="https://htforum.net/goto/post?id=241951" rel="noopener noreferrer">HTForum</a> y <a href="https://medxr.blogspot.com/2026/01/the-changing-korean-broadcasting.html" rel="noopener noreferrer">Mount Evelyn DX Report</a>.
           </li>
           <li>
             <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.),{' '}

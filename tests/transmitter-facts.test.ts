@@ -12,7 +12,6 @@ import { applyScheduleCorrections } from '../src/data/schedule-corrections';
 import { TRANSMITTER_EVIDENCE } from '../src/data/transmitter-evidence';
 import { TRANSMITTER_FACTS, factForEntry } from '../src/data/transmitter-facts';
 import type { ScheduleData, ScheduleEntry } from '../src/data/types';
-import { initialBearing } from '../src/geo/geodesy';
 import {
   BIDIRECTIONAL_GAIN_DBI,
   DIRECTIONAL_GAIN_DBI,
@@ -67,7 +66,7 @@ function dataset(): ScheduleData {
       { id: 0, country: 'B', code: 'b', name: 'Brasilia, Parque do Rodeador, DF', lat: -15.6111, lon: -48.1314, precision: 'site' },
       { id: 1, country: 'EQA', code: 'c', name: 'Pico Pichincha', lat: -0.1833, lon: -78.5333, precision: 'site' },
       { id: 2, country: 'B', code: 'fp', name: 'Florianópolis - Comboriú, SC', lat: -27.04, lon: -48.6547, precision: 'site' },
-      { id: 3, country: 'TWN', code: 'p', name: 'Paochung', lat: 23.7167, lon: 120.3, precision: 'site' },
+      { id: 3, country: 'TWN', code: 's', name: 'Tamsui', lat: 25.1833, lon: 121.4167, precision: 'site' },
       { id: 4, country: 'FIN', code: 'hv', name: 'Haapavesi', lat: 64.1333, lon: 25.3667, precision: 'site' },
       { id: 5, country: 'FIN', code: 'lp', name: 'Lappeenranta', lat: 61.0667, lon: 28.1833, precision: 'site' },
     ],
@@ -84,6 +83,7 @@ function dataset(): ScheduleData {
       entry(7, { khz: 6180, powerKw: 250, azimuthDeg: 10, technicalSource: 'hfcc', sources: ['eibi', 'hfcc'] }),
       // Another station at the same site: no fact applies.
       entry(8, { khz: 6180, stationId: 6 }),
+      entry(9, { khz: 9545, stationId: 3, siteId: 3, target: 'WEu' }),
     ],
   };
 }
@@ -96,7 +96,7 @@ describe('transmitter facts', () => {
     expect(factForEntry(d, d.entries[0])?.id).toBe('rna-brasilia-6180');
     expect(factForEntry(d, d.entries[1])?.id).toBe('rna-brasilia-11780');
     expect(factForEntry(d, d.entries[3])?.id).toBe('voz-missionaria-11750'); // 11750.3 within 1 kHz
-    expect(factForEntry(d, d.entries[4])?.id).toBe('rti-paochung'); // every frequency at the site
+    expect(factForEntry(d, d.entries[4])?.id).toBe('rti-tamsui'); // every frequency at the site
     expect(factForEntry(d, d.entries[8])).toBeUndefined();
     expect(factForEntry(d, { ...d.entries[0], siteId: 1 })).toBeUndefined();
   });
@@ -114,11 +114,14 @@ describe('transmitter facts', () => {
         expect(s.date, f.id).toMatch(/^\d{4}(-\d{2}){0,2}$/);
         expect(s.says.length, f.id).toBeGreaterThan(0);
       }
-      // Every value and antenna is reasoned, and only those the fact has.
-      expect(x.power !== undefined, f.id).toBe(f.power !== undefined);
+      // Every value, class and antenna is reasoned, and only those the fact has.
+      expect(f.power && f.powerClass, f.id).toBeFalsy();
+      expect(x.power !== undefined, f.id).toBe(f.power !== undefined || f.powerClass !== undefined);
       expect(x.antenna !== undefined, f.id).toBe(f.antenna !== undefined);
       // An antenna without a power would switch the class assumption (directional → 100 kW).
       if (f.antenna) expect(f.power, f.id).toBeDefined();
+      // A beam needs a documented azimuth: without one the generic rule applies, and the fact says nothing.
+      if (f.antenna?.kind === 'directional') expect(f.antenna.azimuthsDeg?.length, f.id).toBeGreaterThan(0);
       if (f.antenna?.designation) expect(f.antenna.azimuthsDeg?.length, f.id).toBe(1);
       const p = f.power;
       if (!p || !x.power) continue;
@@ -174,7 +177,7 @@ describe('transmitter facts', () => {
     expect(inferAntenna(filed).azimuthDeg).toBe(10);
   });
 
-  it('give the antenna: non-directional, a documented dipole, a beam at the target area', () => {
+  it('give the antenna: non-directional, a documented dipole; a class without a power or a beam', () => {
     const d = dataset();
     // HCJB: was a curtain beamed at South America (target "SAm"); now the generic low-gain antenna.
     expect(inferAntenna(ctxOf(d, 2))).toEqual({ kind: 'omni', gainDbi: OMNI_GAIN_DBI, basis: 'none' });
@@ -182,12 +185,33 @@ describe('transmitter facts', () => {
     const dipole = inferAntenna(ctxOf(d, 3));
     expect(dipole).toMatchObject({ kind: 'directional', bidirectional: true, azimuthDeg: 20, basis: 'source', designation: 'CH1/1/0.4' });
     expect(dipole.pattern).toMatchObject({ designation: 'CH1/1/0.4', designMHz: 11.75, azimuthDeg: 20 });
-    // RTI: curtains whose azimuth no source gives: pointed at the target area although it is near.
+    // RTI at Tamsui: a high-power site whose transmissions have no documented power or azimuth. The
+    // target (FE) is near: the generic rule's non-directional antenna, with the international
+    // class assumption instead of the regional one.
     const rti = ctxOf(d, 4);
-    const beam = inferAntenna(rti);
+    const near = inferAntenna(rti);
+    expect(near).toEqual({ kind: 'omni', gainDbi: OMNI_GAIN_DBI, basis: 'none' });
+    expect(powerFor(rti, near)).toEqual({
+      kw: 100,
+      assumed: true,
+      sigmaDb: 5,
+      source: 'class-prior',
+      powerClass: 'international',
+      classFrom: 'rti-tamsui',
+    });
+    // A distant target: the generic beam, the same class.
+    const far = ctxOf(d, 9);
+    const beam = inferAntenna(far);
     expect(beam).toMatchObject({ kind: 'directional', gainDbi: DIRECTIONAL_GAIN_DBI, basis: 'target-area' });
-    expect(beam.azimuthDeg).toBeCloseTo(initialBearing(rti.tx, { lat: 35, lon: 120 }), 6);
-    expect(powerFor(rti, beam)).toMatchObject({ kw: 300, assumed: true, source: 'cited' });
+    expect(powerFor(far, beam)).toMatchObject({ kw: 100, source: 'class-prior', powerClass: 'international', classFrom: 'rti-tamsui' });
+    // Without the fact, the near target falls back to the regional assumption.
+    TX_MODEL_PIECES.citedFacts = false;
+    try {
+      const c = ctxOf(d, 4);
+      expect(powerFor(c, inferAntenna(c))).toMatchObject({ kw: 10, powerClass: 'regional' });
+    } finally {
+      TX_MODEL_PIECES.citedFacts = true;
+    }
   });
 
   it('keep disputed azimuths together: power-mean gain, their spread as uncertainty', () => {

@@ -48,7 +48,10 @@ export interface PowerValue {
 export interface FactEvidence {
   /** The id of the fact in transmitter-facts.ts. */
   id: string;
-  /** Each power value the sources give, and why the model uses the value and uncertainty it does. */
+  /**
+   * Each power value the sources give, and why the model uses the value and uncertainty it does
+   * (or, for a fact that sets only a power class, why the values establish that class and no more).
+   */
   power?: { values: readonly PowerValue[]; reasoning: string };
   /** Why the antenna is modelled as it is. */
   antenna?: { reasoning: string };
@@ -495,15 +498,23 @@ export const TRANSMITTER_EVIDENCE: readonly FactEvidence[] = [
       values: [
         { kw: 200, kind: 'nominal', source: 0 },
         { kw: 200, kind: 'nominal', source: 1 },
-        { kw: 190, kind: 'operating', source: 3, note: 'inferred from field strengths, ±8 dB between measurements' },
+        {
+          kw: 190,
+          kind: 'operating',
+          source: 3,
+          note: 'inferred, not used: 37, 138 and 1293 kW from three measurements; 95 % range of their mean 2 kW to 16 MW',
+        },
       ],
       reasoning:
-        'North Korea publishes no transmitter data. Secondary sources give 200 kW transmitters at Kujang, without source ' +
-        '(sources 0 and 1). Satellite images show a large site of 23 towers up to 100 m carrying directional arrays ' +
-        '(source 2). Field strengths measured by the ITU monitoring station at Ócsa (Hungary) on three broadcasts beamed to ' +
-        'Europe (source 3) imply about 190 kW with the model\'s curtain gain (each between 37 and 1300 kW). The two independent ' +
-        'lines agree, so 200 kW replaces the class assumption (100 kW for beamed, 10 kW for nearby targets); ±5 dB, the ' +
-        'class\'s own width, since neither is precise.',
+        'North Korea publishes no transmitter data. Secondary sources give transmitters of 200 kW at Kujang, without ' +
+        'source (sources 0 and 1): a rating, what the transmitters can deliver, not what they run at. Satellite images ' +
+        'show a large site of 23 towers up to 100 m carrying directional arrays (source 2). Field strengths measured by ' +
+        'the ITU monitoring station at Ócsa (Hungary) on three broadcasts beamed to Europe (source 3), set against the ' +
+        'model\'s prediction at 1 kW into its generic curtain, imply 37, 138 and 1293 kW. That rests on VOACAP\'s monthly ' +
+        'median standing for a single day and on the generic antenna, and three values spread over 15 dB cannot tell ' +
+        '100 kW from 200 kW. Together the sources establish a high-power international site, not a power: the class ' +
+        'assumption for international broadcasters (100 kW ±5 dB, which puts 200 kW at +0.6σ) is used for all its ' +
+        'transmissions, also those to nearby targets, which the regional assumption (10 kW ±10 dB) would otherwise cover.',
     },
     sources: [
       {
@@ -542,28 +553,16 @@ export const TRANSMITTER_EVIDENCE: readonly FactEvidence[] = [
   {
     id: 'rti-tamsui',
     power: {
-      values: [{ kw: 300, kind: 'nominal', source: 0 }],
+      values: [{ kw: 300, kind: 'nominal', source: 0, note: 'four transmitters for the site near Taipei' }],
       reasoning:
-        'Since 2013–14 RTI\'s two main sites use 300 kW transmitters. The power in use is not published: the rating is ' +
-        'used, ±3 dB for operation below it.',
+        'The source documents the installed capacity in 2013–14: transmitters rated 300 kW and two curtain antennas at ' +
+        'the site near Taipei. A rating is a ceiling on the power in use, not the power of a transmission; the source ' +
+        'does not say which transmissions use these transmitters, or where the antennas point (two cannot be aimed at ' +
+        'every target). It establishes a high-power international site: the class assumption for international ' +
+        'broadcasters (100 kW ±5 dB, with 300 kW at about +1σ) replaces the regional one for its transmissions to nearby ' +
+        'targets. The antenna is left to the generic rule: without an elevation pattern, a curtain\'s main-lobe gain ' +
+        'cannot be applied to paths under 1,500 km. The second site is not named (Paochung or Kouhu), so neither gets a fact.',
     },
-    antenna: {
-      reasoning:
-        'The sites\' antennas are curtain arrays (source 0) but their azimuths are not published: the beam is pointed at ' +
-        'the target area, also when it is near (a curtain is directional however close its target).',
-    },
-    sources: [RTI_2013],
-    checked: CHECKED,
-  },
-  {
-    id: 'rti-paochung',
-    power: {
-      values: [{ kw: 300, kind: 'nominal', source: 0 }],
-      reasoning:
-        'As for Tamsui. Radio World does not name the second site; Paochung is RTI\'s other large site (Kouhu, with no ' +
-        'source but a blog, is left on the class assumption).',
-    },
-    antenna: { reasoning: 'As for Tamsui: curtain arrays, beam pointed at the target area.' },
     sources: [RTI_2013],
     checked: CHECKED,
   },

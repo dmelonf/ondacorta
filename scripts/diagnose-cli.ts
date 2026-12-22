@@ -143,7 +143,7 @@ function main() {
     console.log(
       `  power      ${f1(power.kw)} kW` +
         (power.source === 'class-prior'
-          ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB`
+          ? ` assumed (${power.powerClass}${power.classFrom ? `, class from cited fact ${power.classFrom}` : ''}: no source gives it), uncertainty ±${power.sigmaDb} dB`
           : power.source === 'operator'
             ? ` from ${power.documentedBy?.toUpperCase() ?? 'the operator'}'s power levels (${power.documentedKw?.join(', ')} kW), uncertainty ±${f1(power.sigmaDb)} dB`
           : power.source === 'cited'

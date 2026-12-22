@@ -265,9 +265,6 @@ The model uses source values when they exist. Otherwise it falls back to the ass
       da Amazônia 11780, 312°), or the BS.705-2 pattern when the source gives the antenna's
       dimensions (Voz Missionária 11750: the register's half-wave dipole, 12.76 m long, 10.21 m
       high, azimuth 20°, i.e. CH1/1/0.4 at 11.75 MHz);
-    - a directional antenna without a documented azimuth (Radio Taiwan International's curtains at
-      Tamsui and Paochung): the generic curtain aimed at the target area, also when the target is
-      nearer than 1,500 km, since the source says the antenna is directional;
     - **disputed azimuths** (Rádio Nacional da Amazônia 6180: 239° from EBC's engineer, 344° from
       a later listener's list): every azimuth the sources give is kept, as equally likely. The
       gain towards a bearing is the average of the gains for each azimuth, in power, and the
@@ -353,6 +350,13 @@ The model uses source values when they exist. Otherwise it falls back to the ass
      - international (directional antenna, or clandestine): 100 kW, ±5 dB (≈ 30–300 kW);
      - regional (non-directional, domestic or leased abroad): 10 kW, ±10 dB (1–100 kW);
      - pirate: 0.1 kW, ±10 dB (10 W–1 kW).
+
+     A cited fact can set the kind of service when its sources establish only that a site is a
+     high-power international one, without a power for its transmissions (`classFrom`: Voice of
+     Korea at Kujang, Radio Taiwan International at Tamsui, whose transmitters are rated 200 and
+     300 kW). Their transmissions to nearby targets then get the international range rather than
+     the regional one; the antenna is still the generic one (non-directional below 1,500 km). A
+     rating is a ceiling, not the power in use, so it is not used as the median.
 
      These ranges are not derived from HFCC's powers: HFCC lists mainly the large
      international broadcasters, so its values would bias the ranges upwards for the stations

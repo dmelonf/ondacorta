@@ -177,13 +177,52 @@ one station (Rádio Voz Missionária, 11750 kHz) is taken from it, without the r
 personal fields. Colombia's MinTIC (national AM broadcasting plan) and Mexico's IFT (resolution
 P/IFT/140716/398) are public administrative documents, cited for one licensed power each.
 
-**Operators and third parties.** Operator statements (EBC, HCJB and Reach Beyond, Rádio Voz
-Missionária, RealMix Radio, Radio Blacksmith Knoll, Bible Voice Broadcasting, Radio Northern
-Star) and third-party reports are used only as facts, with attribution. Third-party figures are
-marked "estimated" in the file and shown as assumptions in the app. The field strengths quoted
-from the ITU-R International Monitoring System's summaries 391 and 392 are cited as
-measurements; no ITU document is reproduced. Wikipedia is cited for two figures (HCJB's 1 kW,
-Voice of Korea's 200 kW), not copied.
+**Operators and complementary sources.** Operator statements (EBC, HCJB and Reach Beyond, Rádio
+Voz Missionária, RealMix Radio, Radio Blacksmith Knoll, Bible Voice Broadcasting, Radio Northern
+Star) and third-party reports are used only as facts, with attribution; quotations are a few
+words long, and Wikipedia (CC BY-SA) is paraphrased, not copied. Values from third parties are
+marked "estimated" in the file and shown as assumptions in the app. For Voice of Korea and Radio
+Taiwan International the sources establish only that the site is a high-power international one,
+and no power of theirs is used. The field strengths from the ITU-R International Monitoring
+System's summaries 391 and 392 are recorded as a check, not used for any value; no ITU document
+is reproduced.
+
+**Documents cited** (each fact's exact words and dates are in `src/data/transmitter-evidence.ts`):
+- Regulators: Traficom, "Radioasematiedot", <https://opendata.traficom.fi/> (CC BY 4.0, see
+  above); Ministério das Comunicações, broadcasting stations (extract of 28 August 2026),
+  <https://www.gov.br/mcom/pt-br/acesso-a-informacao/dados-abertos>; MinTIC, Plan Técnico
+  Nacional de Radiodifusión Sonora en AM, <https://mintic.gov.co/portal/715/articles-77536_plan_am.pdf>;
+  IFT, resolution P/IFT/140716/398,
+  <https://www.ift.org.mx/sites/default/files/conocenos/pleno/sesiones/acuerdoliga/pift140716398completo.pdf>.
+- Operators: EBC via Agência Brasil and Jornal do Brasil (2024),
+  <https://www.jb.com.br/ciencia-e-tecnologia/2024/03/1049075-parque-de-transmissoes-criado-ha-50-anos-democratiza-a-comunicacao.html>;
+  HCJB, "Rendición de cuentas 2024",
+  <https://hcjb.org/wp-content/uploads/2025/07/Rendicion-de-cuentas-2024-Version-Narrativa.pdf>;
+  Reach Beyond (2017),
+  <https://reachbeyond.org/content/news/read/legendary-broadcaster-in-ecuador-now-quiet-on-am-dial>;
+  Rádio Voz Missionária, interview with its coordinator (dxing.info, 2020),
+  <https://www.dxing.info/profiles/Voz_Missionaria.pdf>; Bible Voice Broadcasting, programme
+  schedule winter 2026–27, <https://www.hagcm.org/_files/ugd/22d1db_7c995d70d0a744c4816791791016444a.pdf>;
+  RealMix Radio, <https://realmix.fi/>; Radio Blacksmith Knoll, <https://rbsk6120.radio.am/>.
+- Complementary: Wikipedia, "HCJB" and "Voice of Korea", <https://en.wikipedia.org/wiki/HCJB>,
+  <https://en.wikipedia.org/wiki/Voice_of_Korea>; Radio World (2013),
+  <https://www.radioworld.com/?p=44820>; SWLing Post: EBC's statements (2025),
+  <https://swling.com/blog/2025/11/problems-and-temporary-changes-at-the-shortwave-transmitter-park-near-brasilia>,
+  P. Walker's update (2026),
+  <https://swling.com/blog/2026/09/update-radio-nacional-da-amzonias-shortwave-service/>, and
+  D. Moore's visit to Radio Tarma (2019),
+  <https://swling.com/blog/2019/02/guest-post-a-visit-to-radio-tarma/>; British DX Club, "Europe
+  on Shortwave" (December 2026), <https://mail.bdxc.org.uk/europeSW.pdf>; Engineering Radio
+  (2011), <https://www.engineeringradio.us/blog/?p=2137>; HTForum (2025),
+  <https://htforum.net/goto/post?id=241951>; Mount Evelyn DX Report (R. Wagner, 2026),
+  <https://medxr.blogspot.com/2026/01/the-changing-korean-broadcasting.html>; BCL News (2017,
+  quoting Radio Northern Star), <https://bclnews.blogspot.com/2017/10/radio-northern-star-sw-from-norway.html>;
+  withnews, satellite images of the Kujang site,
+  <https://car.withnews.kr/military/voice-of-korea-23-towers-satellite>; ITU-R summaries of
+  monitoring information, <https://www.itu.int/en/ITU-R/terrestrial/monitoring/RegMon/PDFfiles/392.pdf>.
+
+The app's credits link each name to its document, and Wikipedia and SWLing Post, which are cited
+for several pages, to their main pages.
 
 **Removing them.** Deleting an entry from either file removes that fact;
 `TX_MODEL_PIECES.citedFacts` (`src/propagation/model-pieces.ts`) switches off all powers and
@@ -299,10 +338,12 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   Frecuencias, horarios, días de emisión, idiomas, potencia y rumbo de las transmisiones desde
   Okeechobee (Florida), según los datos publicados por WRMI. No se reproduce su planilla ni sus
   textos.
-- **Datos de transmisores individuales:** reguladores (Traficom, Finlandia, licencia CC BY 4.0;
-  Ministério das Comunicações, Brasil; MinTIC, Colombia; IFT, México), las propias emisoras y,
-  para algunas potencias estimadas, otras fuentes publicadas. Cada dato lleva su fuente y fecha
-  en el código.
+- **Datos técnicos adicionales de los transmisores:** licencias y registros de Traficom
+  (Finlandia, licencia CC BY 4.0), del Ministério das Comunicações (Brasil), del MinTIC
+  (Colombia) y del IFT (México); información publicada por EBC, HCJB, Rádio Voz Missionária,
+  Bible Voice Broadcasting, RealMix y Radio Blacksmith Knoll. Como fuentes complementarias se
+  consultan Wikipedia, Radio World, SWLing Post, British DX Club, Engineering Radio, HTForum y
+  Mount Evelyn DX Report. Los documentos concretos figuran arriba, en "Documents cited".
 - **Actividad solar y geomagnética:** NOAA Space Weather Prediction Center (dominio público,
   Gobierno de EE. UU.).
 - **Modelo de propagación:** VOACAP (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de
