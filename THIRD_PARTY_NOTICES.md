@@ -453,8 +453,7 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   diciembre de 2026).
 - **Programación y transmisores de WRMI:** WRMI (Radio Miami International), <https://wrmi.net/>.
   Frecuencias, horarios, días de emisión, idiomas, potencia y rumbo de las transmisiones desde
-  Okeechobee (Florida), según los datos publicados por WRMI. No se reproduce su planilla ni sus
-  textos.
+  Okeechobee (Florida). No se reproduce su planilla ni sus textos.
 - **Datos técnicos adicionales de los transmisores:** licencias y registros de Traficom
   (Finlandia, licencia CC BY 4.0), del Ministério das Comunicações (Brasil), del MinTIC
   (Colombia) y del IFT (México); información publicada por EBC, HCJB, Rádio Voz Missionária,
