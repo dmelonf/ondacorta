@@ -23,12 +23,12 @@ Last reviewed: 2026-12-22.
 | VOACAP reference values for tests | `tests/fixtures/voacapl-reference.json` | Output of voacapl 0.7.5 (the VOACAP Fortran program for Linux/macOS, J. A. Watson — <https://github.com/jawatson/voacapl>, commit `c12a98b348c39f36f2659b8b3aa97b86284c8a1d`) for circuits defined in `scripts/voacapl-reference.ts`. The program itself is not included. | VOACAP: U.S. Government work, not subject to copyright in the U.S. (NTIA/ITS disclaimer below); voacapl changes: CC0 |
 | Transmitting-antenna radiation patterns (method) and reference values for tests | `src/propagation/antenna-pattern.ts`, `tests/antenna-pattern.test.ts` | ITU-R BS.705-2 (11/2025) "HF transmitting and receiving antennas characteristics and diagrams" and ITU-R BS.80-3 "Transmitting antennas in HF broadcasting" — <https://www.itu.int/rec/R-REC-BS.705/en>, <https://www.itu.int/rec/R-REC-BS.80/en> | The equations are implemented from the Recommendations; no ITU text, figure or table is redistributed. The tests quote a few pattern values and stated gains as references, with the source named. |
 | Place names for the location search | `public/geo/cities-*.json`, `public/geo/index.json`, `src/data/codes/country-centers.json` (processed) | GeoNames — <https://www.geonames.org/> (`cities1000`, `admin1CodesASCII`, `alternateNamesV2`, country dump `AR`) | CC BY 4.0 |
-| World land outlines | `public/geo/world.json` (processed) | Natural Earth 1:50m land, via the `world-atlas` package | Natural Earth: public domain; `world-atlas`: ISC |
+| World land outlines | `public/geo/world.json` (processed) | Natural Earth 1:50m land, via the `world-atlas` package | Natural Earth: public domain; `world-atlas`: ISC (text below) |
 | Time-zone boundaries | bundled from `@photostructure/tz-lookup` | tz-lookup, data from timezone-boundary-builder | Package: CC0-1.0; boundary data derived from OpenStreetMap (ODbL) |
 | Country-flag font | bundled from `country-flag-emoji-polyfill` | Twemoji Country Flags | Code: MIT (© 2022 TalkJS); flag artwork: Twemoji © Twitter, CC BY 4.0 |
-| Libraries | bundled | React, React DOM | MIT |
+| Libraries | bundled in the site's scripts | React, React DOM and scheduler; country-flag-emoji-polyfill; Vite's module-preload helper | MIT (texts under "Libraries and data bundled in the site") |
 
-Build-time tools (Vite, TypeScript, Vitest, tsx, topojson-client) are not distributed with the
+Build-time tools (Vite, apart from the helper above; TypeScript, Vitest, tsx, topojson-client) are not distributed with the
 site; their licenses are in `node_modules/` after `npm install`.
 
 ### EiBi
@@ -327,6 +327,59 @@ Flag graphics: Twemoji, © Twitter, Inc. and other contributors, licensed under 
 `country-flag-emoji-polyfill` (code MIT, © 2022 TalkJS). The font is loaded only on systems
 that cannot display flag emoji themselves (mainly Windows).
 
+### Libraries and data bundled in the site
+
+The site's scripts contain the code below, minified without its licence comments, so the
+notices its licences require are reproduced here.
+
+- **React, React DOM and scheduler** (19.3.1): Copyright (c) Meta Platforms, Inc. and affiliates.
+  MIT License.
+- **country-flag-emoji-polyfill** (0.1.10), the code: Copyright (c) 2022 TalkJS. MIT License.
+  Its "Twemoji Country Flags" font is under CC BY 4.0 (see "Twemoji" above).
+- **Vite** (8.4.4), whose build adds a small module-preload helper to the page's script:
+  Copyright (c) 2019-present, VoidZero Inc. and Vite contributors. MIT License.
+
+The MIT License, for each of the three with its copyright line above:
+
+```
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+**world-atlas** (2.0.2): `public/geo/world.json` is drawn from its 1:50m land outlines, which
+are Natural Earth data (public domain); the package is under the ISC License:
+
+```
+Copyright 2013-2019 Michael Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+```
+
 ### Fonts
 
 No fonts are bundled: text uses the fonts installed on the device. The interface design follows
@@ -337,7 +390,7 @@ are included.
 
 | Source | Finding | Status |
 |---|---|---|
-| **AOKI / NDXC** (Nagoya DX Club) | No terms of use found; pages are marked `noindex`. | **Not used, and not scraped.** |
+| **AOKI / NDXC** (Nagoya DX Club) | No terms of use found (footer: "Copyright Nagoya DXers Circle"). | **Not used.** Nothing is copied or redistributed. In December 2026 its B26 file was read once, offline, to check whether its powers are independent of HFCC's; only the aggregate result (89 % are HFCC's values) is reported, in docs/DATA.md. |
 | **ITURHFProp / ITU-R P.533** | The ITU-R grant covers implementations of the Recommendation. It does not clearly cover redistributing the large ITU-R data files in a public web app. A WASM build would also need large ionospheric map files. | **Not used.** The VOACAP/DVOACAP engine was chosen instead. No ITURHFProp code, data files or P.533 equations are used. |
 | Other shortwave websites | Restricted by the project's rules: no scraping or reproduction of their databases. | **Not used.** |
 
