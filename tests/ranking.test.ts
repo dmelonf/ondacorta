@@ -3,6 +3,7 @@ import type { ReceptionEstimate } from '../src/propagation/reception';
 import { listingFlags } from '../src/ranking/certainty';
 import { frequencyTimeline, hasLanguageChange } from '../src/ranking/languages';
 import { activeTransmissions, groupProgrammes, rankScore, standbyTransmissions, switchingProgramme, toRanked } from '../src/ranking/rank';
+import { unconfirmedReason } from '../src/ui/StationCard';
 import { dataset, entry } from './fixtures/dataset';
 
 const at = (iso: string) => new Date(iso);
@@ -170,6 +171,58 @@ describe('contradictions inside the schedule', () => {
   });
 });
 
+describe("registrations: the station's other listings at the same site", () => {
+  const t = at('2026-12-18T12:30:00Z'); // Friday
+  const stations = [
+    { id: 0, name: 'Radio Uno', country: 'ARG' },
+    { id: 1, name: 'Radio Dos', country: 'ROU' },
+    { id: 2, name: 'Radio Tres', country: 'HOL' },
+  ];
+  const allDay = (id: number, khz: number, stationId: number) => entry({ id, khz, startMin: 0, endMin: 1440, stationId, siteId: 1 });
+  const d = dataset(
+    [
+      // Station 2 lists four frequencies around the clock at site 1: the rule applies to it there.
+      allDay(0, 7215, 2),
+      allDay(1, 9380, 2),
+      allDay(2, 11625, 2),
+      allDay(3, 13755, 2),
+      // Its listing for part of the day at the same site, never logged.
+      entry({ id: 4, khz: 7220, startMin: 6 * 60, endMin: 17 * 60, stationId: 2, siteId: 1 }),
+      // Its listing on Fridays only.
+      entry({ id: 5, khz: 6000, startMin: 12 * 60, endMin: 13 * 60, stationId: 2, siteId: 1, days: '5' }),
+      // Logged by a listener: exempt.
+      entry({ id: 6, khz: 3265, startMin: 6 * 60, endMin: 17 * 60, stationId: 2, siteId: 1, lastHeard: '2026-09' }),
+      // In an operator's own schedule: exempt.
+      entry({ id: 7, khz: 5850, startMin: 12 * 60, endMin: 13 * 60, stationId: 2, siteId: 1, sources: ['eibi', 'wrmi'] }),
+      // The same station at another site: another group.
+      entry({ id: 8, khz: 7230, startMin: 6 * 60, endMin: 17 * 60, stationId: 2, siteId: 0 }),
+      // Station 1: three frequencies around the clock (the limit) and a part-day listing.
+      allDay(9, 7730, 1),
+      allDay(10, 9395, 1),
+      allDay(11, 15770, 1),
+      entry({ id: 12, khz: 9500, startMin: 10 * 60, endMin: 14 * 60, stationId: 1, siteId: 1 }),
+    ],
+    { stations },
+  );
+
+  it('flags its unconfirmed listings for part of the day or some days only, keeping the exemptions', () => {
+    const regs = listingFlags(d).registrations;
+    expect([0, 1, 2, 3, 4, 5].every((id) => regs.has(id))).toBe(true);
+    expect([6, 7, 8, 9, 10, 11, 12].some((id) => regs.has(id))).toBe(false);
+  });
+
+  it('hides them by default, with the note on why', () => {
+    const shown = activeTransmissions(d, { time: t, includeOther: false }).map((a) => a.entry.id);
+    expect(shown).toEqual([6, 7, 8, 9, 10, 11, 12]);
+    const all = activeTransmissions(d, { time: t, includeOther: false, includeUncertain: true });
+    expect(all.find((a) => a.entry.id === 4)!.onAir).toBe('unconfirmed');
+    expect(unconfirmedReason(d, 4, 'unconfirmed')).toBe(
+      'La emisora figura en muchas frecuencias. No está confirmado que use esta frecuencia en el horario indicado.',
+    );
+    expect(unconfirmedReason(d, 0, 'unconfirmed')).toBe(unconfirmedReason(d, 4, 'unconfirmed'));
+  });
+});
+
 describe('grouping and ranking', () => {
   const d = dataset([
     entry({ id: 0, khz: 9650, startMin: 0, endMin: 1440, stationId: 0 }),
@@ -264,6 +317,64 @@ describe('alternative frequencies (EiBi day code "alt")', () => {
   it('are dropped when no programme of their station and languages is on air', () => {
     const spare = standbyTransmissions(d, { time: at('2026-12-18T14:30:00Z'), includeOther: false }).map((a) => toRanked(a, null));
     expect(groupProgrammes([], d, spare)).toEqual([]);
+  });
+});
+
+describe('alternative frequencies of DRM broadcasts', () => {
+  // EiBi lists the DRM service as a station of its own; the analogue alternative stays under the
+  // main station (RRI: English 1800-1900 on 9570 kHz DRM, alternative 9770 kHz).
+  const stations = [
+    { id: 0, name: 'Radio Romania Int.', country: 'ROU' },
+    { id: 1, name: 'Radio Romania DIGITAL', country: 'ROU' },
+    { id: 2, name: 'Digital Elsewhere', country: 'D' },
+    { id: 3, name: 'Radio Romania Two', country: 'ROU' },
+  ];
+  const slot = { startMin: 18 * 60, endMin: 19 * 60, languages: ['E'], target: 'WEu', siteId: 1 };
+  const drm = (id: number, khz: number, stationId: number, more: object = {}) =>
+    entry({ id, khz, ...slot, stationId, category: 'digital', mode: 'DRM', ...more });
+  const alt = (id: number, khz: number, more: object = {}) => entry({ id, khz, ...slot, stationId: 0, days: 'alt', ...more });
+  const base = [
+    drm(0, 9570, 1),
+    alt(1, 9770),
+    alt(2, 9780, { target: 'SAs' }), // another target
+    alt(3, 9790, { siteId: 0 }), // another site
+    alt(4, 9800, { mode: 'DRM' }), // not analogue
+    // The main station in another language at the same hour.
+    entry({ id: 5, khz: 7205, ...slot, stationId: 0, languages: ['S'] }),
+  ];
+  const t = at('2026-12-18T18:30:00Z');
+  const run = (entries: ReturnType<typeof entry>[], includeOther: boolean) => {
+    const d = dataset(entries, { stations });
+    const opts = { time: t, includeOther };
+    const ranked = activeTransmissions(d, opts).map((a) => toRanked(a, est(20)));
+    const spares = standbyTransmissions(d, opts).map((a) => toRanked(a, est(10)));
+    return groupProgrammes(ranked, d, spares);
+  };
+
+  it('stay out of the AM list: without the other signals there is no programme to join', () => {
+    const ps = run(base, false);
+    expect(ps.map((p) => p.key)).toEqual(['0|S']);
+    expect(ps[0].standby).toEqual([]);
+  });
+
+  it('join the DRM programme from the same site, languages, target and country', () => {
+    const ps = run(base, true);
+    const p = ps.find((x) => x.key === '1|E')!;
+    expect(p.best.khz).toBe(9570);
+    expect(p.standby.map((s) => s.khz)).toEqual([9770]);
+    expect(ps.find((x) => x.key === '0|S')!.standby).toEqual([]);
+  });
+
+  it("prefer the main station's own programme in those languages", () => {
+    const ps = run([...base, entry({ id: 6, khz: 6000, ...slot, stationId: 0 })], true);
+    expect(ps.find((x) => x.key === '0|E')!.standby.map((s) => s.khz)).toEqual([9770, 9780, 9790, 9800]);
+    expect(ps.find((x) => x.key === '1|E')!.standby).toEqual([]);
+  });
+
+  it('are not shown when the match is ambiguous or from another country', () => {
+    expect(run([...base, drm(6, 9600, 3)], true).every((p) => p.standby.length === 0)).toBe(true);
+    const foreign = [drm(0, 9570, 2), alt(1, 9770)];
+    expect(run(foreign, true).every((p) => p.standby.length === 0)).toBe(true);
   });
 });
 

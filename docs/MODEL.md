@@ -98,7 +98,7 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 |---|---|---|
 | Is it on air? | Day field `irr`, `tent` or `test` | `irregular` |
 | | Last confirmed log (`[MMYY]`) more than 24 months ago | `unconfirmed` |
-| | One of more than 3 frequencies the station lists around the clock from one site, never confirmed | `unconfirmed` (looks like a registration) |
+| | Never confirmed, from a station that lists more than 3 frequencies around the clock at the same site (any of its listings there, around the clock or not) | `unconfirmed` (looks like a registration) |
 | Which station is it? | Another station listed on the same transmitter and frequency, overlapping for ≥ 1 h, neither inside the other's slot | `conflict` (shown, labelled "Sin confirmar") |
 | Where is the transmitter? | Site code `xx` ("unknown site"), or a country with no listed sites | location unknown |
 | | Only the country given, and its listed sites spread more than 500 km from their mean | location unknown |
@@ -122,6 +122,18 @@ be heard here?* Two questions come before it, and the schedule can answer them o
   largest real operator in the data, a former 14-transmitter international site, lists 3) is
   probably listing registered frequencies. Its unconfirmed entries are treated as unconfirmed;
   any entry a listener confirmed stays.
+  - The station's other listings at that site, for part of the day or on some days only, are
+    no better documented, so unconfirmed ones are treated the same way. Logged entries and
+    entries from an operator's own schedule stay. The threshold and the grouping by station
+    and site are unchanged.
+  - In B26 this adds one entry: SunDance 7220 kHz, 0600–1700 UTC. SunDance's 3265 kHz (logged
+    September 2026) and 7355 kHz (logged December 2026) stay.
+  - Counting simultaneous part-day frequencies as well was considered and not adopted. Large
+    international sites legitimately run many transmitters at once: with the same limit of 3,
+    about 2,000 entries at 42 sites would be flagged, including CRI Kashi, VOA Tinang and RFI
+    Issoudun.
+  - The card's note reads "La emisora figura en muchas frecuencias. No está confirmado que use
+    esta frecuencia en el horario indicado."
 - The 24-month threshold is deliberately loose. EiBi does not refresh the marker for routine
   stations, so stations certainly on air (Radio Habana Cuba, KBS World Radio) carry markers 12
   to 23 months old. Entries older than 24 months are mostly closed services.

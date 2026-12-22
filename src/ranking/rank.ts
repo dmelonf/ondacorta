@@ -210,11 +210,42 @@ function bestPerFrequency(items: RankedTransmission[]): RankedTransmission[] {
 }
 
 /**
+ * The DRM programme an analogue alternative frequency backs up, when its own station has no
+ * programme in its languages on air. EiBi lists some broadcasters' DRM transmissions under a
+ * station of their own ("Radio Romania DIGITAL"), while their analogue alternatives stay under
+ * the main station: RRI's English at 18–19 UTC is on 9570 kHz in DRM, with 9770 kHz (AM) as
+ * the alternative. The match is a DRM programme on air now with a transmission from the same
+ * site, in the same languages, to the same target, by a station of the same country; if there
+ * is not exactly one, null. DRM programmes are listed only with the other signals, so the AM
+ * list is unaffected.
+ */
+function drmProgrammeFor(alt: ScheduleEntry, groups: Map<string, RankedTransmission[]>, data: ScheduleData): string | null {
+  if (alt.mode !== 'AM' || alt.siteId < 0) return null;
+  const country = data.stations[alt.stationId]?.country;
+  const langs = alt.languages.join(',');
+  const keys: string[] = [];
+  for (const [key, items] of groups) {
+    const match = items.some((t) => {
+      const e = data.entries[t.entryId];
+      return (
+        e.mode === 'DRM' &&
+        e.siteId === alt.siteId &&
+        e.target === alt.target &&
+        e.languages.join(',') === langs &&
+        data.stations[e.stationId]?.country === country
+      );
+    });
+    if (match) keys.push(key);
+  }
+  return keys.length === 1 ? keys[0] : null;
+}
+
+/**
  * Group simultaneous transmissions of the same station in the same language(s) into one
  * programme; the frequency with the best predicted reception becomes the main entry. Alternative
  * frequencies (`standby`, from `standbyTransmissions`) join the programme of their station and
- * languages, unless the programme already broadcasts on that frequency; those without such a
- * programme are dropped.
+ * languages, or else the DRM programme they back up (`drmProgrammeFor`), unless the programme
+ * already broadcasts on that frequency; those without such a programme are dropped.
  */
 export function groupProgrammes(list: RankedTransmission[], data: ScheduleData, standby: RankedTransmission[] = []): Programme[] {
   const groups = new Map<string, RankedTransmission[]>();
@@ -226,8 +257,9 @@ export function groupProgrammes(list: RankedTransmission[], data: ScheduleData, 
   }
   const spares = new Map<string, RankedTransmission[]>();
   for (const t of standby) {
-    const key = programmeKey(data.entries[t.entryId]);
-    if (!groups.has(key)) continue;
+    const own = programmeKey(data.entries[t.entryId]);
+    const key = groups.has(own) ? own : drmProgrammeFor(data.entries[t.entryId], groups, data);
+    if (!key) continue;
     const g = spares.get(key);
     if (g) g.push(t);
     else spares.set(key, [t]);

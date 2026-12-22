@@ -25,7 +25,9 @@
  *    stay visible, labelled as unconfirmed ("conflict").
  *  - A station listed around the clock on more frequencies at once, from one site, than any
  *    operator plausibly runs (MAX_ALL_DAY_FREQUENCIES). Those unconfirmed entries look like
- *    registered frequencies rather than broadcasts and are treated as unconfirmed.
+ *    registered frequencies rather than broadcasts and are treated as unconfirmed, and so are
+ *    the station's other unconfirmed listings at that site (part of the day, or not every day).
+ *    Listings a listener has logged, or that an operator schedule gives, are exempt.
  */
 import { suspendedEntries } from '../data/suspensions';
 import { factsByEntry } from '../data/transmitter-facts';
@@ -118,8 +120,9 @@ export function listingFlags(data: ScheduleData): ListingFlags {
 
   // Same carrier: exact site and frequency.
   const byCarrier = new Map<string, ScheduleEntry[]>();
-  // Around-the-clock listings of one station at one site.
+  // Around-the-clock listings of one station at one site, and all its listings there.
   const allDay = new Map<string, ScheduleEntry[]>();
+  const atSite = new Map<string, ScheduleEntry[]>();
   const suspended = suspendedEntries(data);
   for (const e of data.entries) {
     // Broadcasts only: utility services legitimately run many frequencies around the clock.
@@ -131,10 +134,9 @@ export function listingFlags(data: ScheduleData): ListingFlags {
       const k = `${e.siteId}|${e.khz}`;
       (byCarrier.get(k) ?? byCarrier.set(k, []).get(k)!).push(e);
     }
-    if (durationMin(e) >= 1440 && spec.kind === 'daily') {
-      const k = `${e.stationId}|${e.siteId}`;
-      (allDay.get(k) ?? allDay.set(k, []).get(k)!).push(e);
-    }
+    const k = `${e.stationId}|${e.siteId}`;
+    (atSite.get(k) ?? atSite.set(k, []).get(k)!).push(e);
+    if (durationMin(e) >= 1440 && spec.kind === 'daily') (allDay.get(k) ?? allDay.set(k, []).get(k)!).push(e);
   }
 
   for (const list of byCarrier.values()) {
@@ -154,10 +156,12 @@ export function listingFlags(data: ScheduleData): ListingFlags {
     }
   }
 
-  for (const list of allDay.values()) {
+  for (const [k, list] of allDay) {
     const freqs = new Set(list.map((e) => e.khz));
     if (freqs.size <= MAX_ALL_DAY_FREQUENCIES) continue;
-    for (const e of list) if (!e.lastHeard && !operatorListed(e)) flags.registrations.add(e.id);
+    // The station's other listings at that site (part of the day, or not every day) are no more
+    // likely to be broadcasts than its around-the-clock ones: same exemptions.
+    for (const e of atSite.get(k)!) if (!e.lastHeard && !operatorListed(e)) flags.registrations.add(e.id);
   }
 
   flagCache.set(data, flags);

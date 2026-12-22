@@ -250,8 +250,7 @@ export const es = {
     statusIrregular: 'Horario irregular: transmite solo algunos días u horas, así que puede no estar al aire ahora.',
     statusUnconfirmed: (month: string) =>
       `No hay escuchas confirmadas desde ${month}: puede haber dejado de transmitir.`,
-    statusRegistration:
-      'Figura en muchas frecuencias a la vez durante todo el día, sin escuchas confirmadas: es probable que sean frecuencias registradas y no emisiones reales.',
+    statusRegistration: 'La emisora figura en muchas frecuencias. No está confirmado que use esta frecuencia en el horario indicado.',
     statusReported: (why: string) => `${why} Puede no estar al aire.`,
     statusConflict: (others: string) =>
       `En el mismo transmisor, frecuencia y horario figura también ${others}. Un transmisor emite un solo programa a la vez, así que solo uno de los dos puede estar al aire.`,

@@ -58,9 +58,24 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
        its time slot, and within its validity dates, such an entry appears in the details of the
        programme with the same station and languages, under "Frecuencias alternativas", with
        the reception it would have if it were on air (`standbyTransmissions` in
-       `src/ranking/rank.ts`). If no such programme is on air, it is not shown. In B26 all 13
-       `alt` entries are Radio Romania International's. RRI's own winter schedule also lists
-       alternative frequencies, for example 17700 and 17800 kHz at 12–13 UTC.
+       `src/ranking/rank.ts`). In B26 all 13 `alt` entries are Radio Romania International's.
+       RRI's own winter schedule also lists alternative frequencies, for example 17700 and
+       17800 kHz at 12–13 UTC.
+       - **DRM broadcasts.** EiBi lists RRI's DRM transmissions under a separate station,
+         "Radio Romania DIGITAL", while their analogue alternatives stay under "Radio Romania
+         Int.". When the main station has no programme in that language on air, an AM
+         alternative joins the DRM programme from the same site, in the same languages, to the
+         same target, by a station of the same country. If there isn't exactly one such
+         programme, it is not shown. RRI's English at 18–19 UTC is on 9570 kHz DRM, with 9770 kHz
+         AM as its alternative (RRI's own schedule), and this is the case the rule covers.
+       - **Limitation.** DRM programmes are listed only when "otras señales" are shown, so 9770
+         appears only there, in the details of the 9570 DRM programme, with an "AM" tag. The
+         default AM list never shows it: RRI has no English AM broadcast at that hour, and an
+         alternative is never listed as a broadcast on its own.
+       - At 04–05 and 06:30–07 UTC, RRI's other two analogue alternatives for DRM broadcasts
+         (15210 and 17780 kHz) join RRI's English AM programme on air at those hours, because
+         the main station has one.
+       - If no programme matches, the entry is not shown.
      - Unrecognised forms: never shown, so nothing is guessed.
    - Day restrictions apply to the UTC day on which a transmission **starts**.
    - **Validity dates** (EiBi `DDMM` start/stop) are placed inside the season. A start date
@@ -71,7 +86,7 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
      (`src/ranking/certainty.ts`, see MODEL.md): two stations on the same transmitter and
      frequency overlapping for at least an hour ("conflict", shown with a label), and stations
      listed around the clock on more than three frequencies at once from one site (their
-     unconfirmed entries count as "unconfirmed").
+     unconfirmed entries at that site, around the clock or not, count as "unconfirmed").
    - **Sites:** EiBi's `/CCC-code` remark is resolved against the README site table (section IV).
      Order:
      1. code `xx` ("unknown site"): `precision: "unknown"`, never an approximation;

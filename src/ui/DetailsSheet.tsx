@@ -181,6 +181,9 @@ export function DetailsSheet({
                   <span className="unit">kHz</span>
                 </button>
                 <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
+                  {data.entries[t.entryId].mode !== data.entries[programme.best.entryId].mode && (
+                    <span className="chip">{modeLabel(data.entries[t.entryId].mode)}</span>
+                  )}
                   <SignalBars quality={t.estimate?.quality ?? null} />
                   <span className="quality-label">{qualityText(t.estimate?.quality ?? null)}</span>
                 </span>
