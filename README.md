@@ -8,7 +8,8 @@ are in English.
 - **Default location:** Mar del Plata, Argentina. Any place can be chosen by city search, map,
   coordinates or browser geolocation.
 - **Schedules:** EiBi, the current season, updated daily. Transmitter power, azimuth and
-  antenna from the HFCC public schedule, for the transmissions it also lists.
+  antenna from the HFCC public schedule, for the transmissions it also lists. For WRMI's site
+  (Okeechobee, Florida), WRMI's own published schedule corrects and completes EiBi.
 - **Propagation:** VOACAP method 30 (a TypeScript port of DVOACAP), run in a Web Worker, with
   solar activity from NOAA SWPC and, for antennas the HFCC documents, their radiation patterns
   after ITU-R BS.705-2.
@@ -36,14 +37,15 @@ The repository already contains processed data, so the app works right after `np
 
 | Command | What it does |
 |---|---|
-| `npm run data:schedules` | Download the current EiBi season, validate it, add HFCC transmitter parameters, write `public/data/schedule.json` |
+| `npm run data:schedules` | Download the current EiBi season, validate it, apply WRMI's schedule to WRMI's site, add HFCC transmitter parameters, write `public/data/schedule.json` (and `public/data/wrmi.json`). `--no-hfcc` and `--no-wrmi` leave those sources out |
 | `npm run data:spaceweather` | Download NOAA SWPC indices into `public/data/space-weather.json` |
 | `npm run data:all` | Both of the above |
 | `npm run data:geo` | Rebuild the place-search shards and world map from GeoNames and Natural Earth (rarely needed) |
 | `npm run data:iono` | Rebuild the ionospheric coefficient files from DVOACAP (never needed in normal use) |
 | `npx tsx scripts/rank-cli.ts [--lat … --lon … --time ISO --top N --es --uncertain]` | Print the ranking for a place and time (same code path as the app) |
 | `npx tsx scripts/diagnose-cli.ts [--lat … --lon … --time ISO --match "Name,Name" --khz 3955,5900]` | Step-by-step breakdown of the estimate for chosen stations or frequencies, including hidden listings: schedule status, site, antenna, power range, VOACAP result, MUFday, final SNR distribution |
-| `npx tsx scripts/compare-pieces.ts [--schedule … --date … --hours 0,3,… --rx "Name:lat,lon;…" --threshold 6 --json out.json]` | Switch the pieces of the transmitter model on one by one (antenna patterns, azimuth average, screen uncertainty, narrow-screen front-to-back correction, borrowed powers) and report what each changes in the ranking |
+| `npx tsx scripts/compare-pieces.ts [--schedule … --date … --hours 0,3,… --rx "Name:lat,lon;…" --threshold 6 --json out.json]` | Switch the pieces of the transmitter model on one by one (antenna patterns, azimuth average, screen uncertainty, narrow-screen front-to-back correction, borrowed powers, operator power levels) and report what each changes in the ranking |
+| `npx tsx scripts/wrmi-antennas.ts [--rx "Name:lat,lon;…"]` | WRMI's published antennas against the patterns the model uses for its transmissions, with the double rhomboids computed from WRMI's geometry and their sensitivity to it |
 | `npx tsx scripts/voacap-probe.ts txLat txLon rxLat rxLon month ssn MHz` | Raw VOACAP output for one circuit over 24 h |
 
 Raw downloads go to `data-raw/`, which is git-ignored.
@@ -53,7 +55,7 @@ Raw downloads go to `data-raw/`, which is git-ignored.
 ```
 src/
   config/app.ts        app name, default location, list sizes, data paths
-  data/                schedule model, EiBi and HFCC parsers, HFCC matching, classification, seasons, compact file format
+  data/                schedule model, EiBi, HFCC and WRMI parsers, HFCC matching, WRMI merge, classification, seasons, compact file format
   schedule/            day rules, occurrences, midnight crossing (UTC)
   propagation/         reception model, antenna/power assumptions
     voacap/            VOACAP method 30 engine (port of DVOACAP, MIT)
@@ -123,7 +125,7 @@ does everything. Its two outward-facing jobs are switched on by repository varia
 
 - `PAGES_ENABLED = true`: type-check, test, build and deploy on every push to `main`.
   Settings → Pages → Source is set to **GitHub Actions**.
-- `DATA_UPDATES_ENABLED = true`: refresh EiBi, HFCC and NOAA data daily at 05:23 UTC, commit only
+- `DATA_UPDATES_ENABLED = true`: refresh EiBi, HFCC, WRMI and NOAA data daily at 05:23 UTC, commit only
   the changed files in `public/data/`, then build and deploy in the same run.
 
 Without the variables the workflow only type-checks, tests and builds.
@@ -159,6 +161,7 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data, EiBi-only data or the last validated HFCC parameters when HFCC fails |
 | `tests/hfcc.test.ts` | HFCC file parsing (ITU format, days, dates, slew), ITU antenna classes, site pairing and entry matching (time overlap) |
 | `tests/zip.test.ts` | ZIP reader for the HFCC download |
+| `tests/wrmi.test.ts` | WRMI's spreadsheet (cells, borders, merged boxes), grid and tables, extraction rules, merge into EiBi (confirm, correct, add, trim), update with fallback and season check, operator power levels, double-rhomboid pattern, on-air status of operator-listed entries |
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline; place search (word matching, small Argentine towns) |
 | `tests/antenna.test.ts` | Antenna assumptions, documented antenna patterns and types (directional, bidirectional, non-directional), power sources (schedule, site name, borrowed, class range), switching off each piece |

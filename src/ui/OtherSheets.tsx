@@ -119,6 +119,12 @@ export function InfoSheet({
             <a href="http://www.hfcc.org/data/" rel="noopener noreferrer">hfcc.org</a>. Datos utilizados con autorización expresa de la HFCC.
           </li>
           <li>
+            <strong>Programación y transmisores de WRMI: WRMI</strong> (Radio Miami International),{' '}
+            <a href="https://wrmi.net/schedule/" rel="noopener noreferrer">wrmi.net</a>. Frecuencias, horarios, días e idiomas de lo que
+            transmite desde Okeechobee (Florida) y potencia de sus transmisores, tomados de la programación y de la descripción técnica que
+            WRMI publica en su sitio.
+          </li>
+          <li>
             <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.),{' '}
             <a href="https://www.swpc.noaa.gov/" rel="noopener noreferrer">swpc.noaa.gov</a>.
           </li>

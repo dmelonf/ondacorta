@@ -22,6 +22,24 @@ export interface DataMeta {
      * the previously published dataset, which were retrieved at `retainedFrom`.
      */
     hfcc?: UpdateStatus & { matched?: number; retained?: number; retainedFrom?: string };
+    /**
+     * WRMI's own schedule (wrmi-merge.ts): the season and effective date of its grid, what it
+     * changed in the EiBi entries of WRMI's site, and how many of its relays changed since the
+     * previous update. When the spreadsheet could not be used, the extract of the previous update
+     * (retrieved at `retainedFrom`) was applied again if it is for the same season.
+     */
+    wrmi?: UpdateStatus & {
+      season?: string;
+      effective?: string;
+      added?: number;
+      corrected?: number;
+      confirmed?: number;
+      trimmed?: number;
+      removed?: number;
+      azimuths?: number;
+      changes?: number;
+      retainedFrom?: string;
+    };
     /** EiBi site coordinates replaced by corrected ones (src/data/site-corrections.ts), with their evidence. */
     siteCorrections?: AppliedSiteCorrection[];
   };

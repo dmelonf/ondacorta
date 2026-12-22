@@ -6,7 +6,8 @@
  *
  *  - Is it on air? EiBi marks some transmissions as irregular ("irr", "tent", "test"), and notes
  *    the month a transmission was last confirmed by a listener. Listings without a confirmation
- *    for a long time are often stations that have closed.
+ *    for a long time are often stations that have closed, unless the operator's own current
+ *    schedule lists them (OPERATOR_SCHEDULES).
  *  - Where is the transmitter? Without its location there is no propagation path to compute.
  *
  * Listings that fail either test are hidden by default and shown on request, with a label. They
@@ -35,6 +36,16 @@ export const MAX_APPROX_RADIUS_KM = 500;
 
 /** A listing whose most recent confirmed log is older than this is "unconfirmed". */
 export const UNCONFIRMED_AFTER_MONTHS = 24;
+
+/**
+ * Sources that are a transmitter operator's own current schedule (WRMI's, src/data/wrmi-merge.ts).
+ * A listing one of them gives is on the air as scheduled, however long ago a listener last logged it.
+ */
+export const OPERATOR_SCHEDULES: ReadonlySet<string> = new Set(['wrmi']);
+
+function operatorListed(e: ScheduleEntry): boolean {
+  return e.sources.some((s) => OPERATOR_SCHEDULES.has(s));
+}
 
 /**
  * A station listed around the clock on more than this many frequencies at once, from one site, is
@@ -69,7 +80,7 @@ function monthsSince(yyyyMm: string, now: Date): number {
 
 export function onAirStatus(e: ScheduleEntry, now: Date, flags?: ListingFlags): OnAirStatus {
   if (cachedDaySpec(e.days).kind === 'irregular') return 'irregular';
-  if (e.lastHeard && monthsSince(e.lastHeard, now) > UNCONFIRMED_AFTER_MONTHS) return 'unconfirmed';
+  if (e.lastHeard && monthsSince(e.lastHeard, now) > UNCONFIRMED_AFTER_MONTHS && !operatorListed(e)) return 'unconfirmed';
   if (flags?.registrations.has(e.id)) return 'unconfirmed';
   if (flags?.conflicts.has(e.id)) return 'conflict';
   return 'scheduled';
@@ -133,7 +144,7 @@ export function listingFlags(data: ScheduleData): ListingFlags {
   for (const list of allDay.values()) {
     const freqs = new Set(list.map((e) => e.khz));
     if (freqs.size <= MAX_ALL_DAY_FREQUENCIES) continue;
-    for (const e of list) if (!e.lastHeard) flags.registrations.add(e.id);
+    for (const e of list) if (!e.lastHeard && !operatorListed(e)) flags.registrations.add(e.id);
   }
 
   flagCache.set(data, flags);

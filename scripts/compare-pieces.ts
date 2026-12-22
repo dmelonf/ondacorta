@@ -33,6 +33,7 @@ const STEPS: { piece: Piece; label: string }[] = [
   { piece: 'screenBackSigma', label: 'screen σ' },
   { piece: 'narrowScreenFtbr', label: 'narrow FTBR' },
   { piece: 'siblingPower', label: 'borrowed' },
+  { piece: 'operatorPowerRange', label: 'operator kW' },
 ];
 const LEVELS: QualityLevel[] = ['unlikely', 'weak', 'fair', 'good', 'veryGood', 'excellent'];
 

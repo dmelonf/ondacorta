@@ -283,9 +283,15 @@ export function DetailsSheet({
           <dt>{D.power}</dt>
           <dd>
             {assumptions
-              ? assumptions.power.assumed
-                ? D.powerAssumed(assumptions.power.kw)
-                : `${formatInt(assumptions.power.kw)} kW`
+              ? assumptions.power.source === 'operator' && assumptions.power.documentedKw?.length === 2
+                ? D.powerRange(
+                    formatInt(assumptions.power.documentedKw[0]),
+                    formatInt(assumptions.power.documentedKw[1]),
+                    formatInt(assumptions.power.kw),
+                  )
+                : assumptions.power.assumed
+                  ? D.powerAssumed(formatInt(assumptions.power.kw))
+                  : `${formatInt(assumptions.power.kw)} kW`
               : D.powerUnknown}
           </dd>
           <dt>{D.language}</dt>

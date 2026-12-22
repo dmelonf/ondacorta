@@ -27,6 +27,12 @@ export const TX_MODEL_PIECES = {
   narrowScreenFtbr: true,
   /** The broadcaster's documented powers at the same site are borrowed; off: the class range. */
   siblingPower: true,
+  /**
+   * At a site whose operator documents the power levels its transmitters run at (WRMI: 50 or 100
+   * kW), the power is known only to be one of those, even where the schedule gives the rating
+   * (HFCC: 100 kW): the middle of the range in dB, with its spread; off: the schedule's value.
+   */
+  operatorPowerRange: true,
 };
 
 /** Every piece on: the model the app uses. */

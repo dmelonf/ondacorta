@@ -141,6 +141,8 @@ function main() {
       `  power      ${f1(power.kw)} kW` +
         (power.source === 'class-prior'
           ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB`
+          : power.source === 'operator'
+            ? ` from ${power.documentedBy?.toUpperCase() ?? 'the operator'}'s power levels (${power.documentedKw?.join(', ')} kW), uncertainty ±${f1(power.sigmaDb)} dB`
           : power.source === 'same-broadcaster-site'
             ? ` inferred from this broadcaster's documented powers at the site (${power.documentedKw?.join(', ')} kW), uncertainty ±${f1(power.sigmaDb)} dB`
             : ` from ${power.source === 'site-name' ? 'the site name' : power.documentedBy ? power.documentedBy.toUpperCase() : 'the schedule'} (${power.documentedKw?.join(', ')} kW` +

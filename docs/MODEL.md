@@ -112,6 +112,14 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 - The 24-month threshold is deliberately loose. EiBi does not refresh the marker for routine
   stations, so stations certainly on air (Radio Habana Cuba, KBS World Radio) carry markers 12
   to 23 months old. Entries older than 24 months are mostly closed services.
+- **The operator's own schedule.** An entry that a transmitter operator's current schedule
+  lists (`sources` includes one of `OPERATOR_SCHEDULES`: only `wrmi`, WRMI's schedule for its
+  Okeechobee site; DATA.md, "WRMI's own schedule") is on the air as scheduled however long ago a
+  listener last logged it, and is never taken for a registration. WRMI runs the transmitters
+  and publishes the schedule they follow; a missing log says only that nobody reported it. In
+  B26 this shows 3 entries hidden so far: WRMI's 15770 kHz around the clock (last logged July
+  2024), Radio Slovakia International's Spanish at 0630 UTC on 15770 kHz and Radio Prague's
+  French at 2300 UTC on 5850 kHz (both 2023). Irregular entries and conflicts are unaffected.
 
 ## Quantities (kept distinct)
 
@@ -218,8 +226,10 @@ meaning.
 
 EiBi gives the target area but not the antenna, azimuth or power. For about 80 % of the
 broadcasts (54 % including Sound of Hope's 1,620 entries), the HFCC public schedule gives them
-(`technicalSource: "hfcc"`; matching in DATA.md, "Transmitter parameters"). The model uses
-source values when they exist. Otherwise it falls back to the assumptions below.
+(`technicalSource: "hfcc"`; matching in DATA.md, "Transmitter parameters"). At WRMI's
+Okeechobee site, WRMI's own technical description adds its transmitters' power levels, and its
+schedule the beam of an entry HFCC does not match (`technicalSource: "wrmi"`, one entry in B26).
+The model uses source values when they exist. Otherwise it falls back to the assumptions below.
 
 - **Antenna** (`src/propagation/antenna.ts`):
   - **Documented antenna.** With an ITU antenna code from the source whose type is modelled
@@ -258,6 +268,19 @@ source values when they exist. Otherwise it falls back to the assumptions below.
     rank high when the ionosphere favours them.
 - **Power**, in this order (`powerFor`; the source is kept with the value as `source` and
   `documentedKw`):
+  0. at a site whose operator documents the power levels its transmitters run at (`operator`,
+     with `documentedBy`; only WRMI, `src/data/wrmi-facility.ts`): WRMI has twelve 100 kW
+     transmitters and one of 50 kW, and "all of the 100-kw transmitters can also be operated at
+     50 kilowatts". HFCC's 100 kW for a WRMI transmission is therefore the rating, not
+     necessarily the power in use, and WRMI does not say which level each transmission uses.
+     The power is the middle of 50–100 kW in dB (71 kW), with the spread of a uniform
+     distribution over it, `(3 dB)/√12` = 0.87 dB, as for several powers in a site's name
+     (step 2). A schedule's value outside the documented levels would contradict them and is
+     kept (step 1); none does in B26. All 77 entries at the site use this step; the median
+     estimate falls by 1.5 dB from HFCC's 100 kW. A 1.5 dB lower median and a slightly wider
+     spread are all that changes; WRMI's transmitter that can run "at a continuously-variable
+     power level up to 100 kilowatts" could also run below 50 kW, which is not modelled
+     (WRMI does not say it does). Switch: `TX_MODEL_PIECES.operatorPowerRange`;
   1. the schedule's value for the transmission (`schedule`, with `documentedBy: "hfcc"`): the
      transmitter power HFCC records for it. The ITU format asks for 1 kW when the power is
      below 1 kW, so a documented 1 kW means "at most 1 kW" (29 matched entries in B26). In
@@ -301,7 +324,8 @@ source values when they exist. Otherwise it falls back to the assumptions below.
      international broadcasters, so its values would bias the ranges upwards for the stations
      that fall through to this step.
 
-  The details show a single documented value as "… kW", and a range or a class median as
+  The details show a single documented value as "… kW", the operator's levels as "entre 50 y
+  100 kW (el cálculo supone 71 kW)", and a range or a class median as
   "no informada (el cálculo supone …)". Leasing a transmitter
   abroad was formerly taken to mean 100 kW; it says nothing about size (HCJB's 1 kW site at
   Weenermoor and the 300 kW site at Woofferton both host foreign broadcasters), so only a
@@ -465,6 +489,43 @@ aperiodic curtain (672 with m = 2, 18 with m = 1).
   Regular, and BBC 21565 kHz in Mar del Plata at 12 UTC: Regular → Buena) and 1 down (the
   renormalisation, 0.3 dB, at a level boundary). One of the 9 is a one-dipole curtain (All India
   Radio, 11865 kHz, Heidelberg, 12 UTC: Débil → Regular).
+
+**WRMI's antennas: investigated, not used.** WRMI's technical page describes its 23 antennas:
+nine TCI 516-6 log periodics (stated 14.5 dBi, take-off 14°, half-power width 68°), two TCI
+527-6-100 and one TCI 515-3 log periodics, a TCI 611 curtain (2/4/1, 11.65–21.9 MHz) and five
+double rhomboids in two types, with their orientations and, for the double rhomboids, their
+geometry (legs, angles, feed height). They are kept as stated in `src/data/wrmi-facility.ts`
+and compared with the patterns the model uses for WRMI's transmissions by
+`scripts/wrmi-antennas.ts`. The model keeps the antenna HFCC records for each transmission:
+
+- **Which antenna is not published.** WRMI names the antennas of each orientation, but not
+  which one a transmission uses. At 44° there are a curtain and two double rhomboids
+  (15770 kHz could use any of them), at 160° a log periodic and a double rhomboid, and the
+  pairs of log periodics at 355°, 222°, 285° and 315° are not said to be identical. HFCC's
+  records name a type per transmission: a log periodic ("805", LPH18/36.5/32.2/16.7/1.4/13.2/200)
+  for the 7 transmitters on the log periodics' bearings, a rhombic ("902", RH155/68/40) for the
+  6 on the double rhomboids' bearings. Each agrees with the kind of antenna WRMI has there.
+- **Stated figures are nominal and not consistent.** HFCC's log periodic gives 8.0–12.2 dBi
+  at 17–44° elevation and 72–104° half-power width at WRMI's frequencies; WRMI states 14.5 dBi
+  at 14° and 68° for the 516-6, a TCI listing found by web search gives about 21° take-off for
+  the same model (not checked against the data sheet). None of these is a measurement, and
+  replacing one nominal pattern by another would be tuning.
+- **The double rhomboids computed from WRMI's geometry** (Laport's double rhomboid: two
+  mirror-image rhomboids fed in parallel, notation `DRH s/βs/l/βl/h` in
+  `antenna-pattern.ts`, calculated like the rhombic of BS.705-2 § 6.3; with equal legs it
+  reproduces the rhombic exactly) give main lobes like the stated ones (Type 1 at 7730 kHz:
+  20.8 dBi at 9.6° elevation, against about 20 dBi and 8° stated; Type 2 at 5050 kHz: 16.4 dBi
+  at 14.6°, against 18 dBi and 10°), but often split or off the axis (Type 1 at 7730 kHz: 11.6°
+  off; Type 2 at 17790 kHz: 26.8° off), and very sensitive to the geometry. Changing the lengths by ±5 %,
+  the angles by ±1° and the height by ±5 m, the gain toward Heidelberg on 15770 kHz ranges from
+  −10.9 to 20.3 dBi (HFCC's rhombic: 22.0), toward Mar del Plata on 9955 kHz from 7.5 to
+  16.0 dBi (22.5) and on 17790 kHz from −37.9 to 2.9 dBi (18.8); on 5050 kHz it is stable,
+  15.8–16.9 dBi (17.9). WRMI gives the geometry as nominal, once per type and not for each
+  antenna of a nested pair, and describes the Type 1 beam as about 10° wide with fill, which a
+  bare travelling-wave model of the stated geometry does not represent. Used for prediction, the computed pattern would
+  replace one uncertainty by a larger one.
+- **What would change that:** which antenna each transmission uses, and a measured or
+  manufacturer's pattern for it.
 
 **Departures from the ITU text, both checked against BS.705-2's own figures:**
 
@@ -680,6 +741,15 @@ do not change.
 - **Schedules change without notice.** EiBi marks the month an entry was last confirmed; the
   details show it, and entries not confirmed for over 24 months are hidden by default. A
   station can still be off the air when the schedule says otherwise.
+- **WRMI.** Its schedule is applied for its own site only, and only where its tables, grid and
+  labels agree (DATA.md, "WRMI's own schedule"). Several system tables are older than the grid
+  (Systems B, C, D and H "effective March 10, 2024"), so a relay can be on the days an old table
+  gives; the
+  Voice of Indonesia on 7780 kHz is the visible case (EiBi daily, WRMI's table Tuesdays). Relays
+  from tables in Eastern Time are converted for standard time and end on 13 March 2027, when the
+  US changes to daylight time; WRMI's next grid will give them again. The power at WRMI is
+  known only as 50 or 100 kW, and its antennas only as HFCC's filed types (see "WRMI's antennas"
+  above).
 - **The receiving antenna and local noise vary a lot**, hence the disclaimer: "La recepción es
   estimada y puede variar según la antena, el entorno y las condiciones de propagación."
 

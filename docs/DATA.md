@@ -6,8 +6,9 @@ fetched from third parties at run time, and the user's location never leaves the
 | File | Built by | Updated |
 |---|---|---|
 | `public/data/schedule.json` | `npm run data:schedules` | Daily, by the workflow (if enabled) |
+| `public/data/wrmi.json` (facts read from WRMI's schedule; not loaded by the app) | `npm run data:schedules` | Daily, when WRMI's spreadsheet can be read |
 | `public/data/space-weather.json` | `npm run data:spaceweather` | Daily, by the workflow (if enabled) |
-| `public/data/meta.json` | both of the above | With each update attempt |
+| `public/data/meta.json` | `npm run data:schedules`, `npm run data:spaceweather` | With each update attempt |
 | `public/iono/month01.bin` … `month12.bin`, `manifest.json` | `npm run data:iono` | Never (static coefficients) |
 | `public/geo/index.json`, `cities-*.json`, `world.json`; `src/data/codes/country-centers.json` | `npm run data:geo` | Manually, rarely |
 
@@ -202,6 +203,140 @@ broadcast that EiBi lacks. The method, the counts, the cross-checks with their l
 the reasons for not merging the two schedules are in
 [reports/hfcc-only-transmissions-b26.md](reports/hfcc-only-transmissions-b26.md).
 
+## WRMI's own schedule (Okeechobee, Florida)
+
+WRMI (Radio Miami International) runs the former WYFR site at Okeechobee and sells airtime on
+its transmitters, among others to Radiodifusión Argentina al Exterior (RAE), Radio Prague, Radio
+Slovakia International and Radio Taiwan International. As the operator, it publishes the
+schedule its transmitters actually follow. For that one site the updater uses it to correct and
+complete EiBi (`src/data/sources/wrmi.ts`, `src/data/wrmi-extract.ts`, `src/data/wrmi-merge.ts`).
+Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "WRMI".
+
+1. **Download.** <https://wrmi.net/schedule/> links "WRMI's official transmission schedule
+   (full spreadsheet)", a Google Sheets document. The updater reads the link from that page
+   each time and downloads the document through Google's `.xlsx` export. Of the file it reads
+   only the first worksheet, the shared strings and the cell borders (`src/data/sources/xlsx.ts`,
+   with the ZIP reader of `scripts/lib/zip.ts`). WRMI's web page shows the schedule only as an
+   hourly grid, and its own reading of the spreadsheet is unreliable (it shows programmes
+   written once across all days as Monday's only), so the spreadsheet is read directly.
+2. **Read the worksheet** (`sources/wrmi.ts`):
+   - **The grid** ("WRMI B26 Schedule effective November 1, 2026"): one column per transmitter
+     with its frequency and beam ("44° ENA"; "SAM/AFR" without an azimuth), and per UTC hour the
+     letter of the programme system on the air (none: off the air) and a short label. A second
+     letter within the hour means a second system takes over. The local-time column ("EST")
+     gives the offset of Eastern Time.
+   - **One table per system** ("WRMI System D Schedule"), in UTC or in Eastern Time, with the
+     programme of each weekday and slot. A programme is written once in a box drawn with cell
+     borders or a merged range, often over two lines and several days; each box is read as one
+     programme for the days and slots it covers. Programmes are recognised by their boxes, not by
+     the empty cells beside them: a name often overflows into the empty cells of other days.
+   - Not read: a stand-alone RAE table ("effective March 10, 2024", which contradicts the grid),
+     a 2024 list of WRMI broadcasts from Issoudun, and notes.
+3. **Reduce to facts** (`wrmi-extract.ts`): the transmitters (frequency, beam, on-air hours);
+   the relays of the broadcasters EiBi lists under these names: R.Argentina al Exterior, Radio
+   Prague, Radio Slovakia Int., Radio Taiwan Int., Voice of Indonesia, and E Bible Fellowship
+   (a time buyer that EiBi lists as WRMI itself); and which of them, and Radio Africa Network
+   (PAB), the grid names in each hour. Rules:
+   - one broadcaster per programme;
+   - the language as the label writes it ("RAE - Italian", "(Slovak)"), or as the service's
+     name implies it ("Radio Praga Internacional" is Radio Prague's Spanish service; "Radio
+     Prague" alone fits English and French and implies nothing), or as the grid's label for that
+     hour gives it. Two languages in one label ("German (Spanish on Saturday and Sunday)"):
+     not used;
+   - Eastern Time converted with the grid's offset, valid until the next US daylight-saving
+     change (B26: 1 November 2026 to 13 March 2027);
+   - the grid must show the table's system on the transmitter for the whole programme; parts of
+     an hour shared by two systems are taken as equal and in the order written (every such hour
+     that EiBi also lists agrees);
+   - the table must give the transmitter's frequency for the programme, or the grid's label
+     must name the broadcaster there. Several tables predate the grid (System H "effective
+     March 10, 2024" still lists 7730 kHz at 2200 UTC, which now carries another system, but not
+     17790 kHz, where the grid now names the same programme);
+   - not used where the grid names the same broadcaster in that hour only in languages the
+     table never gives for the slot (System H's English and French Radio Prague at 0300 UTC on
+     9955 kHz, where the grid, and EiBi, have Radio Praga and Radio Eslovaquia in Spanish);
+   - WRMI's own programmes only with a language.
+
+   B26: 13 transmitters, 153 on-air transmitter-hours, 9 system tables. Of 265 table
+   programmes (one per day and slot) naming one of the broadcasters, 181 give 43 relays
+   (frequency, times, days, broadcaster, language); the grid names them 48 times (frequency and
+   hour). Not used: 29 programmes
+   whose system is not on the air then (Internet-only, or a slot that moved), 21 contradicted by
+   the grid's language, 14 on no frequency the table or grid gives, 13 without a language, 7 with
+   two languages.
+4. **Validate and keep.** At least 8 transmitters, 60 on-air hours, 5 tables and 10 relays, and
+   the grid's season must be the dataset's. The facts are written to `public/data/wrmi.json`
+   (12 KB). If the page links no spreadsheet, the download fails or the checks fail, the
+   previous `wrmi.json` is applied again while it is for the same season; `meta.json` records
+   the failure (`schedule.wrmi`, with `retainedFrom`). Otherwise `schedule.wrmi` records the
+   counts below and how many relays or transmitters changed since the previous update (each
+   change is printed in the update log).
+5. **Merge** (`wrmi-merge.ts`) into the entries of the EiBi site within 2 km of WRMI's published
+   coordinates (EiBi's "Okeechobee, FL (WYFR)", 0 km), before the HFCC parameters are matched:
+   - **Precedence.** WRMI runs the transmitters, so for this site its schedule decides when a
+     transmitter is on the air and, for the relays its tables give, the days, times and
+     language. EiBi, compiled from many sources, is kept for everything else; HFCC
+     registrations say what may be transmitted, not what is, and give only the transmitter
+     parameters.
+   - **On-air hours:** a weekly entry loses the hours its transmitter is off the air. Dated
+     entries (special broadcasts) are left alone.
+   - **Relays:** an entry of the same broadcaster with the same times and a compatible language
+     takes WRMI's days (EiBi's language is kept: EiBi's "Mandarin" for WRMI's "Chinese").
+     Otherwise a new entry is added, in WRMI's language, or EiBi's for that broadcaster and
+     slot when WRMI's labels give none; with neither, the relay is not used. Overlapping
+     entries give way: the same broadcaster's on every day (the table gives the slot for the
+     whole week), others on the relay's days. A longer entry containing the relay is kept, as
+     EiBi lists WRMI's own schedule (a long WRMI entry with programmes inside it).
+   - **Confirmation:** an entry gets `wrmi` in `sources` when WRMI's schedule shows it: WRMI's
+     own listing with its transmitter on the air at all its hours, a broadcaster named by the
+     grid in every hour of the entry (in a compatible language or none), or a relay. Its
+     language is still EiBi's. An entry WRMI lists is not treated as unconfirmed because of an
+     old EiBi log (MODEL.md, "On air").
+   - **Beam:** after the HFCC parameters, an entry with none gets the azimuth of its
+     transmitter's beam (`technicalSource: "wrmi"`). Where both exist they agree (all 12 beams
+     with an azimuth; for 17790 kHz, "SAM/AFR", WRMI gives none and HFCC 160°).
+
+B26 (WRMI grid effective 1 November 2026, read 22 December; EiBi of 20 December): of 64 EiBi
+entries at the site, 49 are confirmed as they are, 7 take WRMI's days, 2 are shortened and 1 is
+replaced by an entry in WRMI's language (`meta.json`: corrected 8, trimmed 2, removed 1); 13
+relays are new (added 13), so the site has 77 entries; 1 entry gets WRMI's azimuth. All 13 new
+entries then match HFCC records (HFCC-matched entries 2,909 → 2,922).
+
+| | Frequency, UTC, days | Broadcast |
+|---|---|---|
+| New | 15770 kHz, 1200–1230, Mo–We | RAE, Italian |
+| | 5850 kHz, 2230–2300, Mo–Fr / Sa | RAE, English / Spanish |
+| | 5850 kHz, 0300–0330 and 0330–0400, Mo–Sa | Radio Slovakia Int. and Radio Prague, English |
+| | 5950 kHz, 0100–0130, Tu–Th (ET table) | Radio Prague, English |
+| | 9395 kHz, 0000–0030 Tu–Sa and 0200–0300 Tu–Fr (ET table) | Radio Prague, English |
+| | 9955 kHz, 1300–1330 daily and 1330–1400 Mo–Fr (ET table) | Radio Prague, English; Radio Slovakia Int., Spanish |
+| | 15770 kHz, 0600–0630, Mo, Tu | Radio Prague, English |
+| | 15770 kHz, 1000–1100 Su, 2000–2100 Mo | WRMI (E Bible Fellowship), Arabic, Russian |
+| Corrected | 9455 kHz, 2300–0000 | RAE, Portuguese: irregular → Tu, Th, Fr |
+| | 15770 and 17790 kHz, 2230–2300 | Radio Prague: daily → Mo–Fr (Saturdays Mystery for Joy, which EiBi also lists) |
+| | 15770 kHz, 0730–0800 | Radio Prague: daily → Tu–Su |
+| | 5800 and 17790 kHz, 0130–0200 | Radio Slovakia Int.: daily → Tu–Sa |
+| | 7780 kHz, 0900–1000 | Voice of Indonesia: daily → Tu (see below) |
+| | 5010 kHz, 2300–0000 | WRMI: English → Spanish ("E Bible Fellowship Spanish") |
+| Shortened | 9955 kHz | WRMI 2200–0300 → 2200–0100 (off the air 0100–0300) |
+| | 5850 kHz, 2230–2300 | WRMI: daily → Su (RAE on the other days) |
+
+Among the confirmed: WRMI's 15770 kHz around the clock, last logged in July 2024 and so far
+hidden as unconfirmed, and Radio Slovakia's Spanish 0630 UTC (15770 kHz, last logged 2023) and
+Radio Prague's French 2300 UTC (5850 kHz, 2023), both in WRMI's current tables.
+
+**Discrepancies.**
+- Voice of Indonesia, 7780 kHz: EiBi lists it daily 0900–1000, logged in December 2026; WRMI's
+  System C table ("effective March 10, 2024") gives it on Tuesdays only and other programmes on
+  the other days, and the grid labels no programme in that hour. WRMI's table is applied, by
+  the precedence above; this is the correction most likely to be wrong.
+- 9455 kHz, 0400–0500: on the air in WRMI's grid, with no EiBi entry and no language in WRMI's
+  labels. Not added.
+- Radio Liberty, 15770 kHz, 0400–0500 Mo–Fr (EiBi, logged July 2025): not in WRMI's System K
+  table, whose system the grid shows then. Left as EiBi lists it.
+- Radio Prague, 7780 kHz 0100–0130 (EiBi: French) and 9455 kHz 0100–0200: WRMI's grid names
+  Radio Prague in English, or nothing, there. Not confirmed, not changed.
+
 ## Space weather (NOAA SWPC)
 
 `scripts/update-space-weather.ts` → `scripts/lib/space-weather-update.ts`.
@@ -285,10 +420,11 @@ the month it needs. Layout and checksums: `src/propagation/voacap/ionodata.ts`,
 
 ## Adding another schedule source
 
-EiBi is the only source of entries; HFCC only adds parameters to them. For HFCC this is a
+EiBi is the main source of entries; HFCC only adds parameters to them. For HFCC this is a
 decision, not a gap: see
-[reports/hfcc-only-transmissions-b26.md](reports/hfcc-only-transmissions-b26.md). No merging of
-entries is implemented yet. The data model is prepared for it: every entry has a `sources` list, optional
+[reports/hfcc-only-transmissions-b26.md](reports/hfcc-only-transmissions-b26.md). The only
+merge of entries is WRMI's schedule for WRMI's own site (above), where the operator's schedule
+takes precedence. The data model is prepared for more: every entry has a `sources` list, optional
 `powerKw`, `azimuthDeg`, `antennaCode`, `antennaDesignKhz` and `technicalSource`, and a
 `conflicts` list. To add a source:
 

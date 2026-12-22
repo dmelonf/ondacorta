@@ -5,7 +5,7 @@ the data, fonts and other third-party material listed here**, which are distribu
 their own terms. This file records what is used, where it comes from, under which terms, and
 which sources were investigated but are *not* used.
 
-Last reviewed: 2026-12-20.
+Last reviewed: 2026-12-22.
 
 ## Material included in the repository and the published site
 
@@ -13,6 +13,7 @@ Last reviewed: 2026-12-20.
 |---|---|---|---|
 | Shortwave schedules | `public/data/schedule.json` (processed) | EiBi, Eike Bierwirth — <http://www.eibispace.de/> | Free use and redistribution (see below) |
 | Transmitter power, azimuth and antenna of transmissions also listed by EiBi | `public/data/schedule.json` (fields of matched entries only) | HFCC public operational schedule — <http://www.hfcc.org/data/> | © HFCC; used with the HFCC's express permission (see below) |
+| Frequencies, times, days, languages and beams of transmissions from WRMI's Okeechobee site; its transmitters' power levels | `public/data/schedule.json` (entries at that site), `public/data/wrmi.json` (facts read from the schedule), `src/data/wrmi-facility.ts` (facts from the technical page) | WRMI – Radio Miami International, <https://wrmi.net/schedule/>, <https://wrmi.net/about-wrmi/technical-facilities/> | © WRMI; no terms of use published; facts only, with attribution (see below) |
 | Solar and geomagnetic indices | `public/data/space-weather.json` | NOAA Space Weather Prediction Center — <https://www.swpc.noaa.gov/> | Public domain (U.S. Government work) |
 | HF propagation engine | `src/propagation/voacap/` | DVOACAP by Alex Shovkoplyas, VE3NEA — <https://github.com/VE3NEA/DVOACAP> (commit `5acb7cea9a316a46f4576ec12516918afe900de5`) | MIT |
 | Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
@@ -93,6 +94,54 @@ in-app credits say so ("Datos utilizados con autorización expresa de la HFCC").
 covers the use documented above. A wider use, such as importing HFCC records that EiBi does not
 list, would be checked with the HFCC first. The updater keeps its `--no-hfcc` option, which
 drops the parameters; the rest of the data does not depend on them.
+
+### WRMI
+
+WRMI (Radio Miami International) operates the shortwave station at Okeechobee, Florida, and
+publishes on its website its transmission schedule, as a link to a spreadsheet ("WRMI's
+official transmission schedule (full spreadsheet)", a Google Sheets document) from
+<https://wrmi.net/schedule/>, and a description of its station at
+<https://wrmi.net/about-wrmi/technical-facilities/>. The pages carry "© 2026 WRMI Radio Miami
+International". No terms of use, licence or restriction on reuse were found on either page or
+in the spreadsheet (checked 2026-12-22); the site's `robots.txt` excludes only `/wp-admin/`.
+
+What Onda Corta takes. The data updater reads the link from the schedule page and downloads the
+spreadsheet through Google's export, keeps it in memory and reads from its first worksheet:
+
+- for each of WRMI's 13 transmitters, its frequency, beam (azimuth and target area as WRMI
+  writes them, e.g. "44° ENA") and the UTC hours it is on the air;
+- for the broadcasters EiBi already lists under these names (R.Argentina al Exterior, Radio
+  Prague, Radio Slovakia Int., Radio Taiwan Int., Voice of Indonesia, Radio Africa Network, and
+  WRMI itself), the frequency, start and end time (UTC), days, language and validity of each
+  programme WRMI's tables give, and the hours in which the grid names them.
+
+These facts, and nothing else of the spreadsheet, are written to `public/data/wrmi.json`
+(about 12 KB, with the season, the grid's effective date and the time of reading). They
+correct and complete the schedule's entries at WRMI's site (`public/data/schedule.json`;
+corrected and added entries list `wrmi` among their sources, and an azimuth taken from WRMI has
+`technicalSource: "wrmi"`). From the technical page, a few figures are kept in
+`src/data/wrmi-facility.ts`, each as stated: the site's coordinates, the number and power of
+the transmitters and the levels they can run at (used for the power estimate), and the type,
+orientation, frequency range, nominal gain, take-off angle, beamwidth and, for the double
+rhomboids, dimensions of the 23 antennas (not used for predictions; see docs/MODEL.md). How
+they are used: [docs/DATA.md](docs/DATA.md), "WRMI's own schedule".
+
+What it does not take. The spreadsheet itself, its layout, programme titles and descriptions,
+the names of other time buyers and programmes, notes, the text and pictures of the technical
+page and its antenna diagrams are not committed or redistributed. The spreadsheet's other
+tables (a 2024 RAE table, WRMI's broadcasts from other sites) are not read.
+
+**Permission.** None has been requested or granted as of 2026-12-22. The use rests on the
+facts being published by WRMI for listeners, on taking only those facts, and on naming WRMI as
+the source. The in-app credits name WRMI without claiming its permission. The author of Onda
+Corta intends to inform WRMI and ask whether this use is acceptable; this section will record
+the answer.
+
+**Removing it.** `npm run data:schedules -- --no-wrmi` builds the schedule without WRMI's data
+(EiBi's entries at Okeechobee as they are); deleting `public/data/wrmi.json` drops the fallback
+copy. `TX_MODEL_PIECES.operatorPowerRange` (`src/propagation/model-pieces.ts`) switches off the
+power levels from the technical page, and `src/data/wrmi-*.ts` plus `src/data/sources/wrmi.ts`
+are the only modules that read WRMI's material.
 
 ### NOAA SWPC
 
@@ -186,7 +235,8 @@ are included.
 | Other shortwave websites | Restricted by the project's rules: no scraping or reproduction of their databases. | **Not used.** |
 
 No restricted dataset is committed to this repository. The workflows never download AOKI data.
-HFCC data is used only as described under "HFCC" above.
+HFCC data is used only as described under "HFCC" above, and WRMI's only as described under
+"WRMI".
 
 ## Fuentes de datos y créditos
 
@@ -199,6 +249,10 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   Coordination Conference), <http://www.hfcc.org/data/>. Se toman solo esos datos técnicos, y solo
   para las emisiones que también figuran en EiBi, con autorización expresa de la HFCC (21 de
   diciembre de 2026).
+- **Programación y transmisores de WRMI:** WRMI (Radio Miami International), <https://wrmi.net/>.
+  De la programación y de la descripción técnica que WRMI publica en su sitio se toman solo
+  datos: frecuencias, horarios, días e idiomas de lo que transmite desde Okeechobee (Florida),
+  rumbo de sus antenas y potencia de sus transmisores. No se reproduce su planilla ni sus textos.
 - **Actividad solar y geomagnética:** NOAA Space Weather Prediction Center (dominio público,
   Gobierno de EE. UU.).
 - **Modelo de propagación:** VOACAP (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de

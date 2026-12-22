@@ -34,6 +34,11 @@
  *    solution of the interior problem of § 5.3.2.1 (the general current distribution of Fig. 35);
  *  - RH l/γ/h (875–924): horizontal rhombic (§ 6.3); its directivity ignores the power dissipated
  *    in the terminating resistance, as BS.705-2 notes;
+ *  - DRH s/βs/l/βl/h (not an ITU type; Onda Corta's notation for a double rhomboid documented by
+ *    its operator, see src/data/wrmi-facility.ts): Laport's double rhomboid, two mirror-image
+ *    rhomboids fed in parallel, each with short legs s and long legs l at angles βs and βl to the
+ *    major axis, at height h; calculated with the travelling-wave method of the rhombic (§ 6.3),
+ *    with the same simplification;
  *  - HQ n/h (925–949): quadrant antenna, two end-fed half-wave dipoles at right angles (§ 4.7.5.1),
  *    n stacked λ/2 apart;
  *  - HX h (950–974): crossed dipoles (§ 4.7.5.2);
@@ -95,6 +100,15 @@ export type AntennaGeometry =
       feederOhm: number;
     }
   | { kind: 'rhombic'; legM: number; halfObtuseDeg: number; heightM: number }
+  | {
+      kind: 'double-rhomboid';
+      /** Short and long legs (m) and their angles to the major axis (deg). */
+      shortM: number;
+      shortDeg: number;
+      longM: number;
+      longDeg: number;
+      heightM: number;
+    }
   | { kind: 'monopole'; heightM: number };
 
 const NUM = String.raw`(\d+(?:\.\d+)?)`;
@@ -138,13 +152,18 @@ export function parseAntennaDesignation(designation: string): AntennaGeometry | 
     const g = { legM: num(m[1]), halfObtuseDeg: num(m[2]), heightM: num(m[3]) };
     return g.legM > 0 && g.halfObtuseDeg > 0 && g.halfObtuseDeg < 90 && g.heightM > 0 ? { kind: 'rhombic', ...g } : null;
   }
+  if ((m = new RegExp(`^DRH${NUM}/${NUM}/${NUM}/${NUM}/${NUM}$`).exec(d))) {
+    const [shortM, shortDeg, longM, longDeg, heightM] = m.slice(1, 6).map(num);
+    const ok = shortM > 0 && longM > 0 && heightM > 0 && shortDeg > 0 && shortDeg < 90 && longDeg > 0 && longDeg < 90;
+    return ok ? { kind: 'double-rhomboid', shortM, shortDeg, longM, longDeg, heightM } : null;
+  }
   if ((m = new RegExp(`^VM${NUM}(?:/[\\d.]+)*$`).exec(d))) return num(m[1]) > 0 ? { kind: 'monopole', heightM: num(m[1]) } : null;
   return null;
 }
 
 /** Whether a geometry radiates with a direction (a beam azimuth matters). */
 export function isDirectionalGeometry(g: AntennaGeometry): boolean {
-  return g.kind === 'curtain' || g.kind === 'log-periodic' || g.kind === 'rhombic';
+  return g.kind === 'curtain' || g.kind === 'log-periodic' || g.kind === 'rhombic' || g.kind === 'double-rhomboid';
 }
 
 // --- Complex helpers -------------------------------------------------------------------------
@@ -566,6 +585,94 @@ function rhombicModel(g: Extract<AntennaGeometry, { kind: 'rhombic' }>, fMHz: nu
   };
 }
 
+/** A straight wire of a travelling-wave antenna, in metres: start, unit direction, length, path length from the feed to its start, and the sign of its conductor. */
+interface TravellingWire {
+  px: number;
+  py: number;
+  ux: number;
+  uy: number;
+  len: number;
+  s0: number;
+  sign: 1 | -1;
+}
+
+/**
+ * Horizontal wires at one height carrying travelling waves of constant amplitude from the feed,
+ * radiating as in the rhombic model above (BS.705-2 § 6.3): a wire from P with direction û,
+ * length L and current I e^{−jk(s0 + s)} radiates I e^{jk(r̂·P − s0)} (1 − e^{−jkL(1−cosψ)}) /
+ * (jk(1 − cosψ)), cosψ = r̂·û, polarised along the component of û normal to r̂.
+ */
+function travellingWaveModel(wires: readonly TravellingWire[], heightM: number, fMHz: number, symmetric: boolean): FieldModel {
+  const k = (TWO_PI * fMHz) / 300;
+  const kh = k * heightM;
+  return {
+    symmetric,
+    row(el) {
+      const gr = groundReflection(el, fMHz);
+      const a = 2 * kh * Math.sin(el);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const tr = 1 - (gr.rv.re * ca + gr.rv.im * sa), ti = -(gr.rv.im * ca - gr.rv.re * sa);
+      const pr = 1 + (gr.rh.re * ca + gr.rh.im * sa), pi = gr.rh.im * ca - gr.rh.re * sa;
+      return { t2: tr * tr + ti * ti, p2: pr * pr + pi * pi };
+    },
+    field2(r, el, off) {
+      const row = r as { t2: number; p2: number };
+      const ce = Math.cos(el), se = Math.sin(el);
+      const cd = Math.cos(off), sd = Math.sin(off);
+      const rx = ce * cd, ry = ce * sd;
+      let tr = 0, ti = 0, pr = 0, pi = 0;
+      for (const w of wires) {
+        const d = 1 - (w.ux * rx + w.uy * ry);
+        let fr: number, fi: number;
+        if (d < 1e-9) {
+          fr = w.len;
+          fi = 0;
+        } else {
+          const x = k * w.len * d;
+          fr = (w.len * Math.sin(x)) / x;
+          fi = (-w.len * (1 - Math.cos(x))) / x;
+        }
+        const ph = k * (w.px * rx + w.py * ry - w.s0);
+        const cp = Math.cos(ph), sp = Math.sin(ph);
+        const vr = w.sign * (fr * cp - fi * sp);
+        const vi = w.sign * (fr * sp + fi * cp);
+        const pt = se * (w.ux * cd + w.uy * sd);
+        const pp = -w.ux * sd + w.uy * cd;
+        tr += pt * vr;
+        ti += pt * vi;
+        pr += pp * vr;
+        pi += pp * vi;
+      }
+      return (tr * tr + ti * ti) * row.t2 + (pr * pr + pi * pi) * row.p2;
+    },
+  };
+}
+
+/**
+ * The wires of a double rhomboid (Laport): two rhomboids (parallelograms) share the feed and are
+ * fed in parallel. In the first, the conductor that leaves the feed towards +y runs along a long
+ * leg at βl to the major axis and then a short leg at −βs; the conductor towards −y runs along a
+ * short leg at −βs and then a long leg at +βl, so both reach the same termination after the same
+ * length. The second rhomboid is the mirror image (y → −y). As in a rhombic, the two conductors of
+ * each rhomboid are the two wires of a spread line: the one leaving the feed towards +y carries
+ * the current I, the other −I. Each rhomboid ends at its own terminating resistance, slightly off
+ * the axis when the two kinds of leg do not close it exactly.
+ */
+export function doubleRhomboidWires(g: Extract<AntennaGeometry, { kind: 'double-rhomboid' }>): TravellingWire[] {
+  const cl = Math.cos(g.longDeg * D2R), sl = Math.sin(g.longDeg * D2R);
+  const cs = Math.cos(g.shortDeg * D2R), ss = Math.sin(g.shortDeg * D2R);
+  const out: TravellingWire[] = [];
+  for (const m of [1, -1] as const) {
+    // conductor leaving towards m·y along a long leg, then a short leg
+    out.push({ px: 0, py: 0, ux: cl, uy: m * sl, len: g.longM, s0: 0, sign: m });
+    out.push({ px: g.longM * cl, py: m * g.longM * sl, ux: cs, uy: -m * ss, len: g.shortM, s0: g.longM, sign: m });
+    // conductor leaving towards −m·y along a short leg, then a long leg
+    out.push({ px: 0, py: 0, ux: cs, uy: -m * ss, len: g.shortM, s0: 0, sign: -m as 1 | -1 });
+    out.push({ px: g.shortM * cs, py: -m * g.shortM * ss, ux: cl, uy: m * sl, len: g.longM, s0: g.shortM, sign: -m as 1 | -1 });
+  }
+  return out;
+}
+
 function monopoleModel(g: Extract<AntennaGeometry, { kind: 'monopole' }>, fMHz: number): FieldModel {
   const kh = ((TWO_PI * fMHz) / 300) * g.heightM;
   return {
@@ -796,6 +903,8 @@ export function computePattern(g: AntennaGeometry, o: PatternOptions): AntennaPa
     }
     case 'rhombic':
       return build(() => rhombicModel(g, f), 0);
+    case 'double-rhomboid':
+      return build(() => travellingWaveModel(doubleRhomboidWires(g), g.heightM, f, true), 0);
     case 'monopole':
       return build(() => monopoleModel(g, f), 0);
   }

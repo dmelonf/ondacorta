@@ -159,6 +159,12 @@ export interface TransmissionContext {
   technicalSource?: string;
   /** Nominal transmitter powers written in the site's name in the source (see site-power.ts). */
   sitePowers?: readonly SitePower[];
+  /**
+   * Power levels (kW) at which the site's operator says its transmitters run, and the id of that
+   * source (e.g. "wrmi"), when it documents them (see powerFor).
+   */
+  operatorPowersKw?: readonly number[];
+  operatorPowerSource?: string;
 }
 
 export function inferAntenna(ctx: TransmissionContext): AntennaModel {
@@ -265,9 +271,10 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
  *    (of this broadcaster's transmitters, when the name ties a power to a broadcaster);
  *  - 'same-broadcaster-site': inferred from the powers the schedule gives for other transmissions
  *    of the same broadcaster from the same site (see siblingPowerIndex);
+ *  - 'operator': the site's operator documents the power levels its transmitters run at;
  *  - 'class-prior': nothing documents it; a typical range for the kind of service is assumed.
  */
-export type PowerSource = 'schedule' | 'site-name' | 'same-broadcaster-site' | 'class-prior';
+export type PowerSource = 'schedule' | 'site-name' | 'same-broadcaster-site' | 'operator' | 'class-prior';
 
 export interface PowerAssumption {
   /** Power used for the median estimate (kW): documented, the middle of a documented range, or the median of an assumed range. */
@@ -279,7 +286,7 @@ export interface PowerAssumption {
   source: PowerSource;
   /** The documented values behind `kw` (kW), for 'schedule', 'site-name' and 'same-broadcaster-site'. */
   documentedKw?: number[];
-  /** For 'schedule': the id of the source that gives the power (e.g. "hfcc"), when known. */
+  /** For 'schedule' and 'operator': the id of the source that gives the power (e.g. "hfcc"), when known. */
   documentedBy?: string;
   /** For 'site-name': the broadcasters the site name ties these values to, when it does. */
   documentedFor?: string[];
@@ -296,6 +303,20 @@ export function rangeSigmaDb(minKw: number, maxKw: number): number {
 }
 
 export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): PowerAssumption {
+  // The operator's own power levels. A schedule's single value inside their range is a rating
+  // (WRMI's 100 kW transmitters "can also be operated at 50 kilowatts"), not the power in use; a
+  // value outside it contradicts them and is kept as the more specific statement.
+  const levels = TX_MODEL_PIECES.operatorPowerRange ? (ctx.operatorPowersKw?.filter((kw) => kw > 0) ?? []) : [];
+  if (levels.length) {
+    const lo = Math.min(...levels);
+    const hi = Math.max(...levels);
+    if (ctx.powerKw === undefined || ctx.powerKw <= 0 || (ctx.powerKw >= lo && ctx.powerKw <= hi)) {
+      const by = ctx.operatorPowerSource ? { documentedBy: ctx.operatorPowerSource } : {};
+      return lo === hi
+        ? { kw: lo, assumed: false, sigmaDb: 0, source: 'operator', documentedKw: [lo], ...by }
+        : { kw: Math.sqrt(lo * hi), assumed: true, sigmaDb: rangeSigmaDb(lo, hi), source: 'operator', documentedKw: [lo, hi], ...by };
+    }
+  }
   if (ctx.powerKw !== undefined && ctx.powerKw > 0)
     return {
       kw: ctx.powerKw,

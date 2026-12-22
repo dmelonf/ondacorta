@@ -9,6 +9,11 @@
  * or does not validate, the parameters of the previously published dataset (the last ones that
  * did validate) are kept for the entries that are still the same transmission, and
  * meta.schedule.hfcc records why and how many were kept.
+ *
+ * WRMI's own schedule corrects and completes the EiBi entries of WRMI's site (src/data/wrmi-merge.ts),
+ * before the HFCC parameters are matched. The facts read from it are published as
+ * public/data/wrmi.json; if the spreadsheet cannot be downloaded or read, that previous extract is
+ * applied again as long as it is for the same season, and meta.schedule.wrmi records the failure.
  */
 import { buildFromEibi, type BuildStats } from '../../src/data/build';
 import { enrichFromHfcc, type HfccMatchStats } from '../../src/data/hfcc-match';
@@ -17,7 +22,11 @@ import type { DataMeta } from '../../src/data/meta';
 import type { AppliedSiteCorrection } from '../../src/data/site-corrections';
 import { nextSeason, seasonByCode, seasonForDate, type Season } from '../../src/data/season';
 import { parseEibiCsv, parseEibiReadme } from '../../src/data/sources/eibi';
-import type { ScheduleData, ScheduleEntry } from '../../src/data/types';
+import { parseWrmiSheet } from '../../src/data/sources/wrmi';
+import { parseCellBorders, parseSharedStrings, parseSheet } from '../../src/data/sources/xlsx';
+import type { LanguageInfo, ScheduleData, ScheduleEntry } from '../../src/data/types';
+import { extractWrmi, type WrmiExtract } from '../../src/data/wrmi-extract';
+import { addWrmiAzimuths, mergeWrmi, type WrmiMergeStats } from '../../src/data/wrmi-merge';
 
 export interface SeasonFiles {
   csv: string;
@@ -49,6 +58,23 @@ export interface HfccLimits {
 
 export const DEFAULT_HFCC_LIMITS: HfccLimits = { minRecords: 500, minSites: 100, minAntennas: 100 };
 
+/** The parts of WRMI's spreadsheet that are read: its first worksheet, the shared strings, the styles (cell borders). */
+export interface WrmiFiles {
+  sheet: string;
+  sharedStrings: string;
+  styles: string;
+}
+
+/** Minimum sizes that WRMI's schedule has always exceeded (B26: 13 transmitters, 153 on-air hours, 9 tables, 47 relays). */
+export interface WrmiLimits {
+  minCarriers: number;
+  minOnAirHours: number;
+  minTables: number;
+  minRelays: number;
+}
+
+export const DEFAULT_WRMI_LIMITS: WrmiLimits = { minCarriers: 8, minOnAirHours: 60, minTables: 5, minRelays: 10 };
+
 export interface ScheduleUpdateOptions {
   now: Date;
   /** Season code such as "B26" to force, instead of the season of `now`. */
@@ -62,6 +88,24 @@ export interface ScheduleUpdateOptions {
   countryCenters?: Record<string, [number, number]>;
   limits?: ValidationLimits;
   hfccLimits?: HfccLimits;
+  /** Loads WRMI's schedule spreadsheet; without it, WRMI's schedule is not used. */
+  loadWrmi?: () => Promise<WrmiFiles>;
+  /** The WRMI extract of the previous update (public/data/wrmi.json), used if the spreadsheet cannot be. */
+  previousWrmi?: WrmiExtract;
+  wrmiLimits?: WrmiLimits;
+}
+
+export interface WrmiOutcome {
+  /** The extract applied (null: none), and whether it was read in this update. */
+  extract: WrmiExtract | null;
+  fresh: boolean;
+  /** What the merge changed, when WRMI's site was found. */
+  stats?: WrmiMergeStats;
+  /** Entries given the azimuth of WRMI's beam. */
+  azimuths?: number;
+  /** Relays and transmitters that changed since the previous extract. */
+  changes: string[];
+  error?: string;
 }
 
 export interface ScheduleUpdateResult {
@@ -73,6 +117,8 @@ export interface ScheduleUpdateResult {
    * and the parameters kept from the previous dataset.
    */
   hfcc?: { stats: HfccMatchStats } | { error: string; retained?: { entries: number; retrievedAt: string } };
+  /** Outcome of applying WRMI's schedule, when attempted. */
+  wrmi?: WrmiOutcome;
   meta: DataMeta;
   warnings: string[];
   errors: string[];
@@ -101,6 +147,127 @@ export const HFCC_SOURCE = {
   license:
     'Published by the HFCC for free public access (© HFCC, all rights reserved). Only the power, azimuth and antenna of transmissions also listed by EiBi are used, with attribution; the HFCC database itself is not redistributed.',
 } as const;
+
+export const WRMI_SOURCE = {
+  id: 'wrmi',
+  name: 'WRMI – Radio Miami International, transmission schedule and technical facilities',
+  url: 'https://wrmi.net/schedule/',
+  license:
+    'Public web pages of WRMI (© WRMI Radio Miami International), which publish no terms of use. Only facts are taken (frequencies, beams and on-air hours of its transmitters; times, days and languages of the relays of a few broadcasters), with attribution; WRMI\'s spreadsheet and texts are not redistributed.',
+} as const;
+
+/** Read WRMI's spreadsheet and reduce it to the facts used (wrmi-extract.ts). Throws if it looks incomplete. */
+export function readWrmiSchedule(
+  files: WrmiFiles,
+  retrievedAt: string,
+  limits: WrmiLimits = DEFAULT_WRMI_LIMITS,
+): ReturnType<typeof extractWrmi> {
+  const cells = parseSheet(files.sheet, parseSharedStrings(files.sharedStrings), parseCellBorders(files.styles));
+  const sheet = parseWrmiSheet(cells);
+  if (!sheet) throw new Error('WRMI schedule grid not recognised');
+  const r = extractWrmi(sheet, retrievedAt);
+  const onAir = r.extract.carriers.reduce((n, c) => n + c.onAirHours.length, 0);
+  if (
+    r.extract.carriers.length < limits.minCarriers ||
+    onAir < limits.minOnAirHours ||
+    r.stats.tables < limits.minTables ||
+    r.extract.relays.length < limits.minRelays
+  ) {
+    throw new Error(
+      `WRMI schedule looks incomplete (${r.extract.carriers.length} transmitters, ${onAir} on-air hours, ${r.stats.tables} tables, ${r.extract.relays.length} relays)`,
+    );
+  }
+  return { ...r, warnings: [...sheet.warnings, ...r.warnings] };
+}
+
+/** What changed between two WRMI extracts: relays added or dropped, transmitters retuned or rescheduled. */
+export function wrmiChanges(previous: WrmiExtract | undefined, next: WrmiExtract): string[] {
+  if (!previous) return [];
+  const relay = (r: WrmiExtract['relays'][number]) =>
+    `${r.khz} kHz ${String(Math.floor(r.startMin / 60)).padStart(2, '0')}${String(r.startMin % 60).padStart(2, '0')} ${r.days || 'daily'} ${r.station} (${r.languages.join(',') || '?'})`;
+  const before = new Set(previous.relays.map(relay));
+  const after = new Set(next.relays.map(relay));
+  const out = [
+    ...[...after].filter((r) => !before.has(r)).map((r) => `new relay: ${r}`),
+    ...[...before].filter((r) => !after.has(r)).map((r) => `relay dropped: ${r}`),
+  ];
+  const carrier = (c: WrmiExtract['carriers'][number]) => `${c.azimuthDeg ?? '?'}° ${c.target} ${c.onAirHours.join(',')}`;
+  const old = new Map(previous.carriers.map((c) => [c.khz, carrier(c)]));
+  for (const c of next.carriers) {
+    if (!old.has(c.khz)) out.push(`new transmitter frequency: ${c.khz} kHz`);
+    else if (old.get(c.khz) !== carrier(c)) out.push(`${c.khz} kHz: beam or on-air hours changed`);
+    old.delete(c.khz);
+  }
+  for (const khz of old.keys()) out.push(`frequency no longer in the grid: ${khz} kHz`);
+  return out;
+}
+
+/**
+ * Read WRMI's schedule (or fall back to the previous extract of the same season) and merge it
+ * into `data`. Never throws: a failure is reported in the outcome.
+ */
+async function applyWrmi(
+  data: ScheduleData,
+  season: Season,
+  languages: Record<string, LanguageInfo>,
+  retrievedAt: string,
+  opts: ScheduleUpdateOptions,
+  warnings: string[],
+): Promise<WrmiOutcome> {
+  let extract: WrmiExtract | null = null;
+  let fresh = false;
+  let error: string | undefined;
+  try {
+    const r = readWrmiSchedule(await opts.loadWrmi!(), retrievedAt, opts.wrmiLimits);
+    if (r.extract.season !== season.code) throw new Error(`WRMI's schedule is for season ${r.extract.season}, not ${season.code}`);
+    extract = r.extract;
+    fresh = true;
+    warnings.push(...r.warnings.map((w) => `WRMI: ${w}`));
+  } catch (err) {
+    error = (err as Error).message;
+    if (opts.previousWrmi?.formatVersion === 1 && opts.previousWrmi.season === season.code) extract = opts.previousWrmi;
+  }
+  const outcome: WrmiOutcome = { extract, fresh, changes: fresh && extract ? wrmiChanges(opts.previousWrmi, extract) : [] };
+  if (error) outcome.error = error;
+  if (!extract) return outcome;
+  const merged = mergeWrmi(data, extract, languages);
+  warnings.push(...merged.warnings.map((w) => `WRMI: ${w}`));
+  if (merged.siteId < 0) {
+    outcome.error = [outcome.error, 'no EiBi site at WRMI\'s coordinates'].filter(Boolean).join('; ');
+    return outcome;
+  }
+  outcome.stats = merged.stats;
+  const version = `${extract.season}, effective ${extract.effective ?? '?'}`;
+  data.sources = [...data.sources, { ...WRMI_SOURCE, version, retrievedAt: extract.retrievedAt }];
+  return outcome;
+}
+
+function wrmiMeta(o: WrmiOutcome, retrievedAt: string, previous: DataMeta): NonNullable<DataMeta['schedule']>['wrmi'] {
+  const s = o.stats;
+  const counts = s
+    ? {
+        added: s.added,
+        corrected: s.corrected,
+        confirmed: s.confirmed,
+        trimmed: s.trimmed,
+        removed: s.removed,
+        ...(o.azimuths !== undefined ? { azimuths: o.azimuths } : {}),
+      }
+    : {};
+  const about = o.extract ? { season: o.extract.season, ...(o.extract.effective ? { effective: o.extract.effective } : {}) } : {};
+  if (!o.error)
+    return { status: 'ok', updatedAt: retrievedAt, lastAttempt: retrievedAt, ...about, ...counts, changes: o.changes.length };
+  const last = previous.schedule?.wrmi?.updatedAt;
+  return {
+    status: 'failed',
+    ...(last ? { updatedAt: last } : {}),
+    lastAttempt: retrievedAt,
+    lastError: o.error,
+    ...about,
+    ...counts,
+    ...(o.extract && !o.fresh ? { retainedFrom: o.extract.retrievedAt } : {}),
+  };
+}
 
 /**
  * Parse and validate the HFCC files, then write their transmitter parameters into the matching
@@ -189,7 +356,14 @@ export function validateAndBuild(
   retrievedAt: string,
   countryCenters: Record<string, [number, number]> | undefined,
   limits: ValidationLimits = DEFAULT_LIMITS,
-): { data: ScheduleData; stats: BuildStats; siteCorrections: AppliedSiteCorrection[]; warnings: string[] } {
+): {
+  data: ScheduleData;
+  stats: BuildStats;
+  siteCorrections: AppliedSiteCorrection[];
+  warnings: string[];
+  /** EiBi's whole table of language codes (data.languages keeps only those in use). */
+  languages: Record<string, LanguageInfo>;
+} {
   const parsed = parseEibiCsv(files.csv);
   if (parsed.rows.length < limits.minRows) {
     throw new Error(`only ${parsed.rows.length} rows parsed (minimum ${limits.minRows})`);
@@ -207,7 +381,7 @@ export function validateAndBuild(
     sources: [{ ...EIBI_SOURCE, version: season.code, retrievedAt }],
   });
   if (data.entries.length === 0) throw new Error('no usable entries');
-  return { data, stats, siteCorrections, warnings: [...warnings, ...parsed.warnings] };
+  return { data, stats, siteCorrections, warnings: [...warnings, ...parsed.warnings], languages: readme.languages };
 }
 
 export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<ScheduleUpdateResult> {
@@ -216,7 +390,15 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
   for (const season of candidateSeasons(opts.now, opts.forcedSeason)) {
     try {
       const files = await opts.load(season);
-      const { data, stats, siteCorrections, warnings } = validateAndBuild(files, season, retrievedAt, opts.countryCenters, opts.limits);
+      const { data, stats, siteCorrections, warnings, languages } = validateAndBuild(
+        files,
+        season,
+        retrievedAt,
+        opts.countryCenters,
+        opts.limits,
+      );
+      // WRMI's schedule first, so that the HFCC parameters are matched to the merged entries.
+      const wrmi = opts.loadWrmi ? await applyWrmi(data, season, languages, retrievedAt, opts, warnings) : undefined;
       let hfcc: ScheduleUpdateResult['hfcc'];
       let hfccMeta: NonNullable<DataMeta['schedule']>['hfcc'];
       if (opts.loadHfcc) {
@@ -236,10 +418,12 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
           };
         }
       }
+      if (wrmi?.extract && wrmi.stats) wrmi.azimuths = addWrmiAzimuths(data, wrmi.extract, warnings);
       return {
         data,
         stats,
         ...(hfcc ? { hfcc } : {}),
+        ...(wrmi ? { wrmi } : {}),
         warnings,
         errors,
         meta: {
@@ -255,6 +439,7 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
             entries: data.entries.length,
             ...(siteCorrections.length ? { siteCorrections } : {}),
             ...(hfccMeta ? { hfcc: hfccMeta } : {}),
+            ...(wrmi ? { wrmi: wrmiMeta(wrmi, retrievedAt, opts.meta) } : {}),
           },
         },
       };
