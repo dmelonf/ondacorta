@@ -494,7 +494,7 @@ aperiodic curtain (672 with m = 2, 18 with m = 1).
 nine TCI 516-6 log periodics (stated 14.5 dBi, take-off 14°, half-power width 68°), two TCI
 527-6-100 and one TCI 515-3 log periodics, a TCI 611 curtain (2/4/1, 11.65–21.9 MHz) and five
 double rhomboids in two types, with their orientations and, for the double rhomboids, their
-geometry (legs, angles, feed height). They are kept as stated in `src/data/wrmi-facility.ts`
+geometry (legs, angles, feed height). They are kept as stated in `src/data/wrmi-antennas.ts`
 and compared with the patterns the model uses for WRMI's transmissions by
 `scripts/wrmi-antennas.ts`. The model keeps the antenna HFCC records for each transmission:
 

@@ -35,7 +35,7 @@
  *  - RH l/γ/h (875–924): horizontal rhombic (§ 6.3); its directivity ignores the power dissipated
  *    in the terminating resistance, as BS.705-2 notes;
  *  - DRH s/βs/l/βl/h (not an ITU type; Onda Corta's notation for a double rhomboid documented by
- *    its operator, see src/data/wrmi-facility.ts): Laport's double rhomboid, two mirror-image
+ *    its operator, see src/data/wrmi-antennas.ts): Laport's double rhomboid, two mirror-image
  *    rhomboids fed in parallel, each with short legs s and long legs l at angles βs and βl to the
  *    major axis, at height h; calculated with the travelling-wave method of the rhombic (§ 6.3),
  *    with the same simplification;

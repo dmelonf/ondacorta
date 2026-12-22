@@ -13,7 +13,7 @@ Last reviewed: 2026-12-22.
 |---|---|---|---|
 | Shortwave schedules | `public/data/schedule.json` (processed) | EiBi, Eike Bierwirth — <http://www.eibispace.de/> | Free use and redistribution (see below) |
 | Transmitter power, azimuth and antenna of transmissions also listed by EiBi | `public/data/schedule.json` (fields of matched entries only) | HFCC public operational schedule — <http://www.hfcc.org/data/> | © HFCC; used with the HFCC's express permission (see below) |
-| Frequencies, times, days, languages and beams of transmissions from WRMI's Okeechobee site; its transmitters' power levels | `public/data/schedule.json` (entries at that site), `public/data/wrmi.json` (facts read from the schedule), `src/data/wrmi-facility.ts` (facts from the technical page) | WRMI – Radio Miami International, <https://wrmi.net/schedule/>, <https://wrmi.net/about-wrmi/technical-facilities/> | © WRMI; no terms of use published; facts only, with attribution (see below) |
+| Frequencies, times, days, languages and beams of transmissions from WRMI's Okeechobee site; its transmitters' power levels | `public/data/schedule.json` (entries at that site), `public/data/wrmi.json` (facts read from the schedule), `src/data/wrmi-facility.ts`, `src/data/wrmi-antennas.ts` (facts from the technical page) | WRMI – Radio Miami International, <https://wrmi.net/schedule/>, <https://wrmi.net/about-wrmi/technical-facilities/> | © WRMI; no terms of use published; facts only, with attribution (see below) |
 | Solar and geomagnetic indices | `public/data/space-weather.json` | NOAA Space Weather Prediction Center — <https://www.swpc.noaa.gov/> | Public domain (U.S. Government work) |
 | HF propagation engine | `src/propagation/voacap/` | DVOACAP by Alex Shovkoplyas, VE3NEA — <https://github.com/VE3NEA/DVOACAP> (commit `5acb7cea9a316a46f4576ec12516918afe900de5`) | MIT |
 | Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
@@ -119,12 +119,13 @@ These facts, and nothing else of the spreadsheet, are written to `public/data/wr
 (about 12 KB, with the season, the grid's effective date and the time of reading). They
 correct and complete the schedule's entries at WRMI's site (`public/data/schedule.json`;
 corrected and added entries list `wrmi` among their sources, and an azimuth taken from WRMI has
-`technicalSource: "wrmi"`). From the technical page, a few figures are kept in
-`src/data/wrmi-facility.ts`, each as stated: the site's coordinates, the number and power of
-the transmitters and the levels they can run at (used for the power estimate), and the type,
+`technicalSource: "wrmi"`). From the technical page, a few figures are kept, each as stated:
+the site's coordinates, the number and power of the transmitters and the levels they can run at
+(`src/data/wrmi-facility.ts`, used for the power estimate and part of the app), and the type,
 orientation, frequency range, nominal gain, take-off angle, beamwidth and, for the double
-rhomboids, dimensions of the 23 antennas (not used for predictions; see docs/MODEL.md). How
-they are used: [docs/DATA.md](docs/DATA.md), "WRMI's own schedule".
+rhomboids, dimensions of the 23 antennas (`src/data/wrmi-antennas.ts`, in the repository only,
+not used for predictions; see docs/MODEL.md). How they are used: [docs/DATA.md](docs/DATA.md),
+"WRMI's own schedule".
 
 What it does not take. The spreadsheet itself, its layout, programme titles and descriptions,
 the names of other time buyers and programmes, notes, the text and pictures of the technical
