@@ -59,6 +59,12 @@ describe('HFCC file parsing', () => {
     );
     expect(sites.get('BEI')).toEqual({ code: 'BEI', name: 'Beijing', adm: 'CHN', lat: 39.95, lon: 116.45 });
     expect(sites.get('BCQ')!.lon).toBeCloseTo(-67 - 50 / 60, 9);
+    // A few lines of site.txt give the longitude with two degree digits (B26: Ankum, Waldheim, Winterswijk).
+    const short = parseHfccSites(
+      ['ANK Ankum                          HOL 52N32 06E15', 'WAL Waldheim                       D   51N04 12E59'].join('\n'),
+    );
+    expect(short.get('ANK')).toEqual({ code: 'ANK', name: 'Ankum', adm: 'HOL', lat: 52 + 32 / 60, lon: 6.25 });
+    expect(short.get('WAL')!.lon).toBeCloseTo(12 + 59 / 60, 9);
     const ants = parseHfccAntennas(['; ANTENNA.TXT REFERENCE TABLE', '216 AHR(S)4/4/0.5', '700 CH1/1/0.3        '].join('\n'));
     expect(ants).toEqual(new Map([[216, 'AHR(S)4/4/0.5'], [700, 'CH1/1/0.3']]));
   });

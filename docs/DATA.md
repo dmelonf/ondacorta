@@ -196,6 +196,12 @@ schedule at all:
 Without Sound of Hope, about 80 % of the broadcasts are matched. The match is checked against
 the nominal powers in EiBi's site names: all 151 entries that have both agree.
 
+A few lines of `site.txt` give the longitude with two degree digits ("06E15" instead of
+"006E15"); until 22 December 2026 the parser skipped them, and with them the sites Ankum,
+Waldheim and Winterswijk. Reading them adds 18 matches in B26: Radio Horizon 5900 kHz (5 kW),
+Radio Casanova 6020 and 6060 kHz (1 kW) and 15 single-date DRM broadcasts from Waldheim on
+6195 kHz (2 kW), all with a CH1/1 dipole.
+
 **HFCC records without an EiBi entry are deliberately not imported.** In B26, 776 of 3,148 HFCC
 records (659 transmissions) have no EiBi entry. A study of them found mostly alternative
 frequencies, reserves, spares and registrations that outlived the service, and no confirmed

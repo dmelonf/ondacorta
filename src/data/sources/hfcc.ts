@@ -145,7 +145,8 @@ export function parseHfccSites(text: string): Map<string, HfccSite> {
   const out = new Map<string, HfccSite>();
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim() || line.startsWith(';')) continue;
-    const m = /^(.{3}) (.{30}) (.{3}) (\d{2}[NS]\d{2}) (\d{3}[EW]\d{2})/.exec(line);
+    // Longitudes have three degree digits ("012E54"), but a few lines give two ("06E15").
+    const m = /^(.{3}) (.{30}) (.{3}) (\d{2}[NS]\d{2}) (\d{2,3}[EW]\d{2})/.exec(line);
     if (!m) continue;
     const lat = degMin(m[4]);
     const lon = degMin(m[5]);
