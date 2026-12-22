@@ -5,6 +5,7 @@ import { es } from './i18n/es';
 import { formatTime, relativeDayTime, stormLabel } from './i18n/format';
 import { countryName, isSpanish, languageList, stationDisplayName } from './i18n/names';
 import { normalizeForSearch } from './geo/search-normalize';
+import { searchStations, type StationMatch } from './ranking/directory';
 import { sortProgrammes, switchingProgramme, type Programme } from './ranking/rank';
 import { stormNotice } from './spaceweather';
 import { loadSettings, saveSettings, type Settings } from './state/settings';
@@ -12,6 +13,7 @@ import { DetailsSheet } from './ui/DetailsSheet';
 import { AdvancedSheet, InfoSheet, LaterSheet } from './ui/OtherSheets';
 import { Icon, Logo, Toast } from './ui/primitives';
 import { StationCard } from './ui/StationCard';
+import { ScheduleSheet, StationResult } from './ui/StationSearch';
 
 // The location dialog carries the time-zone boundary table and the place search; it is loaded
 // only when first needed, which keeps the first load light on old phones.
@@ -74,6 +76,18 @@ export default function App() {
   const now = useMinuteClock();
   const [laterMs, setLaterMs] = useState<number | null>(null);
   const [query, setQuery] = useState('');
+  /**
+   * Where the search looks: the stations available at the chosen time (the default), or all
+   * stations whatever the time and the predicted reception. Offered only while there is a query;
+   * clearing the query returns to the default.
+   */
+  const [scope, setScope] = useState<'now' | 'all'>('now');
+  const allMode = scope === 'all' && query.trim() !== '';
+  const changeQuery = useCallback((q: string) => {
+    setQuery(q);
+    if (!q.trim()) setScope('now');
+  }, []);
+  const [schedule, setSchedule] = useState<StationMatch | null>(null);
   const [visible, setVisible] = useState(INITIAL_VISIBLE);
   const [sheet, setSheet] = useState<'location' | 'later' | 'info' | 'advanced' | null>(null);
   const [locationUsed, setLocationUsed] = useState(false);
@@ -87,6 +101,7 @@ export default function App() {
 
   const { data, meta, error: dataError, retry } = useScheduleData();
   const loc = settings.location;
+  const rx = useMemo(() => ({ lat: loc.lat, lon: loc.lon }), [loc.lat, loc.lon]);
   const timeMs = laterMs ?? Math.floor(now / MINUTE) * MINUTE;
   const params = useMemo(
     () =>
@@ -111,7 +126,7 @@ export default function App() {
   );
   const requestForecast = useForecast();
 
-  useEffect(() => setVisible(INITIAL_VISIBLE), [settings.language, query, loc.lat, loc.lon, laterMs]);
+  useEffect(() => setVisible(INITIAL_VISIBLE), [settings.language, query, loc.lat, loc.lon, laterMs, allMode]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2200);
@@ -155,6 +170,16 @@ export default function App() {
     return { filtered: list, hiddenUnlikely: hidden, uncertainCount: uncertain };
   }, [result, data, query, settings.language, showUnlikely]);
 
+  // All stations: the actual time, to the minute (not the chosen one).
+  const nowMin = Math.floor(now / MINUTE) * MINUTE;
+  const matches = useMemo(
+    () =>
+      allMode && data
+        ? searchStations(data, query, { includeOther: settings.includeOther, spanishOnly: settings.language === 'es' })
+        : [],
+    [allMode, data, query, settings.includeOther, settings.language],
+  );
+
   const onCopy = useCallback(async (khz: number) => {
     const ok = await copyText(String(khz));
     setToast(ok ? `${es.copied}: ${khz} kHz` : `${khz} kHz`);
@@ -167,7 +192,11 @@ export default function App() {
     return now > end + 2 * 86400_000 || now - updated > 21 * 86400_000;
   }, [data, meta, now]);
 
-  const title = laterMs === null ? es.pageTitle : es.pageTitleAt(relativeDayTime(laterMs, now, loc.timeZone));
+  const title = allMode
+    ? es.search.title
+    : laterMs === null
+      ? es.pageTitle
+      : es.pageTitleAt(relativeDayTime(laterMs, now, loc.timeZone));
   const loading = !result && !dataError && !rankError;
   const shown = filtered.slice(0, visible);
 
@@ -203,12 +232,17 @@ export default function App() {
       <main>
         <section className="hero" aria-labelledby="main-title">
           <h1 id="main-title">{title}</h1>
-          {laterMs !== null && (
+          {laterMs !== null && !allMode && (
             <button type="button" className="later-pill" onClick={() => setLaterMs(null)}>
               <Icon name="back" size={16} /> {es.backToNow}
             </button>
           )}
-          {result && !dataError && (
+          {allMode && data && (
+            <p className="subtitle" aria-live="polite">
+              {es.search.count(matches.length)}, {es.search.localTimes}
+            </p>
+          )}
+          {!allMode && result && !dataError && (
             <p className="subtitle" aria-live="polite">
               {showUnlikely ? es.countAll(filtered.length) : es.countLikely(filtered.length - uncertainCount)}
               {!showUnlikely && uncertainCount > 0 ? es.countUncertain(uncertainCount) : ''}, {es.sortedHint}
@@ -236,13 +270,13 @@ export default function App() {
               <input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => changeQuery(e.target.value)}
                 placeholder={es.searchPlaceholder}
                 aria-label={es.searchLabel}
                 autoComplete="off"
               />
               {query && (
-                <button type="button" className="icon-button clear" style={{ border: 0 }} onClick={() => setQuery('')} aria-label={es.clearSearch}>
+                <button type="button" className="icon-button clear" style={{ border: 0 }} onClick={() => changeQuery('')} aria-label={es.clearSearch}>
                   <Icon name="close" size={18} />
                 </button>
               )}
@@ -252,6 +286,18 @@ export default function App() {
               <span className="later-short" aria-hidden="true">{es.listenLaterShort}</span>
             </button>
           </div>
+          {query.trim() && (
+            <div className="scope" role="group" aria-label={es.search.scopeLabel}>
+              <button type="button" className="filter-chip" aria-pressed={!allMode} onClick={() => setScope('now')}>
+                {!allMode && <Icon name="check" size={18} />}
+                {laterMs === null ? es.search.scopeNow : es.search.scopeAt(relativeDayTime(laterMs, now, loc.timeZone))}
+              </button>
+              <button type="button" className="filter-chip" aria-pressed={allMode} onClick={() => setScope('all')}>
+                {allMode && <Icon name="check" size={18} />}
+                {es.search.scopeAll}
+              </button>
+            </div>
+          )}
         </div>
 
         {dataError && (
@@ -260,25 +306,68 @@ export default function App() {
             <button type="button" className="secondary" onClick={retry}>{es.retry}</button>
           </div>
         )}
-        {rankError && !dataError && <div className="status"><p>{es.dataError}</p></div>}
+        {rankError && !dataError && !allMode && <div className="status"><p>{es.dataError}</p></div>}
 
-        {loading && (
+        {allMode && data && (
+          <>
+            {matches.length === 0 ? (
+              <div className="status">
+                <p>{es.search.noResults}</p>
+                {settings.language === 'es' && (
+                  <button type="button" className="secondary" onClick={() => updateSettings({ language: 'all' })}>
+                    {es.tryAllLanguages}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <ul className="list">
+                {matches.slice(0, visible).map((m) => (
+                  <StationResult
+                    key={m.group.key}
+                    match={m}
+                    data={data}
+                    nowMs={nowMin}
+                    timeZone={loc.timeZone}
+                    rx={rx}
+                    noise={settings.noise}
+                    onCopy={onCopy}
+                    onOpen={setSchedule}
+                  />
+                ))}
+              </ul>
+            )}
+            {matches.length > visible && (
+              <button type="button" className="show-more" onClick={() => setVisible((v) => v + MORE_STEP)}>
+                {es.moreStations} ({matches.length - visible})
+              </button>
+            )}
+          </>
+        )}
+
+        {(allMode ? !data && !dataError : loading) && (
           <div aria-busy="true" aria-label={es.loading}>
             <div className="progress" role="progressbar" aria-label={es.loading} />
             <p className="status">{data ? es.loading : es.loadingData}</p>
           </div>
         )}
 
-        {result && data && (
+        {!allMode && result && data && (
           <>
             {filtered.length === 0 ? (
               <div className="status">
                 <p>{laterMs === null ? es.noResults : es.noResultsLater}</p>
-                {settings.language === 'es' && (
-                  <button type="button" className="secondary" onClick={() => updateSettings({ language: 'all' })}>
-                    {es.tryAllLanguages}
-                  </button>
-                )}
+                <div className="button-row status-actions">
+                  {query.trim() && (
+                    <button type="button" className="secondary" onClick={() => setScope('all')}>
+                      {es.search.searchAll}
+                    </button>
+                  )}
+                  {settings.language === 'es' && (
+                    <button type="button" className="secondary" onClick={() => updateSettings({ language: 'all' })}>
+                      {es.tryAllLanguages}
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <ul className="list">
@@ -337,6 +426,7 @@ export default function App() {
         onClose={() => setSheet(null)}
         onPick={(ms) => {
           setLaterMs(ms);
+          setScope('now'); // a chosen time asks what is on the air then
           setSheet(null);
         }}
       />
@@ -352,6 +442,20 @@ export default function App() {
           onClose={() => setDetails(null)}
           onCopy={onCopy}
           requestForecast={requestForecast}
+        />
+      )}
+      {data && (
+        <ScheduleSheet
+          match={schedule}
+          data={data}
+          nowMs={nowMin}
+          timeZone={loc.timeZone}
+          place={loc.label}
+          rx={rx}
+          noise={settings.noise}
+          includeOther={settings.includeOther}
+          onCopy={onCopy}
+          onClose={() => setSchedule(null)}
         />
       )}
       <Toast message={toast} />

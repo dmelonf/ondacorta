@@ -7,6 +7,10 @@ are in English.
 
 - **Default location:** Mar del Plata, Argentina. Any place can be chosen by city search, map,
   coordinates or browser geolocation.
+- **Search of all stations:** while a search is typed, "Todas las emisoras" looks through the
+  whole schedule, whatever the time and the predicted reception. Results are grouped by station,
+  with the next broadcasts (frequency, language, days, local times, estimated reception) and the
+  full schedule; unconfirmed, inactive and out-of-service broadcasts are labelled.
 - **Schedules:** EiBi, the current season, updated daily. Transmitter power, azimuth and
   antenna from the HFCC public schedule, for the transmissions it also lists. For WRMI's site
   (Okeechobee, Florida), WRMI's own published schedule corrects and completes EiBi.
@@ -60,7 +64,7 @@ src/
   propagation/         reception model, antenna/power assumptions
     voacap/            VOACAP method 30 engine (port of DVOACAP, MIT)
   spaceweather/        solar index (R12 from F10.7) and Kp
-  ranking/             selection, grouping by programme, ranking by SNR
+  ranking/             selection, grouping by programme, ranking by SNR; search of all stations
   worker/              Web Worker and the testable EngineHost
   geo/                 geodesy, offline place search, time zones
   i18n/                Spanish strings (es.ts), names, number/time formatting

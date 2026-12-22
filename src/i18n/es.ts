@@ -90,6 +90,52 @@ export const es = {
   locationUnknown: 'Transmisor sin ubicar',
   approximate: 'aprox.',
 
+  // Search of all stations ("Todas las emisoras"), whatever the time and the predicted reception.
+  search: {
+    scopeLabel: 'Buscar en',
+    scopeNow: 'Disponibles ahora',
+    scopeAt: (when: string) => `Disponibles ${when}`,
+    scopeAll: 'Todas las emisoras',
+    title: 'Todas las emisoras',
+    count: (n: number) => (n === 1 ? '1 emisora encontrada' : `${n} emisoras encontradas`),
+    localTimes: 'horarios en tu hora local',
+    searchAll: 'Buscar en todas las emisoras',
+    noResults: 'No encontramos emisoras con ese nombre, país o idioma.',
+    upcoming: 'Próximas emisiones',
+    noUpcoming: 'No tiene emisiones previstas.',
+    fullSchedule: 'Programación completa',
+    nowUntil: (until: string) => `Ahora, ${until}`,
+    nowAllDay: 'Ahora, las 24 horas',
+    today: 'Hoy',
+    tomorrow: 'Mañana',
+    allDays: 'Todos los días',
+    /** Weekdays as a row's days ("Lunes a viernes", "Sábados y domingos"); index 1 = Monday … 7 = Sunday. */
+    dayNames: ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábados', 'Domingos'],
+    dayRange: (from: string, to: string) => `${from} a ${to.toLocaleLowerCase('es')}`,
+    onlyDates: (dates: string) => `Solo ${dates}`,
+    validFrom: (date: string) => `desde el ${date}`,
+    validTo: (date: string) => `hasta el ${date}`,
+    /** A range of estimates over one broadcast: "Débil a buena". */
+    qualityRange: (worst: string, best: string) => `${worst} a ${best.toLocaleLowerCase('es')}`,
+    suspended: 'Fuera de servicio',
+    suspendedHelp: '¿Qué significa «Fuera de servicio»?',
+    inactive: 'Inactiva según EiBi',
+    inactiveHelp: '¿Qué significa «Inactiva según EiBi»?',
+    inactiveReason: (lastHeard: string | null) =>
+      'EiBi, la base de datos de horarios que usamos, marca esta emisión como inactiva: considera que no está al aire por ahora.' +
+      (lastHeard ? ` Última escucha confirmada: ${lastHeard}.` : ''),
+    irregularHelp: '¿Qué significa «Horario irregular»?',
+    noLocationHelp: '¿Qué significa «Transmisor sin ubicar»?',
+    lastReported: 'Última escucha informada',
+    lastFrequency: 'Última frecuencia conocida',
+    transmitter: 'Transmisor',
+    lastSchedule: (period: string) => `Último horario conocido (${period})`,
+    lastScheduleSource: (source: string) => `Fuente: ${source}.`,
+    scheduleNote: (place: string) =>
+      `En hora local de ${place}. La recepción estimada es la de la próxima emisión de cada horario; si cambia durante la emisión, se indica el rango.`,
+    lastScheduleNote: (place: string) => `En hora local de ${place} en esas fechas.`,
+  },
+
   quality: {
     excellent: 'Excelente',
     veryGood: 'Muy buena',

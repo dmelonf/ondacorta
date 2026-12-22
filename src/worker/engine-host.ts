@@ -4,6 +4,7 @@
  */
 import { DATA_PATHS } from '../config/app';
 import { decodeSchedule, type ScheduleFile } from '../data/schedule-file';
+import { isSuspended } from '../data/suspensions';
 import type { ScheduleData, ScheduleEntry } from '../data/types';
 import { inferAntenna, powerFor, voacapTxGain, type VoacapTxGain } from '../propagation/antenna';
 import { transmissionContext } from '../propagation/transmission-context';
@@ -11,11 +12,14 @@ import {
   NOISE_ENVIRONMENTS,
   ReceptionModel,
   estimateFromReference,
+  qualityBars,
   type NoiseEnvironment,
+  type ReceptionEstimate,
   type ReferencePrediction,
   type TxGainInput,
 } from '../propagation/reception';
 import { parseIonoMonth } from '../propagation/voacap';
+import { locationUsable } from '../ranking/certainty';
 import { activeTransmissions, groupProgrammes, toRanked, type RankedTransmission } from '../ranking/rank';
 import { occurrencesBetween } from '../schedule/occurrence';
 import { kpAt, solarIndexFor, type SpaceWeatherSnapshot } from '../spaceweather';
@@ -25,6 +29,9 @@ import type {
   ForecastResponse,
   RankRequest,
   RankResponse,
+  SlotEstimate,
+  SlotsRequest,
+  SlotsResponse,
   TransmissionAssumptions,
 } from './protocol';
 
@@ -130,6 +137,118 @@ export class EngineHost {
     return ref;
   }
 
+  /**
+   * Reception estimates for a set of transmissions at one time (month, sunspot number, UTC hour).
+   * One VOACAP run per site covers all its frequencies. Transmissions with a documented antenna
+   * need their own pattern in the run; when two transmissions share a site and a frequency with
+   * different antennas, the second goes into a further run ("layer") of that site. Entries whose
+   * site is not usable, or without assumptions, get no estimate.
+   */
+  private estimateAt(
+    entries: ScheduleEntry[],
+    rx: { lat: number; lon: number },
+    month: number,
+    ssn: number,
+    utcHour: number,
+    noise: NoiseEnvironment,
+  ): { estimates: Map<number, ReceptionEstimate | null>; assumptions: Record<number, TransmissionAssumptions> } {
+    const assumptions: Record<number, TransmissionAssumptions> = {};
+    const gainOf = new Map<number, VoacapTxGain | null>();
+    const bySite = new Map<number, Map<number, (VoacapTxGain | null)[]>>();
+    for (const e of entries) {
+      const as = this.assumptionsFor(e);
+      if (!as) continue;
+      assumptions[e.id] = as;
+      const g = voacapTxGain(as.antenna);
+      gainOf.set(e.id, g);
+      const byFreq = bySite.get(e.siteId) ?? new Map<number, (VoacapTxGain | null)[]>();
+      const f = e.khz / 1000;
+      const list = byFreq.get(f) ?? [];
+      if (!list.some((x) => (x?.key ?? null) === (g?.key ?? null))) list.push(g);
+      byFreq.set(f, list);
+      bySite.set(e.siteId, byFreq);
+    }
+    const refs = new Map<number, ReferencePrediction[]>();
+    for (const [siteId, byFreq] of bySite) {
+      const layers = Math.max(...[...byFreq.values()].map((l) => l.length));
+      const runs: ReferencePrediction[] = [];
+      for (let i = 0; i < layers; i++) {
+        const freqs: number[] = [];
+        const gains = new Map<number, VoacapTxGain>();
+        for (const [f, list] of byFreq) {
+          if (i >= list.length) continue;
+          freqs.push(f);
+          if (list[i]) gains.set(f, list[i]!);
+        }
+        freqs.sort((a, b) => a - b);
+        runs.push(this.reference(siteId, rx, month, ssn, utcHour, freqs, noise, gains));
+      }
+      refs.set(siteId, runs);
+    }
+    const estimates = new Map<number, ReceptionEstimate | null>();
+    for (const e of entries) {
+      const as = assumptions[e.id];
+      if (!as) continue;
+      const f = e.khz / 1000;
+      const key = gainOf.get(e.id)?.key ?? null;
+      const layer = bySite.get(e.siteId)!.get(f)!.findIndex((x) => (x?.key ?? null) === key);
+      const ref = refs.get(e.siteId)![layer];
+      estimates.set(e.id, estimateFromReference(ref, f, as.antenna, as.power));
+    }
+    return { estimates, assumptions };
+  }
+
+  /**
+   * Estimated reception for broadcasts at given times (the station search): each clock hour a
+   * broadcast covers is predicted at the middle of the part it covers, as a ranking at that time
+   * would, and the broadcast gets the range of those predictions. Broadcasts longer than a day
+   * are sampled over their first 24 hours.
+   */
+  async slots(req: SlotsRequest): Promise<SlotsResponse> {
+    const data = this.data;
+    if (!data) throw new Error('not initialised');
+    type Group = { month: number; r12: number; utcHour: number; entries: Map<number, ScheduleEntry>; items: number[] };
+    const groups = new Map<string, Group>();
+    req.items.forEach((it, i) => {
+      const e = data.entries[it.entryId];
+      if (!e || !locationUsable(e.siteId >= 0 ? data.sites[e.siteId] : undefined)) return;
+      const end = Math.min(it.endMs, it.startMs + 24 * HOUR);
+      for (let h = Math.floor(it.startMs / HOUR) * HOUR; h < end; h += HOUR) {
+        const a = Math.max(it.startMs, h);
+        const b = Math.min(end, h + HOUR);
+        if (b <= a) continue;
+        const t = new Date((a + b) / 2);
+        const month = t.getUTCMonth() + 1;
+        const r12 = solarIndexFor(t, this.spaceWeather).r12;
+        const utcHour = Math.round((t.getUTCHours() + t.getUTCMinutes() / 60) * 4) / 4;
+        const k = `${month}|${r12}|${utcHour}`;
+        let g = groups.get(k);
+        if (!g) groups.set(k, (g = { month, r12, utcHour, entries: new Map(), items: [] }));
+        g.entries.set(e.id, e);
+        g.items.push(i);
+      }
+    });
+    const out: (SlotEstimate | null)[] = req.items.map(() => null);
+    for (const g of groups.values()) {
+      await this.ensureMonth(g.month);
+      const { estimates } = this.estimateAt([...g.entries.values()], req.rx, g.month, g.r12, g.utcHour, req.noise);
+      for (const i of g.items) {
+        const est = estimates.get(req.items[i].entryId);
+        if (!est) continue;
+        const prev = out[i];
+        const snr = Number.isFinite(est.snrDb) ? est.snrDb : -1e9;
+        if (!prev) {
+          out[i] = { best: est.quality, worst: est.quality, snrDb: snr };
+          continue;
+        }
+        if (qualityBars(est.quality) > qualityBars(prev.best)) prev.best = est.quality;
+        if (qualityBars(est.quality) < qualityBars(prev.worst)) prev.worst = est.quality;
+        prev.snrDb = Math.max(prev.snrDb, snr);
+      }
+    }
+    return { type: 'slots', reqId: req.reqId, estimates: out };
+  }
+
   async rank(req: RankRequest): Promise<RankResponse> {
     const t0 = performance.now();
     const data = this.data;
@@ -146,52 +265,9 @@ export class EngineHost {
       includeOther: req.includeOther,
       includeUncertain: req.includeUncertain === true,
     });
-    // One VOACAP run per site covers all its frequencies. Transmissions with a documented antenna
-    // need their own pattern in the run; when two transmissions share a site and a frequency with
-    // different antennas, the second goes into a further run ("layer") of that site.
-    const assumptions: Record<number, TransmissionAssumptions> = {};
-    const gainOf = new Map<number, VoacapTxGain | null>();
-    const bySite = new Map<number, Map<number, (VoacapTxGain | null)[]>>();
-    for (const a of active) {
-      if (!a.locationKnown) continue;
-      const as = this.assumptionsFor(a.entry);
-      if (!as) continue;
-      assumptions[a.entry.id] = as;
-      const g = voacapTxGain(as.antenna);
-      gainOf.set(a.entry.id, g);
-      const byFreq = bySite.get(a.entry.siteId) ?? new Map<number, (VoacapTxGain | null)[]>();
-      const f = a.entry.khz / 1000;
-      const list = byFreq.get(f) ?? [];
-      if (!list.some((x) => (x?.key ?? null) === (g?.key ?? null))) list.push(g);
-      byFreq.set(f, list);
-      bySite.set(a.entry.siteId, byFreq);
-    }
-    const refs = new Map<number, ReferencePrediction[]>();
-    for (const [siteId, byFreq] of bySite) {
-      const layers = Math.max(...[...byFreq.values()].map((l) => l.length));
-      const runs: ReferencePrediction[] = [];
-      for (let i = 0; i < layers; i++) {
-        const freqs: number[] = [];
-        const gains = new Map<number, VoacapTxGain>();
-        for (const [f, list] of byFreq) {
-          if (i >= list.length) continue;
-          freqs.push(f);
-          if (list[i]) gains.set(f, list[i]!);
-        }
-        freqs.sort((a, b) => a - b);
-        runs.push(this.reference(siteId, req.rx, month, solar.r12, utcHour, freqs, req.noise, gains));
-      }
-      refs.set(siteId, runs);
-    }
-    const ranked: RankedTransmission[] = active.map((a) => {
-      const as = assumptions[a.entry.id];
-      if (!as) return toRanked(a, null);
-      const f = a.entry.khz / 1000;
-      const key = gainOf.get(a.entry.id)?.key ?? null;
-      const layer = bySite.get(a.entry.siteId)!.get(f)!.findIndex((x) => (x?.key ?? null) === key);
-      const ref = refs.get(a.entry.siteId)![layer];
-      return toRanked(a, estimateFromReference(ref, f, as.antenna, as.power));
-    });
+    const known = active.filter((a) => a.locationKnown).map((a) => a.entry);
+    const { estimates, assumptions } = this.estimateAt(known, req.rx, month, solar.r12, utcHour, req.noise);
+    const ranked: RankedTransmission[] = active.map((a) => toRanked(a, estimates.get(a.entry.id) ?? null));
     return {
       type: 'rank',
       reqId: req.reqId,
@@ -224,7 +300,9 @@ export class EngineHost {
     if (!data) throw new Error('not initialised');
     const e = data.entries[req.entryId];
     const langs = e.languages.join(',');
-    const carrier = data.entries.filter((s) => s.stationId === e.stationId && s.khz === e.khz && s.category === e.category);
+    const carrier = data.entries.filter(
+      (s) => s.stationId === e.stationId && s.khz === e.khz && s.category === e.category && !isSuspended(data, s),
+    );
     const pick = (xs: ScheduleEntry[]) =>
       xs.find((s) => s.siteId === e.siteId) ?? xs.find((s) => this.assumptionsFor(s)) ?? xs[0];
     const first = Math.floor(req.fromMs / HOUR) * HOUR;

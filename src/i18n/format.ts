@@ -199,3 +199,76 @@ export function isValidTimeZone(tz: string): boolean {
     return false;
   }
 }
+
+/** Weekdays (1 = Monday … 7 = Sunday) as a row of a schedule: "Todos los días", "Lunes a viernes", "Martes y jueves". */
+export function weekdaysLabel(days: readonly number[]): string {
+  const S = es.search;
+  const set = [...new Set(days)].sort((a, b) => a - b);
+  if (set.length === 7) return S.allDays;
+  if (set.length === 0) return '';
+  const names = S.dayNames;
+  // A run of three or more consecutive days, possibly through Sunday ("Viernes a lunes").
+  if (set.length >= 3) {
+    const start = set.find((d) => !set.includes(d === 1 ? 7 : d - 1));
+    if (start !== undefined) {
+      let n = 1;
+      while (n < set.length && set.includes(((start - 1 + n) % 7) + 1)) n++;
+      if (n === set.length) return S.dayRange(names[start], names[((start - 2 + n) % 7) + 1]);
+    }
+  }
+  const list = set.map((d, i) => (i === 0 ? names[d] : names[d].toLocaleLowerCase(L)));
+  if (list.length === 1) return list[0];
+  return `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}`;
+}
+
+/** "7 de enero" (a calendar date given as an ISO day, or an instant in a time zone). */
+export function formatDayMonth(date: string | number, tz = 'UTC'): string {
+  const ms = typeof date === 'string' ? Date.parse(`${date}T12:00:00Z`) : date;
+  return new Intl.DateTimeFormat(L, { day: 'numeric', month: 'long', timeZone: typeof date === 'string' ? 'UTC' : tz }).format(ms);
+}
+
+/** "7 de enero de 2024". */
+export function formatIsoDate(iso: string): string {
+  return formatDate(Date.parse(`${iso}T12:00:00Z`));
+}
+
+/** Specific dates of a schedule row: "Solo el 2 de enero", "Solo el 2 de enero y el 6 de febrero". */
+export function datesLabel(starts: readonly number[], tz: string): string {
+  const parts = starts.map((ms) => `el ${formatDayMonth(ms, tz)}`);
+  const list = parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+  return es.search.onlyDates(list);
+}
+
+/**
+ * When a broadcast is, from now: "Ahora, hasta las 22:00", "Hoy, 21:00–22:00", "Mañana, 06:00–07:00",
+ * "Jueves, 14:00–15:00", "7 de enero, 14:00–15:00"; "Ahora, las 24 horas" for a round-the-clock one.
+ */
+export function broadcastWhen(start: number, end: number, allDay: boolean, nowMs: number, tz: string): string {
+  const S = es.search;
+  if (start <= nowMs && nowMs < end) {
+    if (allDay) return S.nowAllDay;
+    const until = endLabel(end, nowMs, tz);
+    return S.nowUntil(until.charAt(0).toLocaleLowerCase(L) + until.slice(1));
+  }
+  const days = dayOffset(start, nowMs, tz);
+  const window = allDay ? es.allDay.toLocaleLowerCase(L) : timeWindow(formatTime(start, tz), formatTime(end, tz));
+  let day: string;
+  if (days <= 0) day = S.today;
+  else if (days === 1) day = S.tomorrow;
+  else if (days < 7) {
+    const w = weekday(start, tz);
+    day = w.charAt(0).toLocaleUpperCase(L) + w.slice(1);
+  } else day = formatDayMonth(start, tz);
+  return `${day},\u00a0${window}`; // the day stays with its time
+}
+
+/** "21:00–22:00", kept on one line (word joiners around the dash). */
+export function timeWindow(start: string, end: string): string {
+  return `${start}\u2060–\u2060${end}`;
+}
+
+/** A period of dates: "del 1 de mayo al 17 de julio de 2024", "del 3 de noviembre de 2024 al 2 de marzo de 2025". */
+export function formatPeriod(fromIso: string, toIso: string): string {
+  if (fromIso.slice(0, 4) === toIso.slice(0, 4)) return `del ${formatDayMonth(fromIso)} al ${formatIsoDate(toIso)}`;
+  return `del ${formatIsoDate(fromIso)} al ${formatIsoDate(toIso)}`;
+}

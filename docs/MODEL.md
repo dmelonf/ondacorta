@@ -66,6 +66,17 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    air during it, of the same programme if there is one. Off-air hours and minutes (dark grey)
    show the prediction for the selected slot's transmitter, as if it were on air.
 
+8. **Search of all stations** (`src/ranking/directory.ts`, `EngineHost.slots`). The search
+   "Todas las emisoras" ignores the chosen time and the predicted reception. A station's
+   schedule is shown as rows (frequency, local start and end, language, local weekdays), built
+   from the actual dates of the coming week, so that UTC days become the listener's days and a
+   clock change shows as it happens. Each row's quality is that of its next broadcast: every
+   clock hour the broadcast covers is predicted at the middle of the part it covers (quarter-hour
+   resolution, as a ranking at that time), up to 24 hours; one level is shown when the hours
+   agree, otherwise the range ("Débil a buena"). A broadcast of a quarter hour or less gets
+   exactly the estimate the list of stations on the air gives at that time (tested). Inactive
+   (EiBi code 8) and suspended rows get none; neither do unknown sites.
+
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour, noise setting and antenna pattern. On an Apple-silicon laptop, a full ranking of the
 ~7,700-entry B26 schedule with HFCC parameters takes 15–90 ms, and the first one after loading
@@ -73,7 +84,8 @@ hour, noise setting and antenna pattern. On an Apple-silicon laptop, a full rank
 each, then cached; two more for curtains with a narrow screen, for the uncertainty of their
 front-to-back ratio).
 With the generic antenna for every transmission the same rankings took 10–61 ms. A 24-hour
-forecast takes about 2 ms.
+forecast takes about 2 ms. The full schedule of the largest station (China Radio International,
+697 rows) gets its estimates in about 0.6 s in the browser.
 
 ## On air, and where from: kept apart from reception
 

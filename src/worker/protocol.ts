@@ -24,12 +24,22 @@ export interface ForecastRequest {
   noise: NoiseEnvironment;
 }
 
+/** Estimated reception for broadcasts at given times (the station search). */
+export interface SlotsRequest {
+  type: 'slots';
+  reqId: number;
+  /** Broadcasts: an entry of ScheduleData.entries and one occurrence of it (ms, UTC). */
+  items: { entryId: number; startMs: number; endMs: number }[];
+  rx: { lat: number; lon: number };
+  noise: NoiseEnvironment;
+}
+
 export interface InitRequest {
   type: 'init';
   baseUrl: string;
 }
 
-export type WorkerRequest = InitRequest | RankRequest | ForecastRequest;
+export type WorkerRequest = InitRequest | RankRequest | ForecastRequest | SlotsRequest;
 
 export interface TransmissionAssumptions {
   antenna: AntennaModel;
@@ -71,6 +81,23 @@ export interface ForecastResponse {
   hours: ForecastHour[];
 }
 
+/**
+ * The range of the hourly predictions over one broadcast (see EngineHost.slots): the best and
+ * the worst level, and the best median SNR (dB in 5 kHz).
+ */
+export interface SlotEstimate {
+  best: QualityLevel;
+  worst: QualityLevel;
+  snrDb: number;
+}
+
+export interface SlotsResponse {
+  type: 'slots';
+  reqId: number;
+  /** One per requested item, in order; null when no estimate is possible. */
+  estimates: (SlotEstimate | null)[];
+}
+
 export interface ReadyResponse {
   type: 'ready';
 }
@@ -81,4 +108,4 @@ export interface ErrorResponse {
   message: string;
 }
 
-export type WorkerResponse = ReadyResponse | RankResponse | ForecastResponse | ErrorResponse;
+export type WorkerResponse = ReadyResponse | RankResponse | ForecastResponse | SlotsResponse | ErrorResponse;

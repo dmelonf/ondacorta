@@ -34,6 +34,7 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
     await ready;
     if (msg.type === 'rank') post(await host.rank(msg));
     else if (msg.type === 'forecast') post(await host.forecast(msg));
+    else if (msg.type === 'slots') post(await host.slots(msg));
   } catch (err) {
     post({ type: 'error', reqId: 'reqId' in msg ? msg.reqId : undefined, message: (err as Error).message });
   }
