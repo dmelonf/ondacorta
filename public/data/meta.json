@@ -5,8 +5,8 @@
     "season": "B26",
     "seasonStart": "2026-10-25T01:00:00.000Z",
     "seasonEnd": "2027-03-28T01:00:00.000Z",
-    "updatedAt": "2026-12-22T01:43:52.519Z",
-    "lastAttempt": "2026-12-22T01:43:52.519Z",
+    "updatedAt": "2026-12-22T02:07:05.430Z",
+    "lastAttempt": "2026-12-22T02:07:05.430Z",
     "sources": [
       "eibi",
       "wrmi",
@@ -81,14 +81,15 @@
     ],
     "hfcc": {
       "status": "ok",
-      "updatedAt": "2026-12-22T01:43:52.519Z",
-      "lastAttempt": "2026-12-22T01:43:52.519Z",
+      "updatedAt": "2026-12-22T02:07:05.430Z",
+      "lastAttempt": "2026-12-22T02:07:05.430Z",
       "matched": 2927
     },
     "wrmi": {
-      "status": "ok",
+      "status": "failed",
       "updatedAt": "2026-12-22T01:43:52.519Z",
-      "lastAttempt": "2026-12-22T01:43:52.519Z",
+      "lastAttempt": "2026-12-22T02:07:05.430Z",
+      "lastError": "https://wrmi.net/schedule/ links no spreadsheet",
       "season": "B26",
       "effective": "2026-11-01",
       "added": 13,
@@ -99,12 +100,12 @@
       "superseded": 3,
       "expired": 0,
       "azimuths": 14,
-      "changes": 0
+      "retainedFrom": "2026-12-22T01:43:52.519Z"
     }
   },
   "spaceWeather": {
     "status": "ok",
-    "updatedAt": "2026-12-22T01:43:57.318Z",
-    "lastAttempt": "2026-12-22T01:43:57.318Z"
+    "updatedAt": "2026-12-22T02:07:08.736Z",
+    "lastAttempt": "2026-12-22T02:07:08.736Z"
   }
 }
