@@ -210,7 +210,7 @@ export const es = {
     best: 'mejor recepción',
     standby: 'Frecuencias alternativas',
     standbyNote:
-      'Figuran para este programa, pero normalmente no se usan. La recepción estimada es la que tendrían si estuvieran al aire.',
+      'Si no escuchás el programa en las frecuencias habituales, probá estas alternativas. La recepción estimada supone que están al aire.',
     transmitter: 'Transmisor',
     transmitterIn: 'Transmite desde',
     differentCountry: (station: string, country: string) =>
