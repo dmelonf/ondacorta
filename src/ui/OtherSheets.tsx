@@ -143,10 +143,15 @@ export function InfoSheet({
             <a href="https://www.swpc.noaa.gov/" rel="noopener noreferrer">swpc.noaa.gov</a>.
           </li>
           <li>
-            <strong>Modelo de propagación: VOACAP</strong> (NTIA/ITS, Gobierno de EE. UU.),{' '}
-            <a href="https://its.ntia.gov/software/high-frequency/voacap-propagation-model/" rel="noopener noreferrer">its.ntia.gov</a>, en la versión{' '}
-            <a href="https://github.com/VE3NEA/DVOACAP" rel="noopener noreferrer">DVOACAP</a> de Alex Shovkoplyas (VE3NEA), licencia MIT,
-            adaptada a TypeScript para este sitio. Incluye los mapas ionosféricos numéricos CCIR/URSI.
+            <strong>Modelo de propagación: VOACAP</strong> (
+            <a href="https://its.ntia.gov/software/high-frequency/voacap-propagation-model/" rel="noopener noreferrer">NTIA/ITS</a>, EE. UU.),
+            basado en la versión{' '}
+            <a href="https://github.com/VE3NEA/DVOACAP" rel="noopener noreferrer">DVOACAP</a> de Alex Shovkoplyas (VE3NEA), adaptada a
+            TypeScript. Código de DVOACAP bajo licencia MIT.
+          </li>
+          <li>
+            <strong>Mapas ionosféricos y de ruido radioeléctrico:</strong> coeficientes del CCIR y del NTIA/ITS incluidos en la
+            distribución de VOACAP.
           </li>
           <li>
             <strong>Diagramas de radiación de las antenas transmisoras: UIT</strong> (Unión Internacional de Telecomunicaciones),

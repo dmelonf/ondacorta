@@ -18,7 +18,7 @@ Last reviewed: 2026-12-22.
 | Out-of-service status and last known schedule of two stations, each with its source, date and a short quotation | `src/data/suspension-evidence.ts` (sources and quotations; repository only), `src/data/suspensions.ts`; the state of each suspension in `public/data/meta.json` | Radio Nacional / RAE and Radio Northern Star, as quoted by Hard-Core-DX, El Radioescucha, Shortwave Central and the British DX Club; EiBi (season A24) | Facts with attribution |
 | Solar and geomagnetic indices | `public/data/space-weather.json` | NOAA Space Weather Prediction Center — <https://www.swpc.noaa.gov/> | Public domain (U.S. Government work) |
 | HF propagation engine | `src/propagation/voacap/` | DVOACAP by Alex Shovkoplyas, VE3NEA — <https://github.com/VE3NEA/DVOACAP> (commit `5acb7cea9a316a46f4576ec12516918afe900de5`) | MIT |
-| Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
+| Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP coefficient files (NTIA/ITS), taken unchanged from DVOACAP `DVoaData` | U.S. Government work, under NTIA/ITS's terms ("VOACAP coefficient maps" below); not covered by DVOACAP's MIT licence |
 | VOACAP reference values for tests | `tests/fixtures/voacap-sampleio.json` | DVOACAP `SampleIO` | MIT |
 | VOACAP reference values for tests | `tests/fixtures/voacapl-reference.json` | Output of voacapl 0.7.5 (the VOACAP Fortran program for Linux/macOS, J. A. Watson — <https://github.com/jawatson/voacapl>, commit `c12a98b348c39f36f2659b8b3aa97b86284c8a1d`) for circuits defined in `scripts/voacapl-reference.ts`. The program itself is not included. | VOACAP: U.S. Government work, not subject to copyright in the U.S. (NTIA/ITS disclaimer below); voacapl changes: CC0 |
 | Transmitting-antenna radiation patterns (method) and reference values for tests | `src/propagation/antenna-pattern.ts`, `tests/antenna-pattern.test.ts` | ITU-R BS.705-2 (11/2025) "HF transmitting and receiving antennas characteristics and diagrams" and ITU-R BS.80-3 "Transmitting antennas in HF broadcasting" — <https://www.itu.int/rec/R-REC-BS.705/en>, <https://www.itu.int/rec/R-REC-BS.80/en> | The equations are implemented from the Recommendations; no ITU text, figure or table is redistributed. The tests quote a few pattern values and stated gains as references, with the source named. |
@@ -294,13 +294,54 @@ the following text to be kept, exactly, in copied or derivative works (from
 
 > Disclaimer: The downloads made available through links on this page contain software developed by NTIA. NTIA does not make any warranty of any kind, express, implied or statutory, including, without limitation, the implied warranty of merchantability, fitness for a particular purpose, non-infringement and data accuracy. NTIA does not warrant or make any representations regarding the use of the software or the results thereof, including but not limited to the correctness, accuracy, reliability or usefulness of the software or the results. You can use, copy, modify, and redistribute the NTIA-developed software upon your acceptance of these terms and conditions and upon your express agreement to provide appropriate acknowledgments of NTIA's ownership of and development of the software by keeping this exact text present in any copied or derivative works.
 
+### VOACAP coefficient maps (NTIA/ITS)
+
+`public/iono/month01.bin` … `month12.bin` hold DVOACAP's `DVoaData` coefficient files byte for
+byte. DVOACAP's MIT licence covers its code; these data are not its author's work. Their ASCII
+versions in DVOACAP (`DVoaData/InData/COEFF01.ASC` … `COEFF12.ASC`, `FOF2CCIR.ASC`) are
+identical to the `itshfbc/coeffs` files of voacapl, which come from NTIA/ITS's VOACAP
+distribution. The download on the VOACAP page quoted above holds only the Fortran source. The
+readme of NTIA/ITS's HF propagation package (ICEPAC, VOACAP, REC533) carries this notice, which
+voacapl also reproduces as the notice "included within the VOACAP distribution"
+(<https://its.ntia.gov/media/38719/PCHFreadme.txt>, retrieved 2026-12-22):
+
+> The software contained within was developed by an agency of the U.S. Government. NTIA/ITS has no objection to the use of this software for any purpose since it is not subject to copyright protection in the U.S.
+>
+> No warranty, expressed or implied, is made by NTIA/ITS or the U.S. Government as to the accuracy, suitability and functioning of the program and related material, nor shall the fact of distribution constitute any endorsement by the U.S. Government.
+
+ITS's policy on intellectual property and open access
+(<https://its.ntia.gov/about/scientific-integrity-and-open-access/>) lets works of the U.S.
+Government be copied freely, with credit to ITS, and distinguishes them from third-party
+material it includes, which keeps its owners' rights. Origin of the maps, as checked on
+2026-12-22:
+
+- **foF2 and M(3000)F2** (`XF2COF`, `XFM3CF`): the numerical maps of the CCIR Atlas of
+  Ionospheric Characteristics (Report 340, CCIR Plenary Assembly, Oslo 1966). They were made at
+  the National Bureau of Standards' laboratory in Boulder (later ITSA, now ITS), whose revised
+  methods "have been used to produce a provisional Atlas of Ionospheric Characteristics" for
+  that Assembly: W. B. Jones, R. P. Graham and M. Leftin, NBS Technical Note 337 (1966),
+  <https://nvlpubs.nist.gov/nistpubs/Legacy/TN/nbstechnicalnote337.pdf>.
+- **Atmospheric noise at 1 MHz** (`FAKP`, `FAKABP`): the maps of A. D. Spaulding and
+  J. S. Washburn, NTIA Report 85-173 (ITS, 1985), Tables 7–30,
+  <https://its.ntia.gov/publications/download/85-173.pdf>. They revise the CCIR Report 322
+  maps and keep the form of D. L. Lucas and J. D. Harper, NBS Technical Note 318 (1965). The
+  values α and β of Tables 7–9 are those of the January file.
+- **Not traced individually:** the noise frequency-dependence and variability tables (`DUD`,
+  `FAM`), the foE, foEs, foF1, F2-thickness and land/sea maps, and the empirical tables (MUF
+  deciles, excess system loss, prediction errors). They are part of IONCAP and VOACAP,
+  developed at ITS, but their individual sources have not been checked.
+
+ITU-R Study Group 3 distributes the same foF2, M(3000)F2, sporadic-E median and noise
+coefficients with ITURHFProp (<https://github.com/ITU-R-Study-Group-3/ITU-R-HF>,
+`ITURHFProp/Data/COEFF01W.txt` …); they are also the data of Recommendations ITU-R P.1239 and
+P.372. This site does not use the ITU's files or publications.
+
 ### DVOACAP source headers
 
 The source files carry the header "Copyright (C) 2013-2025 Alex Shovkoplyas, VE3NEA". The
 TypeScript port in `src/propagation/voacap/` is a derivative work; changes from DVOACAP are
-listed in `docs/PROPAGATION_ENGINE.md`. The coefficient files originate from VOACAP, developed
-by NTIA/ITS for the Voice of America (a U.S. Government work), and contain the CCIR Report 340
-(Oslo) foF2/M(3000)F2 numerical maps and the CCIR Report 322 atmospheric-noise maps.
+listed in `docs/PROPAGATION_ENGINE.md`. The coefficient files are described above, under
+"VOACAP coefficient maps".
 
 ### GeoNames (CC BY 4.0)
 
@@ -426,9 +467,10 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   emisora, citada por el British DX Club.
 - **Actividad solar y geomagnética:** NOAA Space Weather Prediction Center (dominio público,
   Gobierno de EE. UU.).
-- **Modelo de propagación:** VOACAP (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de
-  Alex Shovkoplyas (VE3NEA), licencia MIT, adaptada a TypeScript. Incluye los mapas
-  ionosféricos y de ruido numéricos del CCIR.
+- **Modelo de propagación:** VOACAP (NTIA/ITS, EE. UU.), basado en la versión DVOACAP de Alex
+  Shovkoplyas (VE3NEA), adaptada a TypeScript. Código de DVOACAP bajo licencia MIT.
+- **Mapas ionosféricos y de ruido radioeléctrico:** coeficientes del CCIR y del NTIA/ITS
+  incluidos en la distribución de VOACAP.
 - **Diagramas de radiación de las antenas transmisoras:** UIT (Unión Internacional de
   Telecomunicaciones), Recomendación UIT-R BS.705-2, <https://www.itu.int/rec/R-REC-BS.705/es>.
   Se implementan sus ecuaciones; no se reproduce texto, figuras ni tablas de la UIT.

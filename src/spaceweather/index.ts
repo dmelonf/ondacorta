@@ -1,7 +1,7 @@
 /**
  * Solar and geomagnetic indices used by the propagation model.
  *
- * The ionospheric coefficient maps used by VOACAP (CCIR/URSI numerical maps) are parameterised by
+ * The ionospheric coefficient maps used by VOACAP (the CCIR numerical maps) are parameterised by
  * the 12-month smoothed sunspot number R12 on the original (version 1) Zürich scale. SILSO revised
  * the sunspot series in 2015 (version 2), which inflates modern values by roughly 40 %. To avoid
  * mixing scales we derive R12 from the 12-month smoothed 10.7 cm solar radio flux Φ12 using the

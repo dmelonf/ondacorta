@@ -1,10 +1,11 @@
 /**
  * Build public/iono/monthMM.bin from the DVOACAP coefficient files.
  *
- * Source: https://github.com/VE3NEA/DVOACAP (MIT License, (c) Alex Shovkoplyas),
- * files DVoaData/CoeffMM.dat and DVoaData/FOF2CCIRMM.dat (MM = 01..12). The data
- * originate from VOACAP (NTIA/ITS, U.S. Government work) and the CCIR numerical
- * maps; see docs/PROPAGATION_ENGINE.md and THIRD_PARTY_NOTICES.md.
+ * Source: https://github.com/VE3NEA/DVOACAP, files DVoaData/CoeffMM.dat and
+ * DVoaData/FOF2CCIRMM.dat (MM = 01..12). These are VOACAP's coefficient files
+ * (NTIA/ITS, U.S. Government work), copied unchanged by DVOACAP; DVOACAP's MIT
+ * licence covers its code, not these data. Origin and terms: THIRD_PARTY_NOTICES.md
+ * ("VOACAP coefficient maps"); see also docs/PROPAGATION_ENGINE.md.
  *
  * Usage:
  *   npx tsx scripts/build-iono-data.ts [path/to/DVoaData]
@@ -65,7 +66,7 @@ async function main(): Promise<void> {
   } = {
     source: 'https://github.com/VE3NEA/DVOACAP (DVoaData)',
     commit: DVOACAP_COMMIT,
-    license: 'MIT (DVOACAP, (c) 2013-2025 Alex Shovkoplyas); data originate from VOACAP (NTIA/ITS) and CCIR maps',
+    license: "VOACAP coefficient files (NTIA/ITS, U.S. Government work), unchanged from DVOACAP; not covered by DVOACAP's MIT licence. See THIRD_PARTY_NOTICES.md",
     format: 'see src/propagation/voacap/ionodata.ts',
     files: [],
   };

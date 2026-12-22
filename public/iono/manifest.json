@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/VE3NEA/DVOACAP (DVoaData)",
   "commit": "5acb7cea9a316a46f4576ec12516918afe900de5",
-  "license": "MIT (DVOACAP, (c) 2013-2025 Alex Shovkoplyas); data originate from VOACAP (NTIA/ITS) and CCIR maps",
+  "license": "VOACAP coefficient files (NTIA/ITS, U.S. Government work), unchanged from DVOACAP; not covered by DVOACAP's MIT licence. See THIRD_PARTY_NOTICES.md",
   "format": "see src/propagation/voacap/ionodata.ts",
   "files": [
     {

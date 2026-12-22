@@ -58,10 +58,12 @@ many places); the differences stay far below the printed precision.
 `FOF2CCIR01.dat … FOF2CCIR12.dat`. Without an argument it downloads them from the pinned
 DVOACAP commit into `data-raw/dvoacap/DVoaData/` (git-ignored); with an argument it reads a
 local copy. These are the monthly coefficient files of VOACAP (developed by NTIA/ITS for the
-Voice of America; U.S. Government work) in the form distributed with DVOACAP under its MIT
-license. They contain the CCIR (Report 340, "Oslo") foF2 and M(3000)F2 maps, the foE/foEs
-maps, the CCIR 322 atmospheric-noise maps and VOACAP's empirical tables (MUF deciles,
-excess system loss, prediction errors).
+Voice of America; U.S. Government work), which DVOACAP copies unchanged. DVOACAP's MIT license
+covers its code, not these data; their origin and NTIA/ITS's terms are in
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) ("VOACAP coefficient maps"). They contain the
+CCIR (Report 340, "Oslo") foF2 and M(3000)F2 maps, the foE/foEs maps, the atmospheric-noise maps
+(CCIR 322 as revised in NTIA Report 85-173) and VOACAP's empirical tables (MUF deciles, excess
+system loss, prediction errors).
 
 `public/iono/manifest.json` records the source URL, commit, license note and SHA-256 of
 every generated file.
