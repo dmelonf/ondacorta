@@ -230,7 +230,7 @@ async function applyWrmi(
   const outcome: WrmiOutcome = { extract, fresh, changes: fresh && extract ? wrmiChanges(opts.previousWrmi, extract) : [] };
   if (error) outcome.error = error;
   if (!extract) return outcome;
-  const merged = mergeWrmi(data, extract, languages);
+  const merged = mergeWrmi(data, extract, languages, retrievedAt);
   warnings.push(...merged.warnings.map((w) => `WRMI: ${w}`));
   if (merged.siteId < 0) {
     outcome.error = [outcome.error, 'no EiBi site at WRMI\'s coordinates'].filter(Boolean).join('; ');
@@ -252,6 +252,7 @@ function wrmiMeta(o: WrmiOutcome, retrievedAt: string, previous: DataMeta): NonN
         trimmed: s.trimmed,
         removed: s.removed,
         superseded: s.superseded,
+        expired: s.expired,
         ...(o.azimuths !== undefined ? { azimuths: o.azimuths } : {}),
       }
     : {};

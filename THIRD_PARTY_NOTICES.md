@@ -120,7 +120,8 @@ spreadsheet through Google's export, keeps it in memory and reads from its first
   them.
 
 These facts, and nothing else of the spreadsheet, are written to `public/data/wrmi.json`
-(about 12 KB, with the season, the grid's effective date and the time of reading). They
+(about 12 KB, with the season, the grid's effective date, the last day of the US time period
+it is written for, and the time of reading). They
 correct and complete the schedule's entries at WRMI's site (`public/data/schedule.json`;
 corrected and added entries list `wrmi` among their sources, and an azimuth taken from WRMI has
 `technicalSource: "wrmi"`). From the technical page, a few figures are kept, each as stated:

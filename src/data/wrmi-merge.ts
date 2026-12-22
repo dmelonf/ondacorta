@@ -41,6 +41,14 @@
  *  4. Beam (addWrmiAzimuths, after the HFCC parameters): an entry of the site without transmitter
  *     parameters gets the azimuth of its transmitter's beam from WRMI's grid.
  *
+ * US clock changes. WRMI's grid and its Eastern Time tables hold for one US time period (a B
+ * season's grid: Eastern Standard Time, until the day before daylight saving time starts in
+ * March, two weeks before the season ends). Given the date of the update (`asOf`), relays whose
+ * validity has ended are not applied, and once the grid's period has ended its on-air hours no
+ * longer cut EiBi's entries: programmes scheduled in Eastern Time are then an hour earlier in UTC,
+ * so the grid could remove broadcasts that are on the air. Both are reported in the warnings, and
+ * from 14 days before the period ends, so are the relays that will end with it.
+ *
  * Kept free of Node APIs so it can be unit-tested.
  */
 import { distanceKm } from '../geo/geodesy';
@@ -69,7 +77,22 @@ export interface WrmiMergeStats {
   unused: number;
   /** Relays not used because they contradict EiBi entries logged after their table's date. */
   superseded: number;
+  /** Relays not used because their validity (an Eastern Time period) had ended by the update. */
+  expired: number;
 }
+
+/** Days before the end of the grid's US time period from which the relays it ends are reported. */
+export const EASTERN_TIME_NOTICE_DAYS = 14;
+
+/** The last day of the grid's US time period; from the Eastern Time relays for older extracts. */
+function easternTimeUntil(extract: WrmiExtract): string | null {
+  if (extract.easternTimeUntil !== undefined) return extract.easternTimeUntil;
+  const ends = extract.relays.filter((r) => r.basis === 'ET' && r.validTo).map((r) => r.validTo!);
+  return ends.length ? ends.sort()[ends.length - 1] : null;
+}
+
+const describeRelay = (r: WrmiRelay) =>
+  `${r.khz} kHz ${String(Math.floor(r.startMin / 60)).padStart(2, '0')}${String(r.startMin % 60).padStart(2, '0')} ${r.days || 'daily'} ${r.station}`;
 
 export interface WrmiMergeResult {
   stats: WrmiMergeStats;
@@ -212,10 +235,16 @@ export function findWrmiSite(data: ScheduleData): number {
 
 /**
  * Merge WRMI's schedule into `data` (in place; entry ids are renumbered). `languages` is EiBi's
- * table of language codes, for codes the merged entries use that EiBi's entries do not.
+ * table of language codes, for codes the merged entries use that EiBi's entries do not. `asOf`
+ * (ISO) is the time of the update; without it, validity periods are not checked against it.
  */
-export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: Record<string, LanguageInfo> = {}): WrmiMergeResult {
-  const stats: WrmiMergeStats = { added: 0, corrected: 0, confirmed: 0, trimmed: 0, removed: 0, unused: 0, superseded: 0 };
+export function mergeWrmi(
+  data: ScheduleData,
+  extract: WrmiExtract,
+  languages: Record<string, LanguageInfo> = {},
+  asOf?: string,
+): WrmiMergeResult {
+  const stats: WrmiMergeStats = { added: 0, corrected: 0, confirmed: 0, trimmed: 0, removed: 0, unused: 0, superseded: 0, expired: 0 };
   const warnings: string[] = [];
   const siteId = findWrmiSite(data);
   if (siteId < 0) {
@@ -239,8 +268,28 @@ export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: R
     data.entries.splice(data.entries.indexOf(e), 1, ...pieces);
   };
 
-  // 1. On-air hours.
-  for (const e of atSite()) {
+  // The grid's US time period, against the date of the update.
+  const today = asOf?.slice(0, 10);
+  const until = easternTimeUntil(extract);
+  const pastPeriod = !!today && !!until && today > until;
+  if (today && until) {
+    const ending = extract.relays.filter((r) => r.validTo === until);
+    const list = ending.map(describeRelay).join('; ');
+    const days = (Date.parse(until) - Date.parse(today)) / 86400_000;
+    if (pastPeriod)
+      warnings.push(
+        `the US time period of WRMI's ${extract.season} grid ended on ${until} (clocks changed): its on-air hours are no longer applied, ` +
+          `and ${ending.length} relays from Eastern Time tables have ended${ending.length ? ` (${list})` : ''}; WRMI's schedule for the new period is needed`,
+      );
+    else if (days <= EASTERN_TIME_NOTICE_DAYS && ending.length)
+      warnings.push(
+        `${ending.length} relays from Eastern Time tables end on ${until}, when US clocks change, and the grid's on-air hours stop being applied then (${list}); ` +
+          `WRMI's schedule for the new period is needed to keep them`,
+      );
+  }
+
+  // 1. On-air hours (not once the grid's time period has ended).
+  for (const e of pastPeriod ? [] : atSite()) {
     const c = carriers.get(e.khz);
     if (!c || !weekdays(e.days)) continue;
     const off = new Uint8Array(WEEK);
@@ -270,6 +319,10 @@ export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: R
     const days = weekdays(r.days);
     const carrier = carriers.get(r.khz);
     if (!days || !carrier) continue;
+    if (today && r.validTo && r.validTo < today) {
+      stats.expired++;
+      continue;
+    }
     const mask = weekMask(r, days);
     const slotMask = weekMask(r, ALL_DAYS);
     const nearby = atSite(r.khz).filter((e) => !fromRelays.has(e) && overlaps(e, slotMask));

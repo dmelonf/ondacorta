@@ -38,6 +38,8 @@ export interface DataMeta {
       removed?: number;
       /** WRMI relays not applied because EiBi's entry was logged after the relay's table was dated. */
       superseded?: number;
+      /** WRMI relays not applied because their Eastern Time period had ended (US clock change). */
+      expired?: number;
       azimuths?: number;
       changes?: number;
       retainedFrom?: string;

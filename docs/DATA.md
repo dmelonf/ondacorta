@@ -270,6 +270,19 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
    the failure (`schedule.wrmi`, with `retainedFrom`). Otherwise `schedule.wrmi` records the
    counts below and how many relays or transmitters changed since the previous update (each
    change is printed in the update log).
+   - **US clock changes.** The grid and the Eastern Time tables hold for one US time period:
+     B26's grid gives Eastern Standard Time, so `wrmi.json` records its end, 13 March 2027
+     (`easternTimeUntil`), two weeks before EiBi's season ends on 28 March. Relays from Eastern
+     Time tables are valid until then. From 14 days before, each update's log names the relays
+     that will end ("N relays from Eastern Time tables end on …"). After it, those relays are
+     not applied (`meta.json`: `expired`), and the grid's on-air hours no longer cut EiBi's
+     entries, since programmes scheduled in Eastern Time then air an hour earlier in UTC and
+     the grid could remove broadcasts that are on the air. The log says so on every update
+     ("the US time period of WRMI's B26 grid ended on …"), until WRMI's schedule for the new
+     period can be applied. WRMI's grids change with the US clocks (B26 is "effective November
+     1, 2026", the end of daylight time), so its next grid is likely to be an A27 one, which
+     is applied once EiBi's A27 season starts. Until then the last B26 extract is used, and
+     the season mismatch is logged too.
 5. **Merge** (`wrmi-merge.ts`) into the entries of the EiBi site within 2 km of WRMI's published
    coordinates (EiBi's "Okeechobee, FL (WYFR)", 0 km), before the HFCC parameters are matched:
    - **Precedence.** WRMI runs the transmitters, so for this site its schedule decides when a

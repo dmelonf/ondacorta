@@ -749,7 +749,9 @@ do not change.
   EiBi lists them), but where EiBi has no later log the days still come from an old table, and
   may be out of date; the grid confirms only the hour and the language. Relays
   from tables in Eastern Time are converted for standard time and end on 13 March 2027, when the
-  US changes to daylight time; WRMI's next grid will give them again. The power at WRMI is
+  US changes to daylight time; from then until EiBi's season ends on 28 March they are not shown
+  and the grid's standard-time hours cut no entries. The update log warns about both, from two
+  weeks before (DATA.md, "US clock changes"). The power at WRMI is
   as HFCC files it (100 kW), though WRMI can run its transmitters at 50 kW; for the entries
   only WRMI lists, as 50 or 100 kW, with the generic directional antenna along WRMI's beam,
   since HFCC's parameters are used only for entries EiBi lists (DATA.md, "WRMI's own

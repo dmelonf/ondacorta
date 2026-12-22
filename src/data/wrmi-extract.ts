@@ -157,6 +157,14 @@ export interface WrmiExtract {
   /** Season code and effective date of WRMI's grid. */
   season: string;
   effective: string | null;
+  /**
+   * The last day of the US time period the grid is written for (B seasons: Eastern Standard Time,
+   * until the day before daylight saving time starts in March), or null when the season and time
+   * zone do not give one. After it, programmes scheduled in Eastern Time move by an hour in UTC,
+   * so the grid's on-air hours and the relays from Eastern Time tables no longer hold
+   * (wrmi-merge.ts). Absent in extracts written before 2026-12-22.
+   */
+  easternTimeUntil?: string | null;
   /** When the spreadsheet was downloaded. */
   retrievedAt: string;
   carriers: WrmiCarrier[];
@@ -410,6 +418,8 @@ export function extractWrmi(
       formatVersion: 1,
       season: sheet.season,
       effective: sheet.effective,
+      easternTimeUntil:
+        sheet.localOffsetMin !== null ? (easternValidity(sheet.season, sheet.localOffsetMin)?.validTo ?? null) : null,
       retrievedAt,
       carriers,
       relays,

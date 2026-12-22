@@ -382,7 +382,41 @@ describe('merging WRMI\'s schedule', () => {
     expect(d.entries.find((e) => e.siteId === 1)).toMatchObject({ days: '', sources: ['eibi'] });
     expect(d.languages.I).toBeDefined();
     expect(d.entries.map((e) => e.id)).toEqual(d.entries.map((_, i) => i));
-    expect(r.stats).toEqual({ added: 4, corrected: 1, confirmed: 7, trimmed: 2, removed: 0, unused: 0, superseded: 1 });
+    expect(r.stats).toEqual({ added: 4, corrected: 1, confirmed: 7, trimmed: 2, removed: 0, unused: 0, superseded: 1, expired: 0 });
+  });
+
+  it('reports the end of the grid\'s US time period, and does not let it remove broadcasts silently', () => {
+    expect(extract.easternTimeUntil).toBe('2027-03-13'); // EST grid: until US daylight saving time starts
+    const clock = (w: string[]) => w.filter((x) => /Eastern Time|clocks/.test(x));
+
+    // Well before: nothing to report.
+    expect(clock(mergeWrmi(dataset(), extract, {}, '2026-12-22T05:00:00.000Z').warnings)).toEqual([]);
+
+    // Within 14 days: the relays that will end are named; everything still applies.
+    const soon = dataset();
+    const r1 = mergeWrmi(soon, extract, {}, '2027-03-01T05:23:00.000Z');
+    expect(clock(r1.warnings)).toHaveLength(1);
+    expect(clock(r1.warnings)[0]).toMatch(/^2 relays from Eastern Time tables end on 2027-03-13, when US clocks change/);
+    expect(clock(r1.warnings)[0]).toContain('9955 kHz 1300 daily Radio Prague; 9955 kHz 1330 Mo-Fr Radio Slovakia Int.');
+    expect(r1.stats).toMatchObject({ expired: 0, trimmed: 2 });
+    expect(describeEntries(soon, 9955)).toContain('1330-1400 Mo-Fr Radio Slovakia Int. S [wrmi]');
+
+    // After: the ended relays are not applied, the grid's hours cut nothing, and both are reported.
+    const after = dataset();
+    const r2 = mergeWrmi(after, extract, {}, '2027-03-20T05:23:00.000Z');
+    expect(clock(r2.warnings)).toHaveLength(1);
+    expect(clock(r2.warnings)[0]).toMatch(/grid ended on 2027-03-13 \(clocks changed\): its on-air hours are no longer applied, and 2 relays from Eastern Time tables have ended \(9955 kHz 1300/);
+    expect(r2.stats).toMatchObject({ expired: 2 });
+    expect(describeEntries(after, 9955)).toEqual([
+      '0100-0200 24Dec Other E [eibi]',
+      '1300-1330 daily Radio Prague E [eibi]',
+      '2200-0300 daily WRMI Radio Miami Int. E [eibi]', // neither cut nor confirmed by the standard-time grid
+    ]);
+
+    // An extract written before the period was recorded: taken from its Eastern Time relays.
+    const older: WrmiExtract = { ...extract };
+    delete older.easternTimeUntil;
+    expect(clock(mergeWrmi(dataset(), older, {}, '2027-03-20T05:23:00.000Z').warnings)).toEqual(clock(r2.warnings));
   });
 
   it('lets a table change an entry logged before its date, or one EiBi gives no days for', () => {
@@ -488,6 +522,13 @@ describe('schedule update with WRMI', () => {
     const otherSeason = await updateSchedule({ ...base, loadWrmi: failing, previousWrmi: { ...previous, season: 'A26' } });
     expect(otherSeason.data!.sources.map((s) => s.id)).toEqual(['eibi']);
     expect(otherSeason.meta.schedule!.wrmi).toMatchObject({ status: 'failed', lastError: 'HTTP 500' });
+  });
+
+  it('reports in the update when the grid\'s US time period has ended', async () => {
+    const r = await updateSchedule({ ...base, now: new Date('2027-03-20T05:23:00Z'), loadWrmi: async () => syntheticFiles() });
+    expect(r.data!.season.code).toBe('B26');
+    expect(r.warnings.filter((w) => w.startsWith('WRMI: the US time period of WRMI\'s B26 grid ended on 2027-03-13'))).toHaveLength(1);
+    expect(r.meta.schedule!.wrmi).toMatchObject({ status: 'ok', expired: 2 });
   });
 
   it('does not apply a schedule for another season', async () => {
