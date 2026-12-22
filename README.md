@@ -7,8 +7,9 @@ are in English.
 
 - **Default location:** Mar del Plata, Argentina. Any place can be chosen by city search, map,
   coordinates or browser geolocation.
-- **Search of all stations:** while a search is typed, "Todas las emisoras" looks through the
-  whole schedule, whatever the time and the predicted reception. Results are grouped by station,
+- **All stations:** two chips under the search bar choose between the stations available now
+  (the default) and "Todas las emisoras": the whole schedule, whatever the time and the predicted
+  reception, in alphabetical order or narrowed by the search. Results are grouped by station,
   with the next broadcasts (frequency, language, days, local times, estimated reception) and the
   full schedule; unconfirmed, inactive and out-of-service broadcasts are labelled.
 - **Schedules:** EiBi, the current season, updated daily. Transmitter power, azimuth and

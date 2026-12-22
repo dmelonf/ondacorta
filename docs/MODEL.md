@@ -66,8 +66,9 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    air during it, of the same programme if there is one. Off-air hours and minutes (dark grey)
    show the prediction for the selected slot's transmitter, as if it were on air.
 
-8. **Search of all stations** (`src/ranking/directory.ts`, `EngineHost.slots`). The search
-   "Todas las emisoras" ignores the chosen time and the predicted reception. A station's
+8. **All stations** (`src/ranking/directory.ts`, `EngineHost.slots`). "Todas las emisoras"
+   ignores the chosen time and the predicted reception: every station in alphabetical order, or
+   those the search finds. A station's
    schedule is shown as rows (frequency, local start and end, language, local weekdays), built
    from the actual dates of the coming week, so that UTC days become the listener's days and a
    clock change shows as it happens. Each row's quality is that of its next broadcast: every

@@ -128,6 +128,15 @@ describe('station search', () => {
     expect(searchStations(data, 'argentina', ALL).some((x) => x.group.suspended === lra)).toBe(true);
   });
 
+  it('lists every station in alphabetical order when nothing is searched', () => {
+    const lra = SUSPENDED_STATIONS.find((s) => s.id === 'lra36-15476')!;
+    const m = searchStations(data, '', ALL);
+    // Out of service or not, each in its place in the alphabet.
+    expect(m.map((x) => x.group.name)).toEqual([lra.displayName, 'Radio Dos', 'Radio Uno']);
+    expect(m.find((x) => x.group.name === 'Radio Uno')!.entries).toHaveLength(6); // all its entries
+    expect(searchStations(data, '  ', { ...ALL, spanishOnly: true }).map((x) => x.group.name)).toHaveLength(3);
+  });
+
   it('lists stations found by name or country first, those on the air first, then by name', () => {
     expect(searchStations(data, 'radio', ALL).map((x) => x.group.name)).toEqual([
       'Radio Dos',

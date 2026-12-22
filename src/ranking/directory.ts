@@ -170,22 +170,21 @@ function isInactiveEntry(data: ScheduleData, e: ScheduleEntry): boolean {
 /**
  * Stations matching a search, in display order: those found by name or country first, then those
  * found by a language; stations with something on the schedule before those inactive or out of
- * service; then by name.
+ * service; then by name. With nothing searched, every station, in alphabetical order.
  */
 export function searchStations(data: ScheduleData, query: string, opts: SearchOptions): StationMatch[] {
   const q = normalizeForSearch(query);
-  if (!q) return [];
   const out: StationMatch[] = [];
   for (const g of stationIndex(data).groups) {
     if (g.suspended) {
       const s = g.suspended;
       if (opts.spanishOnly && !isSpanish(s.languages)) continue;
-      const byName = g.hay.includes(q);
+      const byName = !q || g.hay.includes(q);
       if (!byName && !`${g.hay} ${langHay(data, s.languages)}`.includes(q)) continue;
       out.push({ group: g, entries: [], byName, active: false });
       continue;
     }
-    const byName = g.hay.includes(q);
+    const byName = !q || g.hay.includes(q);
     const entries = g.entries.filter((e) => {
       if (!opts.includeOther && e.category !== 'broadcast') return false;
       if (opts.spanishOnly && !isSpanish(e.languages)) return false;
@@ -198,6 +197,7 @@ export function searchStations(data: ScheduleData, query: string, opts: SearchOp
     out.push({ group: g, entries, byName, active });
   }
   const collator = new Intl.Collator('es', { sensitivity: 'base' });
+  if (!q) return out.sort((a, b) => collator.compare(a.group.name, b.group.name));
   return out.sort(
     (a, b) =>
       Number(b.byName) - Number(a.byName) || Number(b.active) - Number(a.active) || collator.compare(a.group.name, b.group.name),

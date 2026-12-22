@@ -77,16 +77,12 @@ export default function App() {
   const [laterMs, setLaterMs] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   /**
-   * Where the search looks: the stations available at the chosen time (the default), or all
-   * stations whatever the time and the predicted reception. Offered only while there is a query;
-   * clearing the query returns to the default.
+   * What the page lists: the stations available at the chosen time (the default), or all
+   * stations whatever the time and the predicted reception, in alphabetical order or as found by
+   * the search. Chosen with the chips under the search bar, for this visit only.
    */
   const [scope, setScope] = useState<'now' | 'all'>('now');
-  const allMode = scope === 'all' && query.trim() !== '';
-  const changeQuery = useCallback((q: string) => {
-    setQuery(q);
-    if (!q.trim()) setScope('now');
-  }, []);
+  const allMode = scope === 'all';
   const [schedule, setSchedule] = useState<StationMatch | null>(null);
   const [visible, setVisible] = useState(INITIAL_VISIBLE);
   const [sheet, setSheet] = useState<'location' | 'later' | 'info' | 'advanced' | null>(null);
@@ -239,7 +235,7 @@ export default function App() {
           )}
           {allMode && data && (
             <p className="subtitle" aria-live="polite">
-              {es.search.count(matches.length)}, {es.search.localTimes}
+              {query.trim() ? es.search.count(matches.length) : es.search.countAll(matches.length)}, {es.search.localTimes}
             </p>
           )}
           {!allMode && result && !dataError && (
@@ -270,13 +266,13 @@ export default function App() {
               <input
                 type="search"
                 value={query}
-                onChange={(e) => changeQuery(e.target.value)}
+                onChange={(e) => setQuery(e.target.value)}
                 placeholder={es.searchPlaceholder}
                 aria-label={es.searchLabel}
                 autoComplete="off"
               />
               {query && (
-                <button type="button" className="icon-button clear" style={{ border: 0 }} onClick={() => changeQuery('')} aria-label={es.clearSearch}>
+                <button type="button" className="icon-button clear" style={{ border: 0 }} onClick={() => setQuery('')} aria-label={es.clearSearch}>
                   <Icon name="close" size={18} />
                 </button>
               )}
@@ -286,18 +282,16 @@ export default function App() {
               <span className="later-short" aria-hidden="true">{es.listenLaterShort}</span>
             </button>
           </div>
-          {query.trim() && (
-            <div className="scope" role="group" aria-label={es.search.scopeLabel}>
-              <button type="button" className="filter-chip" aria-pressed={!allMode} onClick={() => setScope('now')}>
-                {!allMode && <Icon name="check" size={18} />}
-                {laterMs === null ? es.search.scopeNow : es.search.scopeAt(relativeDayTime(laterMs, now, loc.timeZone))}
-              </button>
-              <button type="button" className="filter-chip" aria-pressed={allMode} onClick={() => setScope('all')}>
-                {allMode && <Icon name="check" size={18} />}
-                {es.search.scopeAll}
-              </button>
-            </div>
-          )}
+          <div className="scope" role="group" aria-label={es.search.scopeLabel}>
+            <button type="button" className="filter-chip" aria-pressed={!allMode} onClick={() => setScope('now')}>
+              {!allMode && <Icon name="check" size={18} />}
+              {laterMs === null ? es.search.scopeNow : es.search.scopeAt(relativeDayTime(laterMs, now, loc.timeZone))}
+            </button>
+            <button type="button" className="filter-chip" aria-pressed={allMode} onClick={() => setScope('all')}>
+              {allMode && <Icon name="check" size={18} />}
+              {es.search.scopeAll}
+            </button>
+          </div>
         </div>
 
         {dataError && (

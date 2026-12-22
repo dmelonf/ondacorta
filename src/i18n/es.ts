@@ -92,12 +92,14 @@ export const es = {
 
   // Search of all stations ("Todas las emisoras"), whatever the time and the predicted reception.
   search: {
-    scopeLabel: 'Buscar en',
+    scopeLabel: 'Mostrar',
     scopeNow: 'Disponibles ahora',
     scopeAt: (when: string) => `Disponibles ${when}`,
     scopeAll: 'Todas las emisoras',
     title: 'Todas las emisoras',
     count: (n: number) => (n === 1 ? '1 emisora encontrada' : `${n} emisoras encontradas`),
+    /** With nothing searched: every station, A to Z. */
+    countAll: (n: number) => (n === 1 ? '1 emisora' : `${n} emisoras en orden alfabético`),
     localTimes: 'horarios en tu hora local',
     searchAll: 'Buscar en todas las emisoras',
     noResults: 'No encontramos emisoras con ese nombre, país o idioma.',
@@ -105,7 +107,7 @@ export const es = {
     noUpcoming: 'No tiene emisiones previstas.',
     fullSchedule: 'Programación completa',
     nowUntil: (until: string) => `Ahora, ${until}`,
-    nowAllDay: 'Ahora, las 24 horas',
+    nowAllDay: 'Ahora, las 24\u00a0horas',
     today: 'Hoy',
     tomorrow: 'Mañana',
     allDays: 'Todos los días',
