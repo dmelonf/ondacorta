@@ -123,6 +123,13 @@ export interface ScheduleData {
   sites: TransmitterSite[];
   languages: Record<string, LanguageInfo>;
   entries: ScheduleEntry[];
+  /**
+   * Entries the source marks as inactive (EiBi persistence code 8: "inactive entry"): stations or
+   * frequencies off the air for now, kept so the station search can show them as out of service.
+   * They are never scheduled, estimated or matched to other sources. Their ids follow those of
+   * `entries` (so `entries[id]` does not hold them).
+   */
+  inactive?: ScheduleEntry[];
   /** ITU designation of each antenna code used by the entries, e.g. { "216": "AHR(S)4/4/0.5" }. */
   antennas?: Record<string, string>;
 }

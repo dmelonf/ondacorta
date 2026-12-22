@@ -54,8 +54,35 @@ export interface ScheduleFile {
   /** [country, code, name, lat, lon, precision (1 site, 0 country, 2 unknown), radiusKm?] */
   sites: SiteTuple[];
   entries: EntryTuple[];
+  /** Entries the source marks as inactive (ScheduleData.inactive). */
+  inactive?: EntryTuple[];
   /** ITU designation per antenna code used by the entries. */
   antennas?: Record<string, string>;
+}
+
+function encodeEntry(e: ScheduleEntry): EntryTuple {
+  const t: EntryTuple = [
+    e.khz,
+    e.startMin,
+    e.endMin,
+    e.days,
+    e.stationId,
+    e.languages.join(','),
+    e.target,
+    e.siteId,
+    CATEGORIES.indexOf(e.category),
+    MODES.indexOf(e.mode),
+    e.validFrom,
+    e.validTo,
+    e.lastHeard,
+    e.sources.join(','),
+    e.powerKw ?? null,
+    e.azimuthDeg ?? null,
+  ];
+  if (e.antennaCode !== undefined || e.antennaDesignKhz !== undefined || e.technicalSource !== undefined || e.antennaSlewDeg !== undefined)
+    t.push(e.antennaCode ?? null, e.antennaDesignKhz ?? null, e.technicalSource ?? null);
+  if (e.antennaSlewDeg !== undefined) t.push(e.antennaSlewDeg);
+  return t;
 }
 
 export function encodeSchedule(d: ScheduleData): ScheduleFile {
@@ -72,31 +99,36 @@ export function encodeSchedule(d: ScheduleData): ScheduleFile {
       return t;
     }),
     ...(d.antennas ? { antennas: d.antennas } : {}),
-    entries: d.entries.map((e): EntryTuple => {
-      const t: EntryTuple = [
-        e.khz,
-        e.startMin,
-        e.endMin,
-        e.days,
-        e.stationId,
-        e.languages.join(','),
-        e.target,
-        e.siteId,
-        CATEGORIES.indexOf(e.category),
-        MODES.indexOf(e.mode),
-        e.validFrom,
-        e.validTo,
-        e.lastHeard,
-        e.sources.join(','),
-        e.powerKw ?? null,
-        e.azimuthDeg ?? null,
-      ];
-      if (e.antennaCode !== undefined || e.antennaDesignKhz !== undefined || e.technicalSource !== undefined || e.antennaSlewDeg !== undefined)
-        t.push(e.antennaCode ?? null, e.antennaDesignKhz ?? null, e.technicalSource ?? null);
-      if (e.antennaSlewDeg !== undefined) t.push(e.antennaSlewDeg);
-      return t;
-    }),
+    entries: d.entries.map(encodeEntry),
+    ...(d.inactive?.length ? { inactive: d.inactive.map(encodeEntry) } : {}),
   };
+}
+
+function decodeEntry(t: EntryTuple, id: number): ScheduleEntry {
+  const e: ScheduleEntry = {
+    id,
+    khz: t[0],
+    startMin: t[1],
+    endMin: t[2],
+    days: t[3],
+    stationId: t[4],
+    languages: t[5] ? t[5].split(',') : [],
+    target: t[6],
+    siteId: t[7],
+    category: CATEGORIES[t[8]] ?? 'broadcast',
+    mode: MODES[t[9]] ?? 'AM',
+    validFrom: t[10],
+    validTo: t[11],
+    lastHeard: t[12],
+    sources: t[13] ? t[13].split(',') : [],
+  };
+  if (t[14] !== null) e.powerKw = t[14];
+  if (t[15] !== null) e.azimuthDeg = t[15];
+  if (typeof t[16] === 'number') e.antennaCode = t[16];
+  if (typeof t[17] === 'number') e.antennaDesignKhz = t[17];
+  if (typeof t[18] === 'string') e.technicalSource = t[18];
+  if (typeof t[19] === 'number') e.antennaSlewDeg = t[19];
+  return e;
 }
 
 export function decodeSchedule(f: ScheduleFile): ScheduleData {
@@ -109,32 +141,8 @@ export function decodeSchedule(f: ScheduleFile): ScheduleData {
     if (powers.length) s.nominalPowers = powers;
     return s;
   });
-  const entries: ScheduleEntry[] = f.entries.map((t, id) => {
-    const e: ScheduleEntry = {
-      id,
-      khz: t[0],
-      startMin: t[1],
-      endMin: t[2],
-      days: t[3],
-      stationId: t[4],
-      languages: t[5] ? t[5].split(',') : [],
-      target: t[6],
-      siteId: t[7],
-      category: CATEGORIES[t[8]] ?? 'broadcast',
-      mode: MODES[t[9]] ?? 'AM',
-      validFrom: t[10],
-      validTo: t[11],
-      lastHeard: t[12],
-      sources: t[13] ? t[13].split(',') : [],
-    };
-    if (t[14] !== null) e.powerKw = t[14];
-    if (t[15] !== null) e.azimuthDeg = t[15];
-    if (typeof t[16] === 'number') e.antennaCode = t[16];
-    if (typeof t[17] === 'number') e.antennaDesignKhz = t[17];
-    if (typeof t[18] === 'string') e.technicalSource = t[18];
-    if (typeof t[19] === 'number') e.antennaSlewDeg = t[19];
-    return e;
-  });
+  const entries = f.entries.map((t, id) => decodeEntry(t, id));
+  const inactive = (f.inactive ?? []).map((t, i) => decodeEntry(t, entries.length + i));
   return {
     formatVersion: 1,
     season: f.season,
@@ -144,6 +152,7 @@ export function decodeSchedule(f: ScheduleFile): ScheduleData {
     stations,
     sites,
     entries,
+    ...(inactive.length ? { inactive } : {}),
     ...(f.antennas ? { antennas: f.antennas } : {}),
   };
 }

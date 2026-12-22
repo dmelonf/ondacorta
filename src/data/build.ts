@@ -27,6 +27,11 @@ export function activeInSeason(persistence: number, seasonCode: string): boolean
   return true;
 }
 
+/** EiBi's "inactive entry" (code 8; 98 for a utility station): listed, but not on the air now. */
+export function isInactiveCode(persistence: number): boolean {
+  return persistence === 8 || persistence === 98;
+}
+
 export interface BuildOptions {
   season: Season;
   generatedAt: string;
@@ -160,7 +165,9 @@ export function buildFromEibi(
   const stations: Station[] = [];
   const stationIndex = new Map<string, number>();
   const entries: ScheduleEntry[] = [];
+  const inactive: ScheduleEntry[] = [];
   const seen = new Set<string>();
+  const seenInactive = new Set<string>();
   const usedLanguages = new Set<string>();
 
   for (const r of rows) {
@@ -168,17 +175,21 @@ export function buildFromEibi(
       stats.outOfRange++;
       continue;
     }
-    if (!activeInSeason(r.persistence, opts.season.code)) {
-      if (r.persistence === 8 || r.persistence === 98) stats.inactive++;
-      else stats.otherSeason++;
+    // EiBi's inactive entries (code 8) are kept apart, for the station search only (see
+    // ScheduleData.inactive); entries for the other season are dropped.
+    const isInactive = isInactiveCode(r.persistence);
+    if (!isInactive && !activeInSeason(r.persistence, opts.season.code)) {
+      stats.otherSeason++;
       continue;
     }
     const dupKey = [r.khz, r.startMin, r.endMin, r.days, r.itu, r.station, r.languages.join(','), r.site].join('|');
-    if (seen.has(dupKey)) {
+    const seenSet = isInactive ? seenInactive : seen;
+    if (seenSet.has(dupKey)) {
       stats.duplicates++;
       continue;
     }
-    seen.add(dupKey);
+    seenSet.add(dupKey);
+    if (isInactive) stats.inactive++;
 
     const sKey = `${r.itu}|${r.station}`;
     let stationId = stationIndex.get(sKey);
@@ -189,17 +200,21 @@ export function buildFromEibi(
     }
 
     const siteId = resolveSite(r.itu, r.site);
-    if (siteId < 0 || sites[siteId].precision === 'unknown') stats.siteUnknown++;
-    else if (sites[siteId].precision === 'site') stats.siteExact++;
-    else stats.siteCountry++;
+    // The site counters describe the entries on the air (inactive ones are in stats.inactive).
+    if (!isInactive) {
+      if (siteId < 0 || sites[siteId].precision === 'unknown') stats.siteUnknown++;
+      else if (sites[siteId].precision === 'site') stats.siteExact++;
+      else stats.siteCountry++;
+    }
 
     const { category, mode } = classifyEntry(r.station, r.languages, r.days);
     const startDate = /^\d{4}$/.test(r.start) ? ddmmToIso(r.start, opts.season, 'start') : null;
     const stopDate = /^\d{4}/.test(r.stop) ? ddmmToIso(r.stop.slice(0, 4), opts.season, 'end') : null;
     r.languages.forEach((l) => usedLanguages.add(l));
 
-    entries.push({
-      id: entries.length,
+    (isInactive ? inactive : entries).push({
+      // Inactive entries are numbered when the file is decoded, after the active ones.
+      id: isInactive ? -1 : entries.length,
       khz: r.khz,
       startMin: r.startMin,
       endMin: r.endMin,
@@ -236,6 +251,7 @@ export function buildFromEibi(
     sites,
     languages,
     entries,
+    ...(inactive.length ? { inactive } : {}),
   };
   stats.entries = entries.length;
   stats.stations = stations.length;

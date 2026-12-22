@@ -33,7 +33,16 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
      `status: "failed"`, `lastError` and `lastAttempt` while keeping the last successful
      `updatedAt`.
 4. **Build.**
-   - Keep 1,700–30,000 kHz. Drop inactive entries (persistence code 8) and exact duplicates.
+   - Keep 1,700–30,000 kHz. Drop exact duplicates.
+   - **Inactive entries** (persistence code 8, "inactive entry", or 98 for a utility station)
+     are EiBi's own judgement that a listing is not on the air for now; EiBi leaves them out of
+     its own frequency lists. They are kept apart, in `inactive` (`ScheduleData.inactive`),
+     never scheduled, estimated or matched to the HFCC or WRMI, and appear only in the search
+     of all stations, labelled "Inactiva según EiBi". This is not a documented suspension
+     ("Documented suspensions" below). B26 has 122, from Voice of Indonesia's 3325 kHz to
+     frequencies of IRIB, Voice of Korea, Voice of Mongolia and Radio Cairo. They are numbered
+     after the active entries when the file is read, and the site counters of the build
+     count only active entries.
    - **Persistence codes 4 and 5.** EiBi keeps both daylight-saving variants of some schedules
      in the same file: 4 = active only in the winter (B) season, 5 = only in the summer (A)
      season. Only the variant for the file's season is kept (`activeInSeason` in
@@ -484,7 +493,9 @@ or later, and no reception estimate: it never reaches the list of stations on th
 without the uncertain ones), the forecast, language switches or the contradiction checks
 (`isSuspended`). It is found only through the search of all stations, labelled "Fuera de
 servicio" with the reason. The search shows its last known frequency, mode, language, site and
-schedule, and the dates of that schedule.
+schedule, and the dates of that schedule (local times as they were on those dates).
+EiBi's inactive entries (code 8, "Schedules" above) are a third case, labelled "Inactiva según
+EiBi": EiBi's own view, with no documented outage behind it.
 
 There are two forms:
 
