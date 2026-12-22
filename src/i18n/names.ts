@@ -122,6 +122,7 @@ export function countryName(itu: string, fallbackEn?: string): string {
 const STATION_ES: Record<string, string> = {
   'China Radio Int.': 'Radio Internacional de China',
   'Voice of Korea': 'La Voz de Corea',
+  'LRA36 RN Arcangel': 'LRA36 Radio Nacional Arcángel San Gabriel',
   'Voice of Korea KCBS': 'La Voz de Corea (KCBS)',
   'Voice of America': 'La Voz de América',
   'VoA Radio Ashna': 'La Voz de América – Radio Ashna',

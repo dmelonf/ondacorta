@@ -11,6 +11,7 @@
  * Both work on actual dates, so weekday-dependent slots and validity dates are respected.
  */
 import type { ScheduleData, ScheduleEntry } from '../data/types';
+import { suspendedEntries } from '../data/suspensions';
 import { occurrencesBetween } from '../schedule/occurrence';
 import { hiddenByDefault, listingFlags, locationUsable, onAirStatus, type OnAirStatus } from './certainty';
 
@@ -29,12 +30,17 @@ export interface LanguageSwitch {
 
 const indexCache = new WeakMap<ScheduleData, Map<string, ScheduleEntry[]>>();
 
-/** Entries of one station on one frequency and category (computed once per data set). */
+/**
+ * Entries of one station on one frequency and category (computed once per data set), without
+ * those whose transmitter is documented out of service (src/data/suspensions.ts).
+ */
 function sameCarrier(data: ScheduleData, e: ScheduleEntry): ScheduleEntry[] {
   let index = indexCache.get(data);
   if (!index) {
     index = new Map();
+    const suspended = suspendedEntries(data);
     for (const x of data.entries) {
+      if (suspended.has(x.id)) continue;
       const k = `${x.stationId}|${x.khz}|${x.category}`;
       (index.get(k) ?? index.set(k, []).get(k)!).push(x);
     }

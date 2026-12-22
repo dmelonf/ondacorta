@@ -414,7 +414,8 @@ bundle needs only the values). A test checks that the two agree. Terms:
   (`transmitter fact … matches no entry`), e.g. after EiBi drops or renames a station.
 - **Possibly inactive stations.** A fact can say that a station may be off the air
   (`possiblyInactive`): its entries are then "Sin confirmar", hidden by default and explained in
-  the details sheet.
+  the details sheet. When a source reports the transmitter out of service, the station is a
+  documented suspension instead (next section).
 
 The facts in B26 (checked 22 December 2026):
 
@@ -437,7 +438,7 @@ The facts in B26 (checked 22 December 2026):
 | Voice of Korea, Kujang (141 entries) | no power: the international class assumption (100 kW ±5 dB) for every transmission, also to nearby targets | class only, estimated | Wikipedia and a DX blog (2026) give transmitters of 200 kW, without source: a rating, not a power in use; satellite images show a large site with directional arrays |
 | Radio Taiwan International, Tamsui (22 entries) | no power: the international class assumption, as above; antenna by the generic rule | class only, estimated | Radio World (2013): four transmitters rated 300 kW and two curtain antennas for "the site near Taipei"; no azimuths |
 | Roll FM, 7400 kHz | 15 W ±6 dB; **Sin confirmar** | operating, estimated | no shortwave licence in Traficom's register; BDXC (December 2026) |
-| Radio Northern Star, 5895 kHz | 50 W ±6 dB; **Sin confirmar** | nominal (old transmitter), estimated | the operator (October 2026, via BDXC): transmitter damaged in January, return "soon"; no logs of its return found |
+| Radio Northern Star, 5895 kHz | 50 W ±6 dB, for when it returns; meanwhile **Fuera de servicio** (see "Documented suspensions") | nominal (old transmitter), estimated | BCL News (2017, quoting the operator): 50 W |
 
 **Voice of Korea and Radio Taiwan International: why only a class.** A transmitter's rating says
 what it can deliver, not what it runs at, nor which transmissions use it. Taken as the power in
@@ -464,6 +465,63 @@ Wednesday to Saturday, where EiBi lists 9340 kHz on Wednesday and Thursday, and 
 from Tashkent, which EiBi lists. Radio Romania International frequencies that recent logs do not
 confirm stay as EiBi lists them until there is evidence that they ended.
 Aoki's (NDXC) schedule was compared but is not merged: 89 % of its powers copy HFCC.
+
+## Documented suspensions (transmitters out of service)
+
+Two kinds of doubt about whether a listing is on the air are kept apart:
+
+- **Sin confirmar**: nobody has shown the listing to be on the air lately. Either no listener
+  has logged it for 24 months, or it looks like a registration, or a source gives a reason to
+  doubt it (`possiblyInactive`, previous section). Such listings are hidden by default and shown,
+  with their reception estimate, under "Mostrar también emisoras inciertas".
+- **Fuera de servicio**: the operator, or a source quoting it, reports the shortwave transmitter
+  out of service, and no reception has been reported since. `src/data/suspensions.ts` records
+  these; the evidence is in `src/data/suspension-evidence.ts`, which stays out of the app bundle.
+
+A suspended transmission is known to be off the air. The app generates no broadcast for it, now
+or later, and no reception estimate: it never reaches the list of stations on the air (with or
+without the uncertain ones), the forecast, language switches or the contradiction checks
+(`isSuspended`). It is found only through the search of all stations, labelled "Fuera de
+servicio" with the reason. The search shows its last known frequency, mode, language, site and
+schedule, and the dates of that schedule.
+
+There are two forms:
+
+- `SUSPENSIONS`: the station is still in EiBi, and its EiBi entries are suspended. The schedule
+  shown is EiBi's, the last one known.
+- `SUSPENDED_STATIONS`: the station is in no current schedule. The record carries its last
+  schedule with that schedule's dates. It is not added to the schedule data, so nothing can
+  generate a broadcast from it.
+
+**Ending a suspension.** A suspension ends on its own for any entry that EiBi logs after the
+suspension's `lastHeard`; that entry is then an ordinary listing. If EiBi lists a station of
+`SUSPENDED_STATIONS` again, the record yields to EiBi's entries, which stay suspended until EiBi
+logs them. Every case is a warning in the daily update (`src/data/suspension-check.ts`):
+
+| Warning | Meaning |
+|---|---|
+| `EiBi logged … after the last report the suspension rests on` | A return is likely: the entries are listed again; end the suspension |
+| `EiBi lists the station again` | A return may have been announced; the entries stay suspended until logged |
+| `EiBi lists … under another name` | Another name on the suspended frequency at the same site: check whether it is the same station |
+| `the HFCC registers …` | A registration of a watched frequency (`watchHfcc`): broadcasts may resume |
+| `no EiBi entry matches` | EiBi dropped a station of `SUSPENSIONS`, which would no longer be findable: move it to `SUSPENDED_STATIONS` or remove it |
+| `its sources were last checked on …` | More than 120 days since the last manual check: look again (`recheck` in the evidence) and update `checked` |
+
+`meta.json` reports each suspension (`schedule.suspensions`): the entries suspended, those
+logged since, and whether a station is listed from its record.
+
+The suspensions (checked 22 December 2026):
+
+| Station | Out of service since; last reported | Last known schedule | Sources |
+|---|---|---|---|
+| Radio Northern Star, Bergen, 5895 kHz | January 2026; December 2025 (EiBi's last log) | EiBi B26: daily, 0559–2305 (0459–2205 from late March) | The operator, 29 Oct 2026, via the British DX Club's "Europe on Shortwave" (updated 21 Dec 2026): transmitter damaged in January, a replacement acquired, return "soon". No report of its return found. The HFCC registers 5895 kHz for the whole season, through the outage, so a registration is no sign of a return (`watchHfcc: false`) |
+| LRA36 Radio Nacional Arcángel San Gabriel, Base Esperanza (Antarctica), 15476 kHz USB, Spanish | July 2024; June 2024 | 1 May–17 Jul 2024: Tu 1300–1500, Th 1800–2000, Fr 1200–1500, Sa 1800–2100 UTC (the operator's announcement of 28 May 2024, and EiBi A24) | Radio Nacional (A. Korol): out of service, July 2024 (El Radioescucha); an unrepairable fault in Antarctica, the Collins HF-80 under repair in Pacheco, May 2025 (Hard-Core-DX). British DX Club, 21 Dec 2026: "not reported since June 2024". Not in EiBi since B24; no HFCC registration in B26 |
+
+LRA36 has no power and no antenna in the data. No source gives the power of the transmitter that
+would return: 10 kW belongs to the transmitter dismantled in 2022/23, or to a donated one never
+confirmed in service. The rhombic antenna described by Marambio.aq has no dimensions and was
+being replaced in 2024. [docs/reports/lra36-b26.md](reports/lra36-b26.md) has the full study,
+including the station's EiBi history since B19.
 
 ## Space weather (NOAA SWPC)
 

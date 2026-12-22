@@ -131,6 +131,14 @@ export function InfoSheet({
             <a href="https://mail.bdxc.org.uk/europeSW.pdf" rel="noopener noreferrer">British DX Club</a>, <a href="https://www.engineeringradio.us/blog/?p=2137" rel="noopener noreferrer">Engineering Radio</a>, <a href="https://htforum.net/goto/post?id=241951" rel="noopener noreferrer">HTForum</a> y <a href="https://medxr.blogspot.com/2026/01/the-changing-korean-broadcasting.html" rel="noopener noreferrer">Mount Evelyn DX Report</a>.
           </li>
           <li>
+            <strong>Emisoras fuera de servicio:</strong> estado de LRA36 Radio Nacional Arcángel San Gabriel según Radio Nacional (publicado en{' '}
+            <a href="https://www.mail-archive.com/hard-core-dx@hard-core-dx.com/msg65771.html" rel="noopener noreferrer">Hard-Core-DX</a> y{' '}
+            <a href="https://elradioescucha.net/2024/07/18/lra-36-radio-nacional-arcangel-san-gabriel-se-encuentra-fuera-de-servicio/" rel="noopener noreferrer">El Radioescucha</a>) y el{' '}
+            <a href="https://bdxc.org.uk/americaS.pdf" rel="noopener noreferrer">British DX Club</a>; su horario de 2024 según EiBi y Radio Nacional (
+            <a href="http://mt-shortwave.blogspot.com/2024/05/lra-36-radio-nacional-arcangel-san.html" rel="noopener noreferrer">Shortwave Central</a>). Estado de Radio Northern Star según la emisora, citada por el{' '}
+            <a href="https://mail.bdxc.org.uk/europeSW.pdf" rel="noopener noreferrer">British DX Club</a>.
+          </li>
+          <li>
             <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.),{' '}
             <a href="https://www.swpc.noaa.gov/" rel="noopener noreferrer">swpc.noaa.gov</a>.
           </li>

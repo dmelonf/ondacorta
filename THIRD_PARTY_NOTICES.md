@@ -15,6 +15,7 @@ Last reviewed: 2026-12-22.
 | Transmitter power, azimuth and antenna of transmissions also listed by EiBi | `public/data/schedule.json` (fields of matched entries only) | HFCC public operational schedule — <http://www.hfcc.org/data/> | © HFCC; used with the HFCC's express permission (see below) |
 | Frequencies, times, days, languages and beams of transmissions from WRMI's Okeechobee site; its transmitters' power levels | `public/data/schedule.json` (entries at that site), `public/data/wrmi.json` (facts read from the schedule), `src/data/wrmi-facility.ts`, `src/data/wrmi-antennas.ts` (facts from the technical page) | WRMI – Radio Miami International, <https://wrmi.net/schedule/>, <https://wrmi.net/about-wrmi/technical-facilities/> | © WRMI; no terms of use published; facts only, with attribution (see below) |
 | Power, antenna, days or possible inactivity of individual transmitters, each with its source, date and a short quotation | `src/data/transmitter-evidence.ts` (sources and quotations; repository only), `src/data/transmitter-facts.ts`, `src/data/schedule-corrections.ts`; one corrected entry in `public/data/schedule.json`, listed in `public/data/meta.json` | Regulators (Traficom, Finland; Ministério das Comunicações, Brazil; MinTIC, Colombia; IFT, Mexico), operators (EBC, HCJB and Reach Beyond, Rádio Voz Missionária, RealMix Radio, Radio Blacksmith Knoll, Bible Voice Broadcasting, Radio Northern Star) and third parties (ITU-R monitoring summaries, Radio World, SWLing Post, British DX Club, BCL News, Engineering Radio, HTForum, withnews, R. Wagner, Wikipedia), each cited in the file | Facts with attribution; Traficom's data CC BY 4.0 (see below) |
+| Out-of-service status and last known schedule of two stations, each with its source, date and a short quotation | `src/data/suspension-evidence.ts` (sources and quotations; repository only), `src/data/suspensions.ts`; the state of each suspension in `public/data/meta.json` | Radio Nacional / RAE and Radio Northern Star, as quoted by Hard-Core-DX, El Radioescucha, Shortwave Central and the British DX Club; EiBi (season A24) | Facts with attribution |
 | Solar and geomagnetic indices | `public/data/space-weather.json` | NOAA Space Weather Prediction Center — <https://www.swpc.noaa.gov/> | Public domain (U.S. Government work) |
 | HF propagation engine | `src/propagation/voacap/` | DVOACAP by Alex Shovkoplyas, VE3NEA — <https://github.com/VE3NEA/DVOACAP> (commit `5acb7cea9a316a46f4576ec12516918afe900de5`) | MIT |
 | Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
@@ -228,6 +229,27 @@ for several pages, to their main pages.
 `TX_MODEL_PIECES.citedFacts` (`src/propagation/model-pieces.ts`) switches off all powers and
 antennas from cited facts.
 
+### Documented suspensions
+
+`src/data/suspensions.ts` records two stations whose shortwave transmitter is reported out of
+service: its reason (in Spanish, shown in the app), dates and last known schedule.
+`src/data/suspension-evidence.ts` (repository only) gives the sources, with title, URL, date and
+a short quotation or paraphrase. Only facts are taken: whether and since when a transmitter is
+out of service, the last log, and LRA36's 2024 schedule (days, times, frequency, mode and
+language). No text or database is reproduced.
+
+- Radio Nacional / RAE (A. Korol), quoted in: Hard-Core-DX, "Glenn Hauser logs May 26-27, 2025",
+  <https://www.mail-archive.com/hard-core-dx@hard-core-dx.com/msg65771.html>; El Radioescucha
+  (18 Jul 2024),
+  <https://elradioescucha.net/2024/07/18/lra-36-radio-nacional-arcangel-san-gabriel-se-encuentra-fuera-de-servicio/>;
+  Shortwave Central (28 May 2024),
+  <http://mt-shortwave.blogspot.com/2024/05/lra-36-radio-nacional-arcangel-san.html>.
+- British DX Club, DX Guides, Winter 2026/27: "Latin America and the Caribbean on Shortwave (and
+  Antarctica)", <https://bdxc.org.uk/americaS.pdf>, and "Europe on Shortwave" (quoting Radio
+  Northern Star), <https://mail.bdxc.org.uk/europeSW.pdf>.
+- EiBi, season A24 (archive), <http://www.eibispace.de/archive/sked-a24.csv>, under EiBi's terms
+  above.
+
 ### NOAA SWPC
 
 Products used: `observed-solar-cycle-indices.json`, `predicted-solar-cycle.json`,
@@ -321,7 +343,8 @@ are included.
 
 No restricted dataset is committed to this repository. The workflows never download AOKI data.
 HFCC data is used only as described under "HFCC" above, WRMI's only as described under
-"WRMI", and the other cited facts only as described under "Facts about individual transmitters".
+"WRMI", and the other cited facts only as described under "Facts about individual transmitters"
+and "Documented suspensions".
 
 ## Fuentes de datos y créditos
 
@@ -344,6 +367,10 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   Bible Voice Broadcasting, RealMix y Radio Blacksmith Knoll. Como fuentes complementarias se
   consultan Wikipedia, Radio World, SWLing Post, British DX Club, Engineering Radio, HTForum y
   Mount Evelyn DX Report. Los documentos concretos figuran arriba, en "Documents cited".
+- **Emisoras fuera de servicio:** estado de LRA36 Radio Nacional Arcángel San Gabriel según
+  Radio Nacional (publicado en Hard-Core-DX y El Radioescucha) y el British DX Club; su horario de
+  2024 según EiBi y Radio Nacional (Shortwave Central). Estado de Radio Northern Star según la
+  emisora, citada por el British DX Club.
 - **Actividad solar y geomagnética:** NOAA Space Weather Prediction Center (dominio público,
   Gobierno de EE. UU.).
 - **Modelo de propagación:** VOACAP (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de

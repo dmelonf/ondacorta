@@ -17,9 +17,10 @@
  */
 import { buildFromEibi, type BuildStats } from '../../src/data/build';
 import { enrichFromHfcc, type HfccMatchStats } from '../../src/data/hfcc-match';
-import { parseHfccAntennas, parseHfccSchedule, parseHfccSites } from '../../src/data/sources/hfcc';
+import { parseHfccAntennas, parseHfccSchedule, parseHfccSites, type HfccRecord } from '../../src/data/sources/hfcc';
 import type { DataMeta } from '../../src/data/meta';
 import { applyScheduleCorrections, type AppliedScheduleCorrection } from '../../src/data/schedule-corrections';
+import { checkSuspensions } from '../../src/data/suspension-check';
 import { TRANSMITTER_FACTS, factForEntry } from '../../src/data/transmitter-facts';
 import type { AppliedSiteCorrection } from '../../src/data/site-corrections';
 import { nextSeason, seasonByCode, seasonForDate, type Season } from '../../src/data/season';
@@ -433,9 +434,13 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
       const wrmi = opts.loadWrmi ? await applyWrmi(data, season, languages, retrievedAt, opts, warnings) : undefined;
       let hfcc: ScheduleUpdateResult['hfcc'];
       let hfccMeta: NonNullable<DataMeta['schedule']>['hfcc'];
+      // The HFCC's records, also read for registrations of suspended frequencies (suspension-check.ts).
+      let hfccRecords: HfccRecord[] | undefined;
       if (opts.loadHfcc) {
         try {
-          const hfccStats = addHfccParameters(data, await opts.loadHfcc(season), retrievedAt, opts.hfccLimits);
+          const hfccFiles = await opts.loadHfcc(season);
+          const hfccStats = addHfccParameters(data, hfccFiles, retrievedAt, opts.hfccLimits);
+          hfccRecords = parseHfccSchedule(hfccFiles.schedule).records;
           hfcc = { stats: hfccStats };
           hfccMeta = { status: 'ok', updatedAt: retrievedAt, lastAttempt: retrievedAt, matched: hfccStats.matched };
         } catch (err) {
@@ -452,6 +457,9 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
       }
       if (wrmi?.extract && wrmi.stats) wrmi.azimuths = addWrmiAzimuths(data, wrmi.extract, warnings);
       warnings.push(...unmatchedFacts(data));
+      // Documented suspensions (src/data/suspensions.ts): signs of a return, and checks that are due.
+      const suspensions = checkSuspensions(data, { today: retrievedAt.slice(0, 10), hfccRecords });
+      warnings.push(...suspensions.warnings);
       return {
         data,
         stats,
@@ -472,6 +480,7 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
             entries: data.entries.length,
             ...(siteCorrections.length ? { siteCorrections } : {}),
             ...(scheduleCorrections.length ? { scheduleCorrections } : {}),
+            ...(suspensions.report.length ? { suspensions: suspensions.report } : {}),
             ...(hfccMeta ? { hfcc: hfccMeta } : {}),
             ...(wrmi ? { wrmi: wrmiMeta(wrmi, retrievedAt, opts.meta) } : {}),
           },

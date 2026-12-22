@@ -8,7 +8,10 @@
  *    the month a transmission was last confirmed by a listener. Listings without a confirmation
  *    for a long time are often stations that have closed, unless the operator's own current
  *    schedule lists them (OPERATOR_SCHEDULES). A cited source may also say that a station is off
- *    the air or unlicensed (src/data/transmitter-facts.ts, `possiblyInactive`).
+ *    the air or unlicensed (src/data/transmitter-facts.ts, `possiblyInactive`). These are all
+ *    "Sin confirmar": nobody has shown the listing to be on the air lately. A documented
+ *    suspension, where a source reports the transmitter out of service, is a different case: such
+ *    entries are not listed at all (src/data/suspensions.ts) and are skipped here.
  *  - Where is the transmitter? Without its location there is no propagation path to compute.
  *
  * Listings that fail either test are hidden by default and shown on request, with a label. They
@@ -24,6 +27,7 @@
  *    operator plausibly runs (MAX_ALL_DAY_FREQUENCIES). Those unconfirmed entries look like
  *    registered frequencies rather than broadcasts and are treated as unconfirmed.
  */
+import { suspendedEntries } from '../data/suspensions';
 import { factsByEntry } from '../data/transmitter-facts';
 import type { ScheduleData, ScheduleEntry, TransmitterSite } from '../data/types';
 import type { DaySpec } from '../schedule/days';
@@ -116,9 +120,12 @@ export function listingFlags(data: ScheduleData): ListingFlags {
   const byCarrier = new Map<string, ScheduleEntry[]>();
   // Around-the-clock listings of one station at one site.
   const allDay = new Map<string, ScheduleEntry[]>();
+  const suspended = suspendedEntries(data);
   for (const e of data.entries) {
     // Broadcasts only: utility services legitimately run many frequencies around the clock.
     if (e.siteId < 0 || e.category !== 'broadcast') continue;
+    // A transmitter out of service carries nothing, so it contradicts no other listing.
+    if (suspended.has(e.id)) continue;
     const spec = cachedDaySpec(e.days);
     if (data.sites[e.siteId]?.precision === 'site' && weekdaysOf(spec)) {
       const k = `${e.siteId}|${e.khz}`;

@@ -11,6 +11,7 @@ import { QUALITY_THRESHOLDS_DB, SNR_DISPLAY_FLOOR_DB } from '../propagation/rece
 import { locationUsable } from '../ranking/certainty';
 import { frequencyTimeline, hasLanguageChange } from '../ranking/languages';
 import type { Programme, RankedTransmission } from '../ranking/rank';
+import { isSuspended } from '../data/suspensions';
 import { isContinuous, occurrenceAt, occurrencesBetween } from '../schedule/occurrence';
 import type { ForecastHour, ForecastResponse, RankResponse } from '../worker/protocol';
 import { Icon, InfoTip, Sheet, SignalBars, qualityText } from './primitives';
@@ -88,7 +89,7 @@ export function DetailsSheet({
     const category = data.entries[programme.best.entryId].category;
     for (const e of data.entries) {
       if (e.stationId !== programme.stationId || e.languages.join(',') !== programme.languages.join(',')) continue;
-      if (e.category !== category) continue;
+      if (e.category !== category || isSuspended(data, e)) continue;
       if (isContinuous(e)) {
         if (occurrenceAt(e, new Date(timeMs))) continuous.add(e.khz);
         continue;

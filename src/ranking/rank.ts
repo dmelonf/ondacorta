@@ -6,6 +6,7 @@ import { SW_RANGE_KHZ } from '../config/app';
 import type { Category, ScheduleData, ScheduleEntry } from '../data/types';
 import { cachedDaySpec, isContinuous, occurrenceAt } from '../schedule/occurrence';
 import type { ReceptionEstimate } from '../propagation/reception';
+import { suspendedEntries } from '../data/suspensions';
 import { hiddenByDefault, listingFlags, locationUsable, onAirStatus, type OnAirStatus } from './certainty';
 import { nextLanguage, type LanguageSwitch } from './languages';
 
@@ -39,8 +40,12 @@ function runKey(e: ScheduleEntry): string {
 }
 
 export function activeTransmissions(data: ScheduleData, opts: SelectOptions): ActiveTransmission[] {
+  // A documented suspension (src/data/suspensions.ts): the transmitter is off the air, so the
+  // entry is neither listed nor used to extend another listing's run.
+  const suspended = suspendedEntries(data);
   const runs = new Map<string, ScheduleEntry[]>();
   for (const e of data.entries) {
+    if (suspended.has(e.id)) continue;
     const k = runKey(e);
     const list = runs.get(k);
     if (list) list.push(e);
@@ -49,6 +54,7 @@ export function activeTransmissions(data: ScheduleData, opts: SelectOptions): Ac
   const flags = listingFlags(data);
   const out: ActiveTransmission[] = [];
   for (const e of data.entries) {
+    if (suspended.has(e.id)) continue;
     if (e.khz < SW_RANGE_KHZ.min || e.khz > SW_RANGE_KHZ.max) continue;
     if (!opts.includeOther && !DEFAULT_CATEGORIES.has(e.category)) continue;
     const spec = cachedDaySpec(e.days);

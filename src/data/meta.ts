@@ -1,5 +1,6 @@
 import type { AppliedScheduleCorrection } from './schedule-corrections';
 import type { AppliedSiteCorrection } from './site-corrections';
+import type { SuspensionReport } from './suspension-check';
 
 /** Shape of public/data/meta.json: provenance and freshness of the published datasets. */
 export interface UpdateStatus {
@@ -49,6 +50,8 @@ export interface DataMeta {
     siteCorrections?: AppliedSiteCorrection[];
     /** EiBi entries corrected from a regulator's or operator's evidence (src/data/schedule-corrections.ts). */
     scheduleCorrections?: AppliedScheduleCorrection[];
+    /** Documented suspensions and their state in this build (src/data/suspensions.ts, suspension-check.ts). */
+    suspensions?: SuspensionReport[];
   };
   spaceWeather?: UpdateStatus;
 }

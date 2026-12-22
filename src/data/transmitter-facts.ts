@@ -207,13 +207,12 @@ export const TRANSMITTER_FACTS: readonly TransmitterFact[] = [
     power: { kw: 0.015, sigmaDb: 6, basis: 'estimated' },
   },
   {
-    // The operator: transmitter damaged in January 2026, return announced but not reported.
+    // The power of its transmitter, for when it returns. Off the air since January 2026: a
+    // documented suspension (suspensions.ts), so no broadcast is listed meanwhile.
     id: 'northern-star-5895',
     station: /^Radio Northern Star/,
     site: { country: 'NOR', code: 'be' },
     khz: [5895],
-    possiblyInactive:
-      'La emisora informó en octubre de 2026 que su transmisor se dañó en enero y que 5895 kHz volvería «pronto»; no encontramos escuchas de su regreso.',
     power: { kw: 0.05, sigmaDb: 6, basis: 'estimated' },
   },
 
