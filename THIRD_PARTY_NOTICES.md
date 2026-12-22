@@ -109,6 +109,7 @@ official transmission schedule (full spreadsheet)", a Google Sheets document) fr
 <https://wrmi.net/about-wrmi/technical-facilities/>. The pages carry "© 2026 WRMI Radio Miami
 International". No terms of use, licence or restriction on reuse were found on either page or
 in the spreadsheet (checked 2026-12-22); the site's `robots.txt` excludes only `/wp-admin/`.
+WRMI has since agreed to the use by email (see "Permission" below).
 
 What Onda Corta takes. The data updater reads the link from the schedule page and downloads the
 spreadsheet through Google's export, keeps it in memory and reads from its first worksheet:
@@ -128,28 +129,32 @@ correct and complete the schedule's entries at WRMI's site (`public/data/schedul
 corrected and added entries list `wrmi` among their sources, and an azimuth taken from WRMI has
 `technicalSource: "wrmi"`). From the technical page, a few figures are kept, each as stated:
 the site's coordinates, the number and power of the transmitters and the levels they can run at
-(`src/data/wrmi-facility.ts`, part of the app; the levels are used as the power of WRMI's
-transmissions whose power no source documents), and the type,
+(`src/data/wrmi-facility.ts`, part of the app), and the type,
 orientation, frequency range, nominal gain, take-off angle, beamwidth and, for the double
 rhomboids, dimensions of the 23 antennas (`src/data/wrmi-antennas.ts`, in the repository only,
-not used for predictions; see docs/MODEL.md). How they are used: [docs/DATA.md](docs/DATA.md),
-"WRMI's own schedule".
+not used for predictions; see docs/MODEL.md). From WRMI's reply by email, two facts are kept,
+quoted in `src/data/wrmi-facility.ts` (`WRMI_EMAIL`): the nominal power of its transmissions,
+100 kW on all frequencies, used as the power of WRMI's transmissions whose power no source
+documents, and the azimuth of transmitter 7 (17790 kHz, 160°), which the spreadsheet does not
+give. How they are used: [docs/DATA.md](docs/DATA.md), "WRMI's own schedule".
 
 What it does not take. The spreadsheet itself, its layout, programme titles and descriptions,
 the names of other time buyers and programmes, notes, the text and pictures of the technical
 page and its antenna diagrams are not committed or redistributed. The spreadsheet's other
 tables (a 2024 RAE table, WRMI's broadcasts from other sites) are not read.
 
-**Permission.** None has been requested or granted as of 2026-12-22. The use rests on the
-facts being published by WRMI for listeners, on taking only those facts, and on naming WRMI as
-the source. The in-app credits name WRMI without claiming its permission. The author of Onda
-Corta intends to inform WRMI and ask whether this use is acceptable; this section will record
-the answer.
+**Permission.** The author of Onda Corta informed WRMI of this use by email and asked whether
+it was acceptable. WRMI replied (reported on 23 December 2026): "You are very welcome to use
+WRMI's schedule information for your Onda Corta web app." In the same reply it gave the two
+facts above ("Our nominal power on all frequencies is 100 kw."; "I think Transmitter 7 (17790
+kHz) may not have the azimuth indicated. It is 160 degrees.") and offered to send the beams and
+antenna types of each frequency. The in-app credits say so ("Datos utilizados con autorización
+expresa de WRMI"). The permission covers WRMI's schedule information as used here.
 
 **Removing it.** `npm run data:schedules -- --no-wrmi` builds the schedule without WRMI's data
 (EiBi's entries at Okeechobee as they are); deleting `public/data/wrmi.json` drops the fallback
 copy. `TX_MODEL_PIECES.operatorPowerRange` (`src/propagation/model-pieces.ts`) switches off the
-power levels from the technical page, and `src/data/wrmi-*.ts` plus `src/data/sources/wrmi.ts`
+power WRMI gave, and `src/data/wrmi-*.ts` plus `src/data/sources/wrmi.ts`
 are the only modules that read WRMI's material.
 
 ### Facts about individual transmitters
@@ -453,7 +458,8 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   diciembre de 2026).
 - **Programación y transmisores de WRMI:** WRMI (Radio Miami International), <https://wrmi.net/>.
   Frecuencias, horarios, días de emisión, idiomas, potencia y rumbo de las transmisiones desde
-  Okeechobee (Florida). No se reproduce su planilla ni sus textos.
+  Okeechobee (Florida), con autorización expresa de WRMI (diciembre de 2026). No se reproduce su
+  planilla ni sus textos.
 - **Datos técnicos adicionales de los transmisores:** licencias y registros de Traficom
   (Finlandia, licencia CC BY 4.0), del Ministério das Comunicações (Brasil), del MinTIC
   (Colombia) y del IFT (México); información publicada por EBC, HCJB, Rádio Voz Missionária,

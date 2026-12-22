@@ -28,9 +28,10 @@ export const TX_MODEL_PIECES = {
   /** The broadcaster's documented powers at the same site are borrowed; off: the class range. */
   siblingPower: true,
   /**
-   * At a site whose operator documents the power levels its transmitters run at (WRMI: 50 or 100
-   * kW), a transmission with no documented power of its own is taken to use one of those: the
-   * middle of the range in dB, with its spread; off: the next fallback (borrowed or class power).
+   * At a site whose operator documents the power its transmitters run at (WRMI: 100 kW nominal
+   * on all frequencies), a transmission with no documented power of its own is taken to use it
+   * (several levels: the middle of their range in dB, with its spread); off: the next fallback
+   * (borrowed or class power).
    */
   operatorPowerRange: true,
   /**

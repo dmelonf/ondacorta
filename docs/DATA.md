@@ -364,9 +364,12 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
      `scripts/lib/schedule-update.ts`).
    - **Beam:** after the HFCC parameters, an entry with none gets the azimuth of its
      transmitter's beam (`technicalSource: "wrmi"`). Where both exist they agree (all 12 beams
-     with an azimuth; for 17790 kHz, "SAM/AFR", WRMI gives none and HFCC 160°). Such entries
-     have no documented power or antenna: the model uses WRMI's power levels and its generic
-     directional antenna (MODEL.md, "Transmitter").
+     with an azimuth; for 17790 kHz, "SAM/AFR", the grid gives none and HFCC 160°). WRMI
+     confirmed that beam by email: "Transmitter 7 (17790 kHz) may not have the azimuth
+     indicated. It is 160 degrees." For B26, an entry on 17790 kHz without HFCC parameters gets
+     that azimuth (`WRMI_EMAIL` in `src/data/wrmi-facility.ts`; none at present). Such entries
+     have no documented antenna: the model uses WRMI's nominal power (100 kW on all frequencies,
+     also by email) and its generic directional antenna (MODEL.md, "Transmitter").
 
 B26 (WRMI grid effective 1 November 2026, read 22 December; EiBi of 20 December): of 64 EiBi
 entries at the site, 49 are confirmed as they are, 4 take WRMI's days, 1 takes WRMI's language,

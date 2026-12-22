@@ -465,6 +465,33 @@ describe('merging WRMI\'s schedule', () => {
     expect(warnings[0]).toMatch(/9955 kHz/);
   });
 
+  it('gives a beam the grid leaves without an azimuth the one WRMI gave by email, for that season only', () => {
+    // "I think Transmitter 7 (17790 kHz) may not have the azimuth indicated. It is 160 degrees."
+    const noAzimuth = (season: string): WrmiExtract => ({
+      ...extract,
+      season,
+      carriers: [...extract.carriers, { khz: 17790, azimuthDeg: null, target: 'SAm', onAirHours: [15] }, { khz: 5800, azimuthDeg: null, target: 'SAm', onAirHours: [1] }],
+    });
+    const bare = (): ScheduleData => {
+      const d = dataset();
+      d.entries = [entry(0, { khz: 17790, startMin: T('1500'), endMin: T('1600'), sources: ['wrmi'] }), entry(1, { khz: 5800, startMin: T('0100'), endMin: T('0200'), sources: ['wrmi'] })];
+      return d;
+    };
+    const d = bare();
+    expect(addWrmiAzimuths(d, noAzimuth('B26'))).toBe(1);
+    expect(d.entries[0]).toMatchObject({ azimuthDeg: 160, technicalSource: 'wrmi' });
+    expect(d.entries[1].azimuthDeg).toBeUndefined(); // no azimuth from WRMI for this beam
+    const later = bare();
+    expect(addWrmiAzimuths(later, noAzimuth('A27'))).toBe(0);
+    expect(later.entries[0].azimuthDeg).toBeUndefined();
+    // The grid's own azimuth, when it gives one, comes first.
+    const given = bare();
+    const withAz = noAzimuth('B26');
+    withAz.carriers = withAz.carriers.map((c) => (c.khz === 17790 ? { ...c, azimuthDeg: 142 } : c));
+    addWrmiAzimuths(given, withAz);
+    expect(given.entries[0].azimuthDeg).toBe(142);
+  });
+
   it('lists what changed since the previous extract', () => {
     const previous: WrmiExtract = { ...extract, relays: extract.relays.slice(1), carriers: extract.carriers.map((c) => (c.khz === 9955 ? { ...c, onAirHours: [0] } : c)) };
     expect(wrmiChanges(previous, extract)).toEqual(['new relay: 5850 kHz 1100 daily WRMI Radio Miami Int. (C)', '9955 kHz: beam or on-air hours changed']);
@@ -550,15 +577,18 @@ describe("WRMI's facility in the model", () => {
     azimuthDeg: 315,
     powerKw: 100,
     technicalSource: 'hfcc',
-    operatorPowersKw: [50, 100],
+    operatorPowersKw: [100],
     operatorPowerSource: 'wrmi',
   };
 
-  it('keeps the power filed for a transmission, and uses the operator\'s levels only without one', () => {
-    // That a transmitter can run at 50 kW does not say it does: the filed power stands.
+  it('keeps the power filed for a transmission, and uses the operator\'s power only without one', () => {
     expect(powerFor(ctx, inferAntenna(ctx))).toMatchObject({ source: 'schedule', kw: 100, assumed: false, documentedBy: 'hfcc' });
-    const bare: TransmissionContext = { ...ctx, powerKw: undefined, technicalSource: 'wrmi', siblingPowersKw: [100], siblingPowerSigmaDb: 1.8 };
-    const p = powerFor(bare, inferAntenna(bare));
+    // "Our nominal power on all frequencies is 100 kw": documented, with no spread.
+    const bare: TransmissionContext = { ...ctx, powerKw: undefined, technicalSource: 'wrmi', siblingPowersKw: [50], siblingPowerSigmaDb: 1.8 };
+    expect(powerFor(bare, inferAntenna(bare))).toEqual({ kw: 100, assumed: false, sigmaDb: 0, source: 'operator', documentedKw: [100], documentedBy: 'wrmi' });
+    // Several levels (as WRMI's technical page gives them): the middle of the range in dB, with its spread.
+    const levels: TransmissionContext = { ...bare, operatorPowersKw: [50, 100] };
+    const p = powerFor(levels, inferAntenna(levels));
     expect(p).toMatchObject({ source: 'operator', assumed: true, documentedKw: [50, 100], documentedBy: 'wrmi' });
     expect(p.kw).toBeCloseTo(Math.sqrt(5000), 6);
     expect(p.sigmaDb).toBeCloseTo(rangeSigmaDb(50, 100), 9);
@@ -566,7 +596,7 @@ describe("WRMI's facility in the model", () => {
     try {
       TX_MODEL_PIECES.operatorPowerRange = false;
       expect(powerFor(ctx, inferAntenna(ctx))).toMatchObject({ source: 'schedule', kw: 100 });
-      expect(powerFor(bare, inferAntenna(bare))).toMatchObject({ source: 'same-broadcaster-site', kw: 100 });
+      expect(powerFor(bare, inferAntenna(bare))).toMatchObject({ source: 'same-broadcaster-site', kw: 50 });
     } finally {
       TX_MODEL_PIECES.operatorPowerRange = saved;
     }
@@ -574,7 +604,7 @@ describe("WRMI's facility in the model", () => {
 
   it('applies them to the transmissions of WRMI\'s site only', () => {
     const d = dataset();
-    expect(transmissionContext(d, d.entries[1])).toMatchObject({ operatorPowersKw: [50, 100], operatorPowerSource: 'wrmi' });
+    expect(transmissionContext(d, d.entries[1])).toMatchObject({ operatorPowersKw: [100], operatorPowerSource: 'wrmi' });
     expect(transmissionContext(d, d.entries[8])!.operatorPowersKw).toBeUndefined();
   });
 

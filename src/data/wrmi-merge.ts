@@ -39,7 +39,8 @@
  *     grid naming it in every hour of the entry (in a compatible language, or none). Its language
  *     is then still EiBi's.
  *  4. Beam (addWrmiAzimuths, after the HFCC parameters): an entry of the site without transmitter
- *     parameters gets the azimuth of its transmitter's beam from WRMI's grid.
+ *     parameters gets the azimuth of its transmitter's beam from WRMI's grid, or, where the grid
+ *     gives the beam no azimuth, the one WRMI gave by email for that season (wrmi-facility.ts).
  *
  * US clock changes. WRMI's grid and its Eastern Time tables hold for one US time period (a B
  * season's grid: Eastern Standard Time, until the day before daylight saving time starts in
@@ -55,7 +56,7 @@ import { distanceKm } from '../geo/geodesy';
 import { parseDays } from '../schedule/days';
 import type { LanguageInfo, ScheduleData, ScheduleEntry } from './types';
 import { BROADCASTERS, WRMI_STATION, formatWeekdays, type WrmiCarrier, type WrmiExtract, type WrmiRelay } from './wrmi-extract';
-import { WRMI_SITE, WRMI_SITE_KM } from './wrmi-facility';
+import { WRMI_SITE, WRMI_SITE_KM, emailBeamAzimuth } from './wrmi-facility';
 
 export const WRMI_SOURCE_ID = 'wrmi';
 
@@ -451,8 +452,9 @@ export function mergeWrmi(
 
 /**
  * Give entries of WRMI's site that have no transmitter parameters the azimuth of their
- * transmitter's beam (technicalSource "wrmi"). Entries with HFCC parameters keep them; a
- * different azimuth is reported. Returns the number of entries given an azimuth.
+ * transmitter's beam (technicalSource "wrmi"): the grid's, or, for a beam the grid gives without
+ * one, the azimuth WRMI gave by email for the extract's season. Entries with HFCC parameters keep
+ * them; a different azimuth is reported. Returns the number of entries given an azimuth.
  */
 export function addWrmiAzimuths(data: ScheduleData, extract: WrmiExtract, warnings: string[] = []): number {
   const siteId = findWrmiSite(data);
@@ -462,8 +464,9 @@ export function addWrmiAzimuths(data: ScheduleData, extract: WrmiExtract, warnin
   const disagree = new Set<number>();
   for (const e of data.entries) {
     if (e.siteId !== siteId) continue;
-    const az = carriers.get(e.khz)?.azimuthDeg;
-    if (az === undefined || az === null) continue;
+    const carrier = carriers.get(e.khz);
+    const az = carrier ? (carrier.azimuthDeg ?? emailBeamAzimuth(extract.season, carrier.khz)) : undefined;
+    if (az === undefined) continue;
     if (e.azimuthDeg !== undefined) {
       if (e.azimuthDeg !== az) disagree.add(e.khz);
       continue;
@@ -474,6 +477,9 @@ export function addWrmiAzimuths(data: ScheduleData, extract: WrmiExtract, warnin
     addSource(e);
     n++;
   }
-  for (const khz of disagree) warnings.push(`${khz} kHz: the schedule's azimuth differs from WRMI's beam (${carriers.get(khz)!.azimuthDeg}°); kept`);
+  for (const khz of disagree) {
+    const az = carriers.get(khz)!.azimuthDeg ?? emailBeamAzimuth(extract.season, khz);
+    warnings.push(`${khz} kHz: the schedule's azimuth differs from WRMI's beam (${az}°); kept`);
+  }
   return n;
 }

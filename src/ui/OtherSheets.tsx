@@ -121,7 +121,7 @@ export function InfoSheet({
           <li>
             <strong>Programación y transmisores de WRMI: WRMI</strong> (Radio Miami International),{' '}
             <a href="https://wrmi.net/schedule/" rel="noopener noreferrer">wrmi.net</a>. Frecuencias, horarios, días de emisión, idiomas,
-            potencia y rumbo de las transmisiones desde Okeechobee (Florida).
+            potencia y rumbo de las transmisiones desde Okeechobee (Florida). Datos utilizados con autorización expresa de WRMI.
           </li>
           <li>
             <strong>Datos técnicos adicionales de los transmisores:</strong> licencias y registros de <a href="https://opendata.traficom.fi/" rel="noopener noreferrer">Traficom</a> (Finlandia, licencia{' '}

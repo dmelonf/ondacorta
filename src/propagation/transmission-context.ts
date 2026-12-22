@@ -4,7 +4,7 @@
  */
 import { factsByEntry, type TransmitterFact } from '../data/transmitter-facts';
 import type { ScheduleData, ScheduleEntry, TransmitterSite } from '../data/types';
-import { WRMI_SITE, WRMI_SITE_KM, WRMI_TRANSMITTERS } from '../data/wrmi-facility';
+import { WRMI_EMAIL, WRMI_SITE, WRMI_SITE_KM } from '../data/wrmi-facility';
 import { distanceKm } from '../geo/geodesy';
 import { locationUsable } from '../ranking/certainty';
 import {
@@ -27,14 +27,14 @@ export function siblingPowersOf(data: ScheduleData): SiblingPowerIndex {
 }
 
 /**
- * Power levels documented by the operator of a site: WRMI's technical page for its Okeechobee site
- * (src/data/wrmi-facility.ts).
+ * Power levels documented by the operator of a site: for its Okeechobee site, the nominal power
+ * WRMI gave for all its frequencies (src/data/wrmi-facility.ts, WRMI_EMAIL).
  */
 const operatorCache = new WeakMap<TransmitterSite, { kw: readonly number[]; source: string } | null>();
 function operatorPowers(site: TransmitterSite): { kw: readonly number[]; source: string } | null {
   let p = operatorCache.get(site);
   if (p === undefined) {
-    p = site.precision === 'site' && distanceKm(site, WRMI_SITE) <= WRMI_SITE_KM ? { kw: WRMI_TRANSMITTERS.operatingKw, source: 'wrmi' } : null;
+    p = site.precision === 'site' && distanceKm(site, WRMI_SITE) <= WRMI_SITE_KM ? { kw: [WRMI_EMAIL.nominalKw], source: 'wrmi' } : null;
     operatorCache.set(site, p);
   }
   return p;

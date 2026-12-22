@@ -253,8 +253,8 @@ EiBi gives the target area but not the antenna, azimuth or power. For about 80 %
 broadcasts (54 % including Sound of Hope's 1,620 entries), the HFCC public schedule gives them
 (`technicalSource: "hfcc"`; matching in DATA.md, "Transmitter parameters"). At WRMI's
 Okeechobee site, for the entries HFCC does not match (the 13 that only WRMI's schedule lists and
-one EiBi entry; `technicalSource: "wrmi"`), WRMI's schedule gives the beam and its technical
-description the power levels of its transmitters.
+one EiBi entry; `technicalSource: "wrmi"`), WRMI's schedule gives the beam, and WRMI's reply
+by email the power (100 kW nominal on all frequencies).
 For some transmitters that neither covers, a regulator, the operator or, failing those, a third
 party documents the power or the antenna; these facts are cited one by one in
 `src/data/transmitter-facts.ts`, with their evidence in `src/data/transmitter-evidence.ts`
@@ -330,19 +330,20 @@ The model uses source values when they exist. Otherwise it falls back to the ass
      rating), Radio Educación 1 kW ±3 dB (licence), Voz Missionária 10 kW by day and 5 kW at
      night (operator; the model does not follow the time of day, so 7 kW ±2 dB), HCJB 6050 about
      1 kW ±5 dB (estimated). Switch: `TX_MODEL_PIECES.citedFacts` (powers and antennas);
-  3. at a site whose operator documents the power levels its transmitters run at (`operator`,
-     with `documentedBy`; only WRMI, `src/data/wrmi-facility.ts`): WRMI has twelve 100 kW
-     transmitters and one of 50 kW, and "all of the 100-kw transmitters can also be operated at
-     50 kilowatts". For a transmission without a power of its own, any of those levels may be
-     in use: the middle of 50–100 kW in dB (71 kW), with the spread of a uniform distribution
-     over it, `(3 dB)/√12` = 0.87 dB, as for several powers in a site's name (step 4). In B26,
-     14 entries use it (the 13 that only WRMI lists and NDR's Christmas Eve broadcast). It is
-     not applied to the 63 entries with HFCC's 100 kW: that a transmitter can run at 50 kW says
-     nothing about how often it does, and HFCC's value is filed for the transmission. No more
-     than 12 of WRMI's transmitters are on the air at once (B26 grid), so the twelve 100 kW
-     transmitters can carry every transmission; WRMI's transmitter that can run "at a
-     continuously-variable power level up to 100 kilowatts" could run lower, which is not
-     modelled. Switch: `TX_MODEL_PIECES.operatorPowerRange`;
+  3. at a site whose operator documents the power its transmitters run at (`operator`, with
+     `documentedBy`; only WRMI, `src/data/wrmi-facility.ts`): WRMI wrote, in reply to the author
+     of Onda Corta (reported 23 December 2026), "Our nominal power on all frequencies is 100
+     kw". A transmission without a power of its own is taken at 100 kW, as a documented value
+     with no spread. In B26, 14 entries use it (the 13 that only WRMI lists and NDR's Christmas
+     Eve broadcast); the 63 others have HFCC's 100 kW, which agrees. Before that reply these 14
+     used the levels of WRMI's technical page, whose 100 kW transmitters "can also be operated
+     at 50 kilowatts": the middle of 50–100 kW in dB (71 kW), with a spread of 0.87 dB. They
+     are now 1.5 dB stronger; over 21–27 December, at Heidelberg and Mar del Plata, 16 of their
+     122 ratings rise one level (Radio Prague 9395 kHz at 02–03 UTC, RAE 15770 kHz at 12 UTC,
+     NDR's broadcast at Heidelberg) and no other estimate changes. A site with several documented
+     levels would still get the middle of their range in dB, with the spread of a uniform
+     distribution over it, as for several powers in a site's name (step 4). Switch:
+     `TX_MODEL_PIECES.operatorPowerRange`;
   4. the nominal transmitter power written in EiBi's site name, e.g. "Tiganesti 300kW",
      "Aligarh (4x250kW)", "Guwahati (1x200kW, 1x50kW)" (`site-name`, `src/data/site-power.ts`).
      One value is used as it is, with no spread. Several values mean any of them may be in use:
@@ -814,10 +815,12 @@ do not change.
   US changes to daylight time; from then until EiBi's season ends on 28 March they are not shown
   and the grid's standard-time hours cut no entries. The update log warns about both, from two
   weeks before (DATA.md, "US clock changes"). The power at WRMI is
-  as HFCC files it (100 kW), though WRMI can run its transmitters at 50 kW; for the entries
-  only WRMI lists, as 50 or 100 kW, with the generic directional antenna along WRMI's beam,
-  since HFCC's parameters are used only for entries EiBi lists (DATA.md, "WRMI's own
-  schedule"). Antennas are HFCC's filed types (see "WRMI's antennas" above).
+  as HFCC files it (100 kW); for the entries only WRMI lists, it is WRMI's nominal power on all
+  frequencies (100 kW, by email), with the generic directional antenna along WRMI's beam, since
+  HFCC's parameters are used only for entries EiBi lists (DATA.md, "WRMI's own schedule"). The
+  transmitters can also run at 50 kW (technical page); a broadcast at reduced power is not
+  modelled. Antennas are HFCC's filed types (see "WRMI's antennas" above); WRMI has offered to
+  send the beam and antenna type of each frequency.
 - **The receiving antenna and local noise vary a lot**, hence the disclaimer: "La recepción es
   estimada y puede variar según la antena, el entorno y las condiciones de propagación."
 
