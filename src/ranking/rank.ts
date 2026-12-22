@@ -77,6 +77,32 @@ export function activeTransmissions(data: ScheduleData, opts: SelectOptions): Ac
   return out;
 }
 
+/**
+ * Alternative frequencies (EiBi day code "alt": "Alternative frequency, not usually in use") whose
+ * time slot contains `opts.time`, on a day within their validity dates. They are not broadcasts
+ * on air, so they are never listed or ranked; `groupProgrammes` attaches them to the programme of
+ * the same station and languages, as `standby`. The other filters are those of
+ * `activeTransmissions`.
+ */
+export function standbyTransmissions(data: ScheduleData, opts: SelectOptions): ActiveTransmission[] {
+  const suspended = suspendedEntries(data);
+  const flags = listingFlags(data);
+  const out: ActiveTransmission[] = [];
+  for (const e of data.entries) {
+    if (cachedDaySpec(e.days).kind !== 'alternative' || suspended.has(e.id)) continue;
+    if (e.khz < SW_RANGE_KHZ.min || e.khz > SW_RANGE_KHZ.max) continue;
+    if (!opts.includeOther && !DEFAULT_CATEGORIES.has(e.category)) continue;
+    // The slot as if it ran every day: "alt" says when the frequency would be used, not on which days.
+    const occ = occurrenceAt({ ...e, days: '' }, opts.time);
+    if (!occ) continue;
+    const onAir = onAirStatus(e, opts.time, flags);
+    const locationKnown = locationUsable(e.siteId >= 0 ? data.sites[e.siteId] : undefined);
+    if (!opts.includeUncertain && hiddenByDefault(onAir, locationKnown)) continue;
+    out.push({ entry: e, startUtc: occ.start.getTime(), endUtc: occ.end.getTime(), next: null, onAir, locationKnown });
+  }
+  return out;
+}
+
 /** Follow back-to-back entries of the same programme on the same frequency ("1300-1400", "1400-1500"). */
 function extendRun(e: ScheduleEntry, end: Date, siblings: ScheduleEntry[]): number | null {
   if (isContinuous(e)) return null;
@@ -115,6 +141,11 @@ export interface Programme {
   best: RankedTransmission;
   /** Other frequencies carrying the same programme now, best first. */
   alternatives: RankedTransmission[];
+  /**
+   * The programme's alternative frequencies for this time (see `standbyTransmissions`), not
+   * usually in use, best first. Their estimates say how they would be received if on air.
+   */
+  standby: RankedTransmission[];
 }
 
 /**
@@ -164,28 +195,47 @@ export function switchingProgramme(
   return { ...p, best: hits[0], alternatives: hits.slice(1) };
 }
 
+function programmeKey(e: ScheduleEntry): string {
+  return `${e.stationId}|${e.languages.join(',')}`;
+}
+
+/** One transmission per frequency (e.g. the same kHz from two sites: the better estimate), best first. */
+function bestPerFrequency(items: RankedTransmission[]): RankedTransmission[] {
+  const byKhz = new Map<number, RankedTransmission>();
+  for (const t of items) {
+    const prev = byKhz.get(t.khz);
+    if (!prev || rankScore(t) > rankScore(prev)) byKhz.set(t.khz, t);
+  }
+  return [...byKhz.values()].sort((a, b) => rankScore(b) - rankScore(a) || a.khz - b.khz);
+}
+
 /**
  * Group simultaneous transmissions of the same station in the same language(s) into one
- * programme; the frequency with the best predicted reception becomes the main entry.
+ * programme; the frequency with the best predicted reception becomes the main entry. Alternative
+ * frequencies (`standby`, from `standbyTransmissions`) join the programme of their station and
+ * languages, unless the programme already broadcasts on that frequency; those without such a
+ * programme are dropped.
  */
-export function groupProgrammes(list: RankedTransmission[], data: ScheduleData): Programme[] {
+export function groupProgrammes(list: RankedTransmission[], data: ScheduleData, standby: RankedTransmission[] = []): Programme[] {
   const groups = new Map<string, RankedTransmission[]>();
   for (const t of list) {
-    const e = data.entries[t.entryId];
-    const key = `${e.stationId}|${e.languages.join(',')}`;
+    const key = programmeKey(data.entries[t.entryId]);
     const g = groups.get(key);
     if (g) g.push(t);
     else groups.set(key, [t]);
   }
+  const spares = new Map<string, RankedTransmission[]>();
+  for (const t of standby) {
+    const key = programmeKey(data.entries[t.entryId]);
+    if (!groups.has(key)) continue;
+    const g = spares.get(key);
+    if (g) g.push(t);
+    else spares.set(key, [t]);
+  }
   const programmes: Programme[] = [];
   for (const [key, items] of groups) {
-    // Same frequency listed twice (e.g. two sites): keep the better estimate.
-    const byKhz = new Map<number, RankedTransmission>();
-    for (const t of items) {
-      const prev = byKhz.get(t.khz);
-      if (!prev || rankScore(t) > rankScore(prev)) byKhz.set(t.khz, t);
-    }
-    const sorted = [...byKhz.values()].sort((a, b) => rankScore(b) - rankScore(a) || a.khz - b.khz);
+    const sorted = bestPerFrequency(items);
+    const onAir = new Set(sorted.map((t) => t.khz));
     const e = data.entries[sorted[0].entryId];
     programmes.push({
       key,
@@ -193,6 +243,7 @@ export function groupProgrammes(list: RankedTransmission[], data: ScheduleData):
       languages: e.languages,
       best: sorted[0],
       alternatives: sorted.slice(1),
+      standby: bestPerFrequency((spares.get(key) ?? []).filter((t) => !onAir.has(t.khz))),
     });
   }
   return sortProgrammes(programmes);

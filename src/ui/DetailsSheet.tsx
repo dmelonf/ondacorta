@@ -122,6 +122,8 @@ export function DetailsSheet({
 
   const name = stationDisplayName(station.name);
   const all = [programme.best, ...programme.alternatives];
+  const standby = programme.standby;
+  const isStandby = standby.some((t) => t.entryId === tx.entryId);
   const band = meterBand(tx.khz);
   const tz = location.timeZone;
   const txCountryDiffers = site && site.country !== station.country;
@@ -141,6 +143,7 @@ export function DetailsSheet({
           <span>{es.estimatedReception}: {qualityText(est?.quality ?? null)}</span>
         </div>
         {(entry.mode === 'USB' || entry.mode === 'LSB') && <p className="status-note">{D.sideband(entry.mode)}</p>}
+        {isStandby && <p className="status-note">{D.statusStandby}</p>}
         {tx.onAir === 'irregular' && <p className="status-note">{D.statusIrregular}</p>}
         {unconfirmed && <p className="status-note">{unconfirmed}</p>}
         {!tx.locationKnown && <p className="status-note">{D.statusNoLocation}</p>}
@@ -164,6 +167,27 @@ export function DetailsSheet({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {standby.length > 0 && (
+        <section className="sheet-section">
+          <h3>{D.standby}</h3>
+          <ul className="alt-list">
+            {standby.map((t) => (
+              <li key={t.entryId}>
+                <button type="button" className="freq" onClick={() => { setSelected(t); onCopy(t.khz); }} aria-label={`${formatKhz(t.khz)} kHz`}>
+                  <span>{formatKhz(t.khz)}</span>
+                  <span className="unit">kHz</span>
+                </button>
+                <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
+                  <SignalBars quality={t.estimate?.quality ?? null} />
+                  <span className="quality-label">{qualityText(t.estimate?.quality ?? null)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="map-caption">{D.standbyNote}</p>
         </section>
       )}
 

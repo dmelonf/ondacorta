@@ -208,6 +208,9 @@ export const es = {
     fromSite: (site: string) => `desde ${site}`,
     alternatives: 'Frecuencias de este programa',
     best: 'mejor recepción',
+    standby: 'Frecuencias alternativas',
+    standbyNote:
+      'Figuran para este programa, pero normalmente no se usan. La recepción estimada es la que tendrían si estuvieran al aire.',
     transmitter: 'Transmisor',
     transmitterIn: 'Transmite desde',
     differentCountry: (station: string, country: string) =>
@@ -253,6 +256,8 @@ export const es = {
     statusConflict: (others: string) =>
       `En el mismo transmisor, frecuencia y horario figura también ${others}. Un transmisor emite un solo programa a la vez, así que solo uno de los dos puede estar al aire.`,
     statusNoLocation: 'No se conoce la ubicación del transmisor, así que no podemos estimar la recepción.',
+    statusStandby:
+      'Frecuencia alternativa: figura para este programa, pero normalmente no se usa. La recepción estimada es la que tendría si estuviera al aire.',
     sideband: (mode: 'USB' | 'LSB') =>
       `Transmite en banda lateral ${mode === 'USB' ? 'superior' : 'inferior'} (${mode}): poné la radio en modo SSB y elegí ${mode}; en AM se escucha distorsionada.`,
     noEstimateLocation: 'Sin la ubicación del transmisor no se puede calcular el trayecto de la señal.',

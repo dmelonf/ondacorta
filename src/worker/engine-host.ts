@@ -20,7 +20,7 @@ import {
 } from '../propagation/reception';
 import { parseIonoMonth } from '../propagation/voacap';
 import { locationUsable } from '../ranking/certainty';
-import { activeTransmissions, groupProgrammes, toRanked, type RankedTransmission } from '../ranking/rank';
+import { activeTransmissions, groupProgrammes, standbyTransmissions, toRanked, type RankedTransmission } from '../ranking/rank';
 import { occurrencesBetween } from '../schedule/occurrence';
 import { kpAt, solarIndexFor, type SpaceWeatherSnapshot } from '../spaceweather';
 import type {
@@ -260,19 +260,18 @@ export class EngineHost {
     // Quarter-hour resolution keeps results stable for caching while following the day cycle.
     const utcHour = Math.round((time.getUTCHours() + time.getUTCMinutes() / 60) * 4) / 4;
 
-    const active = activeTransmissions(data, {
-      time,
-      includeOther: req.includeOther,
-      includeUncertain: req.includeUncertain === true,
-    });
-    const known = active.filter((a) => a.locationKnown).map((a) => a.entry);
+    const select = { time, includeOther: req.includeOther, includeUncertain: req.includeUncertain === true };
+    const active = activeTransmissions(data, select);
+    const standby = standbyTransmissions(data, select);
+    const known = [...active, ...standby].filter((a) => a.locationKnown).map((a) => a.entry);
     const { estimates, assumptions } = this.estimateAt(known, req.rx, month, solar.r12, utcHour, req.noise);
     const ranked: RankedTransmission[] = active.map((a) => toRanked(a, estimates.get(a.entry.id) ?? null));
+    const spares: RankedTransmission[] = standby.map((a) => toRanked(a, estimates.get(a.entry.id) ?? null));
     return {
       type: 'rank',
       reqId: req.reqId,
       timeMs: req.timeMs,
-      programmes: groupProgrammes(ranked, data),
+      programmes: groupProgrammes(ranked, data, spares),
       assumptions,
       solar,
       kp: kpAt(time, this.spaceWeather),

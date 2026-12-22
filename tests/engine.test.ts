@@ -73,6 +73,26 @@ describe('prediction host', () => {
     expect(p.alternatives.map((a) => a.khz)).toEqual([29500]);
   });
 
+  it('estimates alternative frequencies without changing the estimates of the broadcasts', async () => {
+    const h = host();
+    const withAlt = dataset([
+      ...data.entries,
+      entry({ id: 4, khz: 11940, startMin: 22 * 60, endMin: 23 * 60, stationId: 1, siteId: 1, target: 'SAm', days: 'alt' }),
+    ]);
+    const req = { type: 'rank' as const, reqId: 1, timeMs: Date.parse('2026-12-18T22:30:00Z'), rx: MDP, noise: 'residential' as const, includeOther: false };
+    h.setInputs(data, sw);
+    const before = await h.rank(req);
+    h.setInputs(withAlt, sw);
+    const after = await h.rank(req);
+    const p = after.programmes.find((x) => x.stationId === 1)!;
+    expect(p.best.entryId).toBe(0);
+    expect(p.standby.map((s) => s.entryId)).toEqual([4]);
+    expect(Number.isFinite(p.standby[0].estimate!.snrDb)).toBe(true);
+    expect(after.assumptions[4]).toBeDefined();
+    const best = (r: typeof before) => r.programmes.map((x) => [x.best.entryId, x.best.estimate?.snrDb]);
+    expect(best(after)).toEqual(best(before));
+  });
+
   it('hides transmissions with unknown sites by default and never invents an estimate for them', async () => {
     const h = host();
     h.setInputs(data, sw);

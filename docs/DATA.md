@@ -54,7 +54,14 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
      - "n-th weekday of the month" and "last …";
      - specific dates;
      - `irr`/`tent`/`test` (marked irregular: hidden by default, shown on request with a label);
-     - `alt` and unrecognised forms: never shown, so nothing is guessed.
+     - `alt` (EiBi: "Alternative frequency, not usually in use"): never listed as on air. During
+       its time slot, and within its validity dates, such an entry appears in the details of the
+       programme with the same station and languages, under "Frecuencias alternativas", with
+       the reception it would have if it were on air (`standbyTransmissions` in
+       `src/ranking/rank.ts`). If no such programme is on air, it is not shown. In B26 all 13
+       `alt` entries are Radio Romania International's. RRI's own winter schedule also lists
+       alternative frequencies, for example 17700 and 17800 kHz at 12–13 UTC.
+     - Unrecognised forms: never shown, so nothing is guessed.
    - Day restrictions apply to the UTC day on which a transmission **starts**.
    - **Validity dates** (EiBi `DDMM` start/stop) are placed inside the season. A start date
      outside the season is treated as already passed, a stop date as still to come.

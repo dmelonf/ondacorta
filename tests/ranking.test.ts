@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReceptionEstimate } from '../src/propagation/reception';
 import { listingFlags } from '../src/ranking/certainty';
 import { frequencyTimeline, hasLanguageChange } from '../src/ranking/languages';
-import { activeTransmissions, groupProgrammes, rankScore, switchingProgramme, toRanked } from '../src/ranking/rank';
+import { activeTransmissions, groupProgrammes, rankScore, standbyTransmissions, switchingProgramme, toRanked } from '../src/ranking/rank';
 import { dataset, entry } from './fixtures/dataset';
 
 const at = (iso: string) => new Date(iso);
@@ -204,6 +204,66 @@ describe('grouping and ranking', () => {
   it('puts transmissions without an estimate (unknown site) last', () => {
     expect(programmes.at(-1)!.best.entryId).toBe(5);
     expect(rankScore(programmes.at(-1)!.best)).toBeLessThan(-1e6);
+  });
+});
+
+describe('alternative frequencies (EiBi day code "alt")', () => {
+  const d = dataset([
+    // Station 0 in Spanish, 1200-1300, on 15460 kHz; its alternatives at that hour:
+    entry({ id: 0, khz: 15460, startMin: 720, endMin: 780 }),
+    entry({ id: 1, khz: 17700, startMin: 720, endMin: 780, days: 'alt', siteId: 1 }),
+    entry({ id: 2, khz: 17800, startMin: 720, endMin: 780, days: 'alt' }),
+    // The frequency the programme already uses, listed again as alternative.
+    entry({ id: 3, khz: 15460, startMin: 720, endMin: 780, days: 'alt', siteId: 1 }),
+    // Another language of the same station, which has no programme now.
+    entry({ id: 4, khz: 9700, startMin: 720, endMin: 780, days: 'alt', languages: ['E'] }),
+    // Another hour.
+    entry({ id: 5, khz: 9800, startMin: 840, endMin: 900, days: 'alt' }),
+    // Unknown site: hidden by default, like a broadcast.
+    entry({ id: 6, khz: 21500, startMin: 720, endMin: 780, days: 'alt', siteId: -1 }),
+    // Outside its validity dates.
+    entry({ id: 7, khz: 11800, startMin: 720, endMin: 780, days: 'alt', validTo: '2026-12-10' }),
+  ]);
+  const t = at('2026-12-18T12:30:00Z');
+  const snr: Record<number, number> = { 0: 10, 1: 30, 2: 20, 3: 40 };
+  const rank = (includeUncertain: boolean) => {
+    const opts = { time: t, includeOther: false, includeUncertain };
+    const ranked = activeTransmissions(d, opts).map((a) => toRanked(a, snr[a.entry.id] === undefined ? null : est(snr[a.entry.id])));
+    const spares = standbyTransmissions(d, opts).map((a) => toRanked(a, snr[a.entry.id] === undefined ? null : est(snr[a.entry.id])));
+    return groupProgrammes(ranked, d, spares);
+  };
+
+  it('are never on air, listed or ranked', () => {
+    expect(activeTransmissions(d, { time: t, includeOther: false, includeUncertain: true }).map((a) => a.entry.id)).toEqual([0]);
+    expect(rank(true).map((p) => p.best.entryId)).toEqual([0]);
+  });
+
+  it('are found during their slot, on any day within their validity dates', () => {
+    const ids = (iso: string) => standbyTransmissions(d, { time: at(iso), includeOther: false }).map((a) => a.entry.id);
+    expect(ids('2026-12-18T12:30:00Z')).toEqual([1, 2, 3, 4]);
+    expect(ids('2026-12-19T12:30:00Z')).toEqual([1, 2, 3, 4]);
+    expect(ids('2026-12-08T12:30:00Z')).toEqual([1, 2, 3, 4, 7]);
+    expect(ids('2026-12-18T14:30:00Z')).toEqual([5]);
+    expect(ids('2026-12-18T13:00:00Z')).toEqual([]);
+  });
+
+  it('join the programme of the same station and languages, best first, apart from its frequencies', () => {
+    const [p] = rank(false);
+    expect(p.alternatives).toEqual([]);
+    expect(p.standby.map((s) => s.khz)).toEqual([17700, 17800]);
+    expect(p.standby[0].next).toBeNull();
+    expect(new Date(p.standby[0].endUtc!).toISOString()).toBe('2026-12-18T13:00:00.000Z');
+  });
+
+  it('follow the uncertain-listings switch', () => {
+    const [p] = rank(true);
+    expect(p.standby.map((s) => s.khz)).toEqual([17700, 17800, 21500]);
+    expect(p.standby[2].locationKnown).toBe(false);
+  });
+
+  it('are dropped when no programme of their station and languages is on air', () => {
+    const spare = standbyTransmissions(d, { time: at('2026-12-18T14:30:00Z'), includeOther: false }).map((a) => toRanked(a, null));
+    expect(groupProgrammes([], d, spare)).toEqual([]);
   });
 });
 
