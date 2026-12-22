@@ -464,7 +464,8 @@ and Kouhu, for which no credible current figure was found.
 Wednesday to Saturday, where EiBi lists 9340 kHz on Wednesday and Thursday, and has no 7620 kHz
 from Tashkent, which EiBi lists. Radio Romania International frequencies that recent logs do not
 confirm stay as EiBi lists them until there is evidence that they ended.
-Aoki's (NDXC) schedule was compared but is not merged: 89 % of its powers copy HFCC.
+Aoki's (NDXC) schedule was compared but is not merged: in 89 % of its records, power and azimuth
+coincide with HFCC's.
 
 ## Documented suspensions (transmitters out of service)
 
