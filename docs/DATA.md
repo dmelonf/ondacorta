@@ -529,7 +529,9 @@ The suspensions (checked 22 December 2026):
 | Radio Northern Star, Bergen, 5895 kHz | January 2026; December 2025 (EiBi's last log) | EiBi B26: daily, 0559–2305 (0459–2205 from late March) | The operator, 29 Oct 2026, via the British DX Club's "Europe on Shortwave" (updated 21 Dec 2026): transmitter damaged in January, a replacement acquired, return "soon". No report of its return found. The HFCC registers 5895 kHz for the whole season, through the outage, so a registration is no sign of a return (`watchHfcc: false`) |
 | LRA36 Radio Nacional Arcángel San Gabriel, Base Esperanza (Antarctica), 15476 kHz USB, Spanish | July 2024; June 2024 | 1 May–17 Jul 2024: Tu 1300–1500, Th 1800–2000, Fr 1200–1500, Sa 1800–2100 UTC (the operator's announcement of 28 May 2024, and EiBi A24) | Radio Nacional (A. Korol): out of service, July 2024 (El Radioescucha); an unrepairable fault in Antarctica, the Collins HF-80 under repair in Pacheco, May 2025 (Hard-Core-DX). British DX Club, 21 Dec 2026: "not reported since June 2024". Not in EiBi since B24; no HFCC registration in B26 |
 
-LRA36 has no power and no antenna in the data. No source gives the power of the transmitter that
+The app shows LRA36 as "LRA36 Radio Nacional Arcángel San Gabriel (Antártida Argentina)". EiBi
+files it under Antarctica (ATA), so without the suffix a search for "Argentina" would not find
+it. LRA36 has no power and no antenna in the data. No source gives the power of the transmitter that
 would return: 10 kW belongs to the transmitter dismantled in 2022/23, or to a donated one never
 confirmed in service. The rhombic antenna described by Marambio.aq has no dimensions and was
 being replaced in 2024. [docs/reports/lra36-b26.md](reports/lra36-b26.md) has the full study,

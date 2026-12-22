@@ -124,20 +124,22 @@ describe('station search', () => {
     expect(rows.length).toBe(lra.lastSchedule.slots.length);
     expect(rows.every((r) => r.status === 'suspended' && r.next === null)).toBe(true);
     expect(upcomingSlots(rows, 3)).toEqual([]);
+    // Its name says where it is: Argentina's Antarctic sector (EiBi files it under Antarctica).
+    expect(searchStations(data, 'argentina', ALL).some((x) => x.group.suspended === lra)).toBe(true);
   });
 
   it('lists stations found by name or country first, those on the air first, then by name', () => {
     expect(searchStations(data, 'radio', ALL).map((x) => x.group.name)).toEqual([
       'Radio Dos',
       'Radio Uno',
-      'LRA36 Radio Nacional Arcángel San Gabriel', // out of service: last
+      'LRA36 Radio Nacional Arcángel San Gabriel (Antártida Argentina)', // out of service: last
     ]);
     // "an": Rumania (Radio Dos's country) and "San Gabriel" (LRA36, out of service) by name or
     // country; Radio Uno only by a language (Castellano).
     const m = searchStations(data, 'an', ALL);
     expect(m.map((x) => [x.group.name, x.byName, x.active])).toEqual([
       ['Radio Dos', true, true],
-      ['LRA36 Radio Nacional Arcángel San Gabriel', true, false],
+      ['LRA36 Radio Nacional Arcángel San Gabriel (Antártida Argentina)', true, false],
       ['Radio Uno', false, true],
     ]);
   });

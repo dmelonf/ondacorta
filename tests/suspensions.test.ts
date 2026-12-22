@@ -82,6 +82,7 @@ describe('documented suspensions: what the app shows', () => {
     const d = data([other]);
     const [lra] = suspendedStations(d);
     expect(lra.id).toBe('lra36-15476');
+    expect(lra.displayName).toBe('LRA36 Radio Nacional Arcángel San Gabriel (Antártida Argentina)');
     expect(lra.khz).toEqual([15476]);
     expect(lra.mode).toBe('USB');
     expect(lra.languages).toEqual(['S']);

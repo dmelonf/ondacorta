@@ -107,7 +107,7 @@ export const SUSPENDED_STATIONS: readonly SuspendedStation[] = [
   {
     id: 'lra36-15476',
     name: 'LRA36 RN Arcangel',
-    displayName: 'LRA36 Radio Nacional Arcángel San Gabriel',
+    displayName: 'LRA36 Radio Nacional Arcángel San Gabriel (Antártida Argentina)',
     station: /LRA ?36|Arc[aá]ngel San Gabriel/i,
     country: 'ATA',
     site: { country: 'ATA', code: 'e', name: 'Base Esperanza', lat: -63.4, lon: -57 },
