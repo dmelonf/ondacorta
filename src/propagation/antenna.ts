@@ -13,8 +13,10 @@
  *    representative point of the area, or the compass direction for codes such as "NE");
  *  - models international broadcasts with a generic curtain-array pattern and domestic or global
  *    services with a low-gain non-directional antenna;
- *  - when the power is unknown, uses the powers the schedule documents for the same broadcaster
- *    at the same site, else assumes a nominal power by service type.
+ *  - when the schedule gives no power or antenna, uses the facts documented for the transmitter by a
+ *    cited source (a regulator, the operator, or a third party: src/data/transmitter-facts.ts);
+ *  - when the power is still unknown, uses the powers the schedule documents for the same
+ *    broadcaster at the same site, else assumes a nominal power by service type.
  *
  * Every assumption is labelled in the results so the interface can say so. Reception outside the
  * main beam is never excluded: in the generic pattern, side and back radiation are modelled with
@@ -26,7 +28,8 @@ import { bearingDiff, distanceKm, initialBearing, type LatLon } from '../geo/geo
 import { ITU_TO_ISO } from '../data/codes/countries';
 import countryCenters from '../data/codes/country-centers.json';
 import { sitePowersForStation, type SitePower } from '../data/site-power';
-import { antennaPatternForCode } from '../data/codes/antenna-codes';
+import { antennaPatternForCode, type AntennaPattern } from '../data/codes/antenna-codes';
+import type { PowerFact } from '../data/transmitter-facts';
 import { txPattern, type PatternSpec } from './tx-gain';
 import { TX_MODEL_PIECES } from './model-pieces';
 
@@ -56,6 +59,12 @@ export interface AntennaModel {
   pattern?: PatternSpec & { freqMHz: number };
   /** Elevation of maximum radiation (deg), with a documented pattern. */
   maxElevationDeg?: number;
+  /**
+   * Beam azimuths that sources give and that disagree (generic pattern only; azimuthDeg is then
+   * absent). Each is taken as equally likely: the gain towards a bearing is the average over them
+   * (in power), and their spread its uncertainty (antennaGainToward, antennaGainSigmaDb).
+   */
+  azimuthCandidatesDeg?: number[];
 }
 
 export const DIRECTIONAL_GAIN_DBI = 17;
@@ -127,6 +136,23 @@ export function targetPoint(code: string): LatLon | null {
   return c ? { lat: c[0], lon: c[1] } : null;
 }
 
+/**
+ * Direction of a beam aimed at a target code, at any distance: a compass direction ("NE"), or the
+ * bearing to the area's or country's representative point. Null for a global or domestic target,
+ * or an unknown code. inferAntenna treats near targets as non-directional services; this is for
+ * antennas a source says are directional.
+ */
+export function targetBearing(
+  tx: LatLon,
+  target: string,
+  txCountry?: string,
+): { azimuthDeg: number; basis: 'compass' | 'target-area' } | null {
+  if (COMPASS[target] !== undefined) return { azimuthDeg: COMPASS[target], basis: 'compass' };
+  if (!target || target === 'Glo' || target === txCountry) return null;
+  const p = targetPoint(target);
+  return p ? { azimuthDeg: initialBearing(tx, p), basis: 'target-area' } : null;
+}
+
 export interface TransmissionContext {
   tx: LatLon;
   /** Host country of the transmitter (ITU code). */
@@ -165,6 +191,17 @@ export interface TransmissionContext {
    */
   operatorPowersKw?: readonly number[];
   operatorPowerSource?: string;
+  /**
+   * The transmission's power according to a cited fact (src/data/transmitter-facts.ts), used when
+   * the schedule gives none; `id` names the fact.
+   */
+  citedPower?: PowerFact & { id: string };
+  /** Whether the antenna has a beam, when a cited fact says so and the schedule names no antenna. */
+  antennaClass?: AntennaPattern;
+  /** Where azimuthDeg comes from, when it is not the schedule (default 'source'). */
+  azimuthBasis?: AntennaModel['basis'];
+  /** Beam azimuths of a cited fact whose sources disagree (two or more; azimuthDeg is then absent). */
+  azimuthCandidatesDeg?: readonly number[];
 }
 
 export function inferAntenna(ctx: TransmissionContext): AntennaModel {
@@ -178,6 +215,7 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
   });
   const omni: AntennaModel = { kind: 'omni', gainDbi: OMNI_GAIN_DBI, basis: 'none' };
   const hasAzimuth = ctx.azimuthDeg !== undefined && ctx.azimuthDeg >= 0;
+  const azimuthBasis = ctx.azimuthBasis ?? 'source';
   const designation = ctx.antennaDesignation ? { designation: ctx.antennaDesignation } : {};
 
   // The documented antenna's own pattern, pointed at azimuthDeg (or averaged over azimuth), when
@@ -198,16 +236,24 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
     return { ...rest, gainDbi: p.maxGainDbi, maxElevationDeg: p.maxElevationDeg, pattern: { ...spec, freqMHz: ctx.freqMHz } };
   };
 
-  // An antenna documented by the source: its type says whether the beam has a direction.
-  const pattern = ctx.antennaCode !== undefined ? antennaPatternForCode(ctx.antennaCode) : null;
+  // An antenna documented by the source: its type says whether the beam has a direction. Without
+  // an antenna code, a cited fact may say so (antennaClass).
+  const pattern = ctx.antennaCode !== undefined ? antennaPatternForCode(ctx.antennaCode) : (ctx.antennaClass ?? null);
   if (pattern === 'non-directional') return documented({ ...omni, ...designation });
+  // Azimuths that the sources dispute: the generic beam, averaged over them (antennaGainToward).
+  const candidates = ctx.azimuthCandidatesDeg;
+  if (pattern !== null && candidates && candidates.length > 1) {
+    const { azimuthDeg: _az, ...beam } = directional(candidates[0], azimuthBasis);
+    const both = pattern === 'bidirectional' ? { gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true } : {};
+    return { ...beam, ...both, azimuthCandidatesDeg: [...candidates] };
+  }
   if (pattern === 'bidirectional' && hasAzimuth)
     return documented(
-      { ...directional(ctx.azimuthDeg!, 'source'), gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true, ...designation },
+      { ...directional(ctx.azimuthDeg!, azimuthBasis), gainDbi: BIDIRECTIONAL_GAIN_DBI, bidirectional: true, ...designation },
       ctx.azimuthDeg,
     );
   if (pattern === 'directional' && hasAzimuth)
-    return documented({ ...directional(ctx.azimuthDeg!, 'source'), ...designation }, ctx.azimuthDeg, ctx.antennaSlewDeg);
+    return documented({ ...directional(ctx.azimuthDeg!, azimuthBasis), ...designation }, ctx.azimuthDeg, ctx.antennaSlewDeg);
   // A directional antenna whose source gives no azimuth: the beam direction is inferred as for an
   // undocumented one, and its own pattern is pointed there; when no direction can be inferred,
   // its pattern is averaged over azimuth (every orientation equally likely).
@@ -219,7 +265,7 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
       : documented({ ...m, ...designation });
   };
 
-  if (hasAzimuth) return pointed(directional(ctx.azimuthDeg!, 'source'));
+  if (hasAzimuth) return pointed(directional(ctx.azimuthDeg!, azimuthBasis));
   const t = ctx.target;
   if (COMPASS[t] !== undefined) return pointed(directional(COMPASS[t], 'compass'));
   if (!t || t === 'Glo' || t === ctx.txCountry || t === ctx.homeCountry) return pointed(omni);
@@ -255,6 +301,10 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
     const p = txPattern(a.pattern, a.pattern.freqMHz);
     if (p) return p.gainDbi(bearingDeg, p.maxElevationDeg);
   }
+  if (a.azimuthCandidatesDeg?.length) {
+    const gains = candidateGains(a, bearingDeg);
+    return 10 * Math.log10(gains.reduce((sum, g) => sum + 10 ** (g / 10), 0) / gains.length);
+  }
   if (a.kind === 'omni' || a.azimuthDeg === undefined) return a.gainDbi;
   const off = a.bidirectional
     ? Math.min(bearingDiff(bearingDeg, a.azimuthDeg), bearingDiff(bearingDeg, a.azimuthDeg + 180))
@@ -264,6 +314,25 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
   return a.gainDbi + rel;
 }
 
+/** Gains (dBi) towards a bearing with the beam at each candidate azimuth. */
+function candidateGains(a: AntennaModel, bearingDeg: number): number[] {
+  const { azimuthCandidatesDeg: list = [], ...beam } = a;
+  return list.map((azimuthDeg) => antennaGainToward({ ...beam, azimuthDeg }, bearingDeg));
+}
+
+/**
+ * Uncertainty (dB) of the generic pattern's gain towards a bearing: the spread (standard
+ * deviation in dB) of the gains for the candidate azimuths when sources dispute the azimuth, as
+ * for a documented antenna of unknown orientation (tx-gain.ts); 0 otherwise. A documented
+ * pattern's uncertainty comes from VOACAP's evaluation instead (voacapTxGain).
+ */
+export function antennaGainSigmaDb(a: AntennaModel, bearingDeg: number): number {
+  if (a.pattern || !a.azimuthCandidatesDeg || a.azimuthCandidatesDeg.length < 2) return 0;
+  const gains = candidateGains(a, bearingDeg);
+  const mean = gains.reduce((sum, g) => sum + g, 0) / gains.length;
+  return Math.sqrt(gains.reduce((sum, g) => sum + (g - mean) ** 2, 0) / gains.length);
+}
+
 /**
  * Where the power comes from:
  *  - 'schedule': the schedule gives the power of this transmission;
@@ -271,23 +340,34 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
  *    (of this broadcaster's transmitters, when the name ties a power to a broadcaster);
  *  - 'same-broadcaster-site': inferred from the powers the schedule gives for other transmissions
  *    of the same broadcaster from the same site (see siblingPowerIndex);
+ *  - 'cited': a cited fact about this transmitter gives it (src/data/transmitter-facts.ts), documented
+ *    by a regulator or the operator, or estimated from weaker evidence;
  *  - 'operator': the site's operator documents the power levels its transmitters run at, and the
  *    transmission has no documented power of its own;
  *  - 'class-prior': nothing documents it; a typical range for the kind of service is assumed.
  */
-export type PowerSource = 'schedule' | 'site-name' | 'same-broadcaster-site' | 'operator' | 'class-prior';
+export type PowerSource = 'schedule' | 'cited' | 'site-name' | 'same-broadcaster-site' | 'operator' | 'class-prior';
 
 export interface PowerAssumption {
   /** Power used for the median estimate (kW): documented, the middle of a documented range, or the median of an assumed range. */
   kw: number;
-  /** True when no source gives the power of this transmission as a single value. */
+  /**
+   * True when no source gives the power of this transmission as a single value, or when the
+   * value is only estimated (a cited fact without a regulator or operator behind it).
+   */
   assumed: boolean;
-  /** Uncertainty of the power (dB, one standard deviation); 0 when a single value is documented. */
+  /**
+   * Uncertainty of the power (dB, one standard deviation); 0 when a schedule documents a single
+   * value. A cited fact gives its own (e.g. for a licence's maximum, which the station may not use).
+   */
   sigmaDb: number;
   source: PowerSource;
-  /** The documented values behind `kw` (kW), for 'schedule', 'site-name' and 'same-broadcaster-site'. */
+  /**
+   * The documented values behind `kw` (kW), for 'schedule', 'site-name', 'same-broadcaster-site',
+   * 'operator' and documented 'cited' powers (the range of the power in use, when there is one).
+   */
   documentedKw?: number[];
-  /** For 'schedule' and 'operator': the id of the source that gives the power (e.g. "hfcc"), when known. */
+  /** For 'schedule' and 'operator': the id of the source that gives the power (e.g. "hfcc"); for 'cited', the fact's id. */
   documentedBy?: string;
   /** For 'site-name': the broadcasters the site name ties these values to, when it does. */
   documentedFor?: string[];
@@ -313,6 +393,20 @@ export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): Power
       documentedKw: [ctx.powerKw],
       ...(ctx.technicalSource ? { documentedBy: ctx.technicalSource } : {}),
     };
+  // A cited fact about this transmitter (transmitter-facts.ts). It never replaces the schedule's own
+  // value, above. Its uncertainty is the fact's: an estimated power is shown as assumed.
+  const cited = ctx.citedPower;
+  if (cited && cited.kw > 0) {
+    const documented = cited.basis === 'documented';
+    return {
+      kw: cited.kw,
+      assumed: !documented || cited.rangeKw !== undefined,
+      sigmaDb: cited.sigmaDb,
+      source: 'cited',
+      ...(documented ? { documentedKw: cited.rangeKw ? [...cited.rangeKw] : [cited.kw] } : {}),
+      documentedBy: cited.id,
+    };
+  }
   // The levels at which the site's operator says its transmitters run, for a transmission whose own
   // power nobody documents. That a transmitter can run at a lower level says nothing about how
   // often it does, so they never replace a transmission's documented power (above). Several

@@ -92,6 +92,15 @@ Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md
        B26 schedule with HFCC parameters (16 cases: Heidelberg and Mar del Plata, every 3 hours,
        20 December 2026), 3 of 1,776 listed programmes moved by more than 1 dB and 2 dropped a
        level, both in Mar del Plata.
+   - **Corrected schedule entries** (`src/data/schedule-corrections.ts`). An entry's days are
+     replaced only when a regulator or the operator shows EiBi's to be wrong, and only while
+     EiBi still gives the replaced value for that station, site and frequency. If EiBi changes
+     the entry, the correction stops applying and the update log warns that it can be removed.
+     Each correction applied is listed in `meta.json` (`schedule.scheduleCorrections`). In B26
+     there is one:
+     - **Radio Ambience (`FIN`, code `lp`), 6095 kHz: daily → Saturdays and Sundays.** Its
+       licence in Traficom's register of radio licences (BC2019529, checked 22 December 2026)
+       allows 30 W "weekends only".
    - **Categories** (`src/data/classify.ts`): broadcast, digital (DRM), utility, time signal,
      numbers, jammer, pirate.
      - Rules combine EiBi's own markers (language codes `-CW`, `-TY`, `-TS`, `-HF`, `-EC`)
@@ -376,6 +385,70 @@ Radio Prague's French 2300 UTC (5850 kHz, 2023), both in WRMI's current tables.
   table, whose system the grid shows then. Left as EiBi lists it.
 - Radio Prague, 7780 kHz 0100–0130 (EiBi: French) and 9455 kHz 0100–0200: WRMI's grid names
   Radio Prague in English, or nothing, there. Not confirmed, not changed.
+
+## Facts about individual transmitters (cited sources)
+
+For some transmitters that HFCC does not cover, a regulator or the operator documents the power
+or the antenna, and for a few large broadcasters credible third-party reports do. Each such fact
+is written by hand in two files, under the same id: `src/data/transmitter-facts.ts` holds what
+the model uses, and `src/data/transmitter-evidence.ts` the evidence (kept out of the app, whose
+bundle needs only the values). A test checks that the two agree. Terms:
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "Facts about individual transmitters".
+
+- **Scope.** A fact names an EiBi site (country and code, only exact sites), a station-name
+  pattern and optionally frequencies. It applies only to the entries that match all three, and
+  only to what the schedule leaves open: a power only where the entry has no power (from HFCC or
+  WRMI), an antenna only where it has no antenna code and no azimuth. HFCC's values always win.
+- **What is recorded.** In the evidence, for each power value: the figure, what it is
+  (`operating`, the power in use; `nominal`, the transmitter's rating; `authorised-maximum`, a
+  licence's ceiling), which source gives it, and the reasoning. In the fact, the value the model
+  uses and its uncertainty in dB. The value used must be one a source gives, or the middle (in
+  dB) of a documented range. A
+  fact is **documented** when a regulator or the operator gives it for these transmissions, and
+  **estimated** otherwise; estimated powers are shown as assumptions ("no informada (el cálculo
+  supone …)"). Every source has its URL, its date and the words that support the fact.
+- **Reversible.** Each fact can be deleted on its own (with its evidence), and `TX_MODEL_PIECES.citedFacts` switches
+  them all off. The updater warns when a fact matches no entry
+  (`transmitter fact … matches no entry`), e.g. after EiBi drops or renames a station.
+- **Possibly inactive stations.** A fact can say that a station may be off the air
+  (`possiblyInactive`): its entries are then "Sin confirmar", hidden by default and explained in
+  the details sheet.
+
+The facts in B26 (checked 22 December 2026):
+
+| Station, frequency | Value used | Kind, basis | Sources |
+|---|---|---|---|
+| HCJB, Pichincha, 6050 kHz (12 entries) | 1 kW ±5 dB, non-directional | operating, estimated | HCJB's 2024 report and Reach Beyond (2017): 6050 kHz is HCJB's regional service for Ecuador; 1 kW only from Wikipedia; the antenna ("double dipole") is undocumented, so no pattern |
+| Rádio Nacional da Amazônia, Brasília, 11780 kHz | 100 kW ±2 dB; beam 312° | operating, documented | EBC's technical director (2024): 100 kW, the transmitters' rating being 250 kW; EBC's engineering manager (2025): 312°, and 50 kW for a time in late 2025 |
+| Rádio Nacional da Amazônia, Brasília, 6180 kHz | 100 kW ±2 dB; beam 239° **or** 344° | operating, documented; azimuth disputed | EBC (2025): normally 239°, 312° temporarily during COP30 (not used); a listener's list (2026): 344° |
+| Voz Missionária, Camboriú, 11750 kHz | 7 kW ±2 dB (10 kW day, 5 kW night); CH1/1/0.4 at 20°, bidirectional | operating, documented | operator (2020); Brazil's MCom broadcasting register (SRD, extract of 28 August 2026: dipole 12.76 m at 10.21 m, 20°, 7.2 dBi) |
+| Voz Missionária, Camboriú, 5940 kHz | 7 kW ±2 dB, non-directional | power documented, antenna estimated | operator (2020) |
+| HJDH La Voz de tu Conciencia, Puerto Lleras, 5910 and 6010 kHz | 5 kW ±4 dB | authorised maximum, documented | MinTIC's broadcasting plan |
+| Radio Educación (XEPPM), Mexico City, 6185 kHz | 1 kW ±3 dB | authorised maximum, documented | IFT resolution P/IFT/140716/398 (2016) |
+| RealMix, 6005 kHz | 0.5 kW ±2 dB, non-directional | authorised maximum and operating, documented | Traficom licence BC2019584; the operator (2026) |
+| Radio Ambience, 6095 kHz | 0.03 kW ±3 dB, non-directional | authorised maximum, documented | Traficom licence BC2019529 (also the days, see "Corrected schedule entries") |
+| Radio Blacksmith Knoll, 6120 kHz | 0.1 kW ±2 dB, non-directional | authorised maximum and operating, documented | Traficom licence BC2019649; the operator |
+| Bible Voice, Tashkent, 7590 / 9340 kHz | 100 / 200 kW | operating, documented | the operator's schedule (3 December 2026) |
+| CFRX, Toronto, 6070 kHz | 1 kW ±3 dB | operating, estimated | Engineering Radio (2011), citing the Ontario DX Association |
+| Radio Tarma, 4775 kHz | 1 kW ±3 dB | nominal, estimated | a listener's visit (2018, published 2019): a new 1 kW transmitter replacing a 500 W one |
+| Rádio Inconfidência, Belo Horizonte, 6010 and 15190 kHz | 5 kW ±4 dB | operating, estimated | a forum post (2025): both at 5 kW |
+| Voice of Korea, Kujang (141 entries) | 200 kW ±5 dB | nominal, estimated | Wikipedia and a DX blog (2026) give 200 kW, without source; ITU monitoring at Ócsa (summaries 391, 392) implies about 190 kW (37–1,300 kW across three in-beam measurements) |
+| Radio Taiwan International, Tamsui and Paochung (46 entries) | 300 kW ±3 dB; directional, aimed at the target area | nominal, estimated | Radio World (2013): ten 300 kW transmitters and twelve rigid-dipole (curtain) antennas for the two sites; no azimuths published |
+| Roll FM, 7400 kHz | 15 W ±6 dB; **Sin confirmar** | operating, estimated | no shortwave licence in Traficom's register; BDXC (December 2026) |
+| Radio Northern Star, 5895 kHz | 50 W ±6 dB; **Sin confirmar** | nominal (old transmitter), estimated | the operator (October 2026, via BDXC): transmitter damaged in January, return "soon"; no logs of its return found |
+
+**Considered and not used.** Third-party powers that were older than ten years, could not be
+traced to a page we could check, or did not differ from the class prior: Radio Mali (50 kW,
+Radio World 2019, link not verified), Ethiopia (100 kW) and ELWA (1 kW, AWR Wavescan 2018),
+Myanmar (50 kW, 2002), VOV Son Tay (100 kW, equal to the prior), Radio Mosoj Chaski (8–10 kW,
+about the prior), Radio Huanta 2000 (a forum mention only), and Sound of Hope, Radio Habana Cuba
+and Kouhu, for which no credible current figure was found.
+
+**Discrepancies not changed.** Bible Voice's own schedule puts its CHINA 2 programme on 9335 kHz
+Wednesday to Saturday, where EiBi lists 9340 kHz on Wednesday and Thursday, and has no 7620 kHz
+from Tashkent, which EiBi lists. Radio Romania International frequencies that recent logs do not
+confirm stay as EiBi lists them until there is evidence that they ended.
+Aoki's (NDXC) schedule was compared but is not merged: 89 % of its powers copy HFCC.
 
 ## Space weather (NOAA SWPC)
 

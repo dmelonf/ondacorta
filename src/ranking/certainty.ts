@@ -7,7 +7,8 @@
  *  - Is it on air? EiBi marks some transmissions as irregular ("irr", "tent", "test"), and notes
  *    the month a transmission was last confirmed by a listener. Listings without a confirmation
  *    for a long time are often stations that have closed, unless the operator's own current
- *    schedule lists them (OPERATOR_SCHEDULES).
+ *    schedule lists them (OPERATOR_SCHEDULES). A cited source may also say that a station is off
+ *    the air or unlicensed (src/data/transmitter-facts.ts, `possiblyInactive`).
  *  - Where is the transmitter? Without its location there is no propagation path to compute.
  *
  * Listings that fail either test are hidden by default and shown on request, with a label. They
@@ -23,6 +24,7 @@
  *    operator plausibly runs (MAX_ALL_DAY_FREQUENCIES). Those unconfirmed entries look like
  *    registered frequencies rather than broadcasts and are treated as unconfirmed.
  */
+import { factsByEntry } from '../data/transmitter-facts';
 import type { ScheduleData, ScheduleEntry, TransmitterSite } from '../data/types';
 import type { DaySpec } from '../schedule/days';
 import { cachedDaySpec } from '../schedule/occurrence';
@@ -82,6 +84,7 @@ export function onAirStatus(e: ScheduleEntry, now: Date, flags?: ListingFlags): 
   if (cachedDaySpec(e.days).kind === 'irregular') return 'irregular';
   if (e.lastHeard && monthsSince(e.lastHeard, now) > UNCONFIRMED_AFTER_MONTHS && !operatorListed(e)) return 'unconfirmed';
   if (flags?.registrations.has(e.id)) return 'unconfirmed';
+  if (flags?.reportedInactive.has(e.id)) return 'unconfirmed';
   if (flags?.conflicts.has(e.id)) return 'conflict';
   return 'scheduled';
 }
@@ -96,6 +99,8 @@ export interface ListingFlags {
   conflicts: Map<number, number[]>;
   /** Entries that look like registered frequencies rather than broadcasts. */
   registrations: Set<number>;
+  /** Entry id → why a cited source suggests it is not on the air (Spanish; transmitter-facts.ts). */
+  reportedInactive: Map<number, string>;
 }
 
 const flagCache = new WeakMap<ScheduleData, ListingFlags>();
@@ -104,7 +109,8 @@ const flagCache = new WeakMap<ScheduleData, ListingFlags>();
 export function listingFlags(data: ScheduleData): ListingFlags {
   const cached = flagCache.get(data);
   if (cached) return cached;
-  const flags: ListingFlags = { conflicts: new Map(), registrations: new Set() };
+  const flags: ListingFlags = { conflicts: new Map(), registrations: new Set(), reportedInactive: new Map() };
+  for (const [id, fact] of factsByEntry(data)) if (fact.possiblyInactive) flags.reportedInactive.set(id, fact.possiblyInactive);
 
   // Same carrier: exact site and frequency.
   const byCarrier = new Map<string, ScheduleEntry[]>();

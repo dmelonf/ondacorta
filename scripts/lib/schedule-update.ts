@@ -19,6 +19,8 @@ import { buildFromEibi, type BuildStats } from '../../src/data/build';
 import { enrichFromHfcc, type HfccMatchStats } from '../../src/data/hfcc-match';
 import { parseHfccAntennas, parseHfccSchedule, parseHfccSites } from '../../src/data/sources/hfcc';
 import type { DataMeta } from '../../src/data/meta';
+import { applyScheduleCorrections, type AppliedScheduleCorrection } from '../../src/data/schedule-corrections';
+import { TRANSMITTER_FACTS, factForEntry } from '../../src/data/transmitter-facts';
 import type { AppliedSiteCorrection } from '../../src/data/site-corrections';
 import { nextSeason, seasonByCode, seasonForDate, type Season } from '../../src/data/season';
 import { parseEibiCsv, parseEibiReadme } from '../../src/data/sources/eibi';
@@ -359,6 +361,17 @@ export function retainHfccParameters(
   return { entries, retrievedAt: source.retrievedAt };
 }
 
+/**
+ * Facts about transmitters (src/data/transmitter-facts.ts) are applied when the app runs, by
+ * station name, EiBi site and frequency. One that matches no entry any more (EiBi renamed the
+ * station or the site, or dropped the frequency) is reported, so that it can be updated or removed.
+ */
+export function unmatchedFacts(data: ScheduleData): string[] {
+  return TRANSMITTER_FACTS.filter((f) => !data.entries.some((e) => factForEntry(data, e, [f]))).map(
+    (f) => `transmitter fact ${f.id} matches no entry (check src/data/transmitter-facts.ts)`,
+  );
+}
+
 export function validateAndBuild(
   files: SeasonFiles,
   season: Season,
@@ -369,6 +382,8 @@ export function validateAndBuild(
   data: ScheduleData;
   stats: BuildStats;
   siteCorrections: AppliedSiteCorrection[];
+  /** Corrections of EiBi entries applied (src/data/schedule-corrections.ts). */
+  scheduleCorrections: AppliedScheduleCorrection[];
   warnings: string[];
   /** EiBi's whole table of language codes (data.languages keeps only those in use). */
   languages: Record<string, LanguageInfo>;
@@ -390,7 +405,15 @@ export function validateAndBuild(
     sources: [{ ...EIBI_SOURCE, version: season.code, retrievedAt }],
   });
   if (data.entries.length === 0) throw new Error('no usable entries');
-  return { data, stats, siteCorrections, warnings: [...warnings, ...parsed.warnings], languages: readme.languages };
+  const corrected = applyScheduleCorrections(data);
+  return {
+    data,
+    stats,
+    siteCorrections,
+    scheduleCorrections: corrected.applied,
+    warnings: [...warnings, ...corrected.warnings, ...parsed.warnings],
+    languages: readme.languages,
+  };
 }
 
 export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<ScheduleUpdateResult> {
@@ -399,7 +422,7 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
   for (const season of candidateSeasons(opts.now, opts.forcedSeason)) {
     try {
       const files = await opts.load(season);
-      const { data, stats, siteCorrections, warnings, languages } = validateAndBuild(
+      const { data, stats, siteCorrections, scheduleCorrections, warnings, languages } = validateAndBuild(
         files,
         season,
         retrievedAt,
@@ -428,6 +451,7 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
         }
       }
       if (wrmi?.extract && wrmi.stats) wrmi.azimuths = addWrmiAzimuths(data, wrmi.extract, warnings);
+      warnings.push(...unmatchedFacts(data));
       return {
         data,
         stats,
@@ -447,6 +471,7 @@ export async function updateSchedule(opts: ScheduleUpdateOptions): Promise<Sched
             sources: data.sources.map((s) => s.id),
             entries: data.entries.length,
             ...(siteCorrections.length ? { siteCorrections } : {}),
+            ...(scheduleCorrections.length ? { scheduleCorrections } : {}),
             ...(hfccMeta ? { hfcc: hfccMeta } : {}),
             ...(wrmi ? { wrmi: wrmiMeta(wrmi, retrievedAt, opts.meta) } : {}),
           },

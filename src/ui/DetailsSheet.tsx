@@ -283,7 +283,8 @@ export function DetailsSheet({
           <dt>{D.power}</dt>
           <dd>
             {assumptions
-              ? assumptions.power.source === 'operator' && assumptions.power.documentedKw?.length === 2
+              ? (assumptions.power.source === 'operator' || assumptions.power.source === 'cited') &&
+                assumptions.power.documentedKw?.length === 2
                 ? D.powerRange(
                     formatInt(assumptions.power.documentedKw[0]),
                     formatInt(assumptions.power.documentedKw[1]),
@@ -363,8 +364,16 @@ export function DetailsSheet({
                 <dt>{D.antenna}</dt>
                 <dd>
                   {assumptions?.antenna.kind === 'directional'
-                    ? `Direccional, ${formatInt(assumptions.antenna.gainDbi)} dBi, rumbo ${formatInt(assumptions.antenna.azimuthDeg ?? 0)}° (${
-                        assumptions.antenna.basis === 'source' ? 'dato de la fuente' : 'deducido de la zona de destino'
+                    ? `Direccional, ${formatInt(assumptions.antenna.gainDbi)} dBi, rumbo ${
+                        assumptions.antenna.azimuthCandidatesDeg
+                          ? assumptions.antenna.azimuthCandidatesDeg.map(formatInt).join('° o ')
+                          : formatInt(assumptions.antenna.azimuthDeg ?? 0)
+                      }° (${
+                        assumptions.antenna.azimuthCandidatesDeg
+                          ? 'las fuentes no coinciden'
+                          : assumptions.antenna.basis === 'source'
+                            ? 'dato de la fuente'
+                            : 'deducido de la zona de destino'
                       }); ganancia hacia vos ${formatDec1(est.txGainDbi)} dBi`
                     : `No direccional, ${formatInt(assumptions?.antenna.gainDbi ?? 0)} dBi`}
                 </dd>

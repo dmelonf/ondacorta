@@ -14,6 +14,7 @@ Last reviewed: 2026-12-22.
 | Shortwave schedules | `public/data/schedule.json` (processed) | EiBi, Eike Bierwirth — <http://www.eibispace.de/> | Free use and redistribution (see below) |
 | Transmitter power, azimuth and antenna of transmissions also listed by EiBi | `public/data/schedule.json` (fields of matched entries only) | HFCC public operational schedule — <http://www.hfcc.org/data/> | © HFCC; used with the HFCC's express permission (see below) |
 | Frequencies, times, days, languages and beams of transmissions from WRMI's Okeechobee site; its transmitters' power levels | `public/data/schedule.json` (entries at that site), `public/data/wrmi.json` (facts read from the schedule), `src/data/wrmi-facility.ts`, `src/data/wrmi-antennas.ts` (facts from the technical page) | WRMI – Radio Miami International, <https://wrmi.net/schedule/>, <https://wrmi.net/about-wrmi/technical-facilities/> | © WRMI; no terms of use published; facts only, with attribution (see below) |
+| Power, antenna, days or possible inactivity of individual transmitters, each with its source, date and a short quotation | `src/data/transmitter-evidence.ts` (sources and quotations; repository only), `src/data/transmitter-facts.ts`, `src/data/schedule-corrections.ts`; one corrected entry in `public/data/schedule.json`, listed in `public/data/meta.json` | Regulators (Traficom, Finland; Ministério das Comunicações, Brazil; MinTIC, Colombia; IFT, Mexico), operators (EBC, HCJB and Reach Beyond, Rádio Voz Missionária, RealMix Radio, Radio Blacksmith Knoll, Bible Voice Broadcasting, Radio Northern Star) and third parties (ITU-R monitoring summaries, Radio World, SWLing Post, British DX Club, BCL News, Engineering Radio, HTForum, withnews, R. Wagner, Wikipedia), each cited in the file | Facts with attribution; Traficom's data CC BY 4.0 (see below) |
 | Solar and geomagnetic indices | `public/data/space-weather.json` | NOAA Space Weather Prediction Center — <https://www.swpc.noaa.gov/> | Public domain (U.S. Government work) |
 | HF propagation engine | `src/propagation/voacap/` | DVOACAP by Alex Shovkoplyas, VE3NEA — <https://github.com/VE3NEA/DVOACAP> (commit `5acb7cea9a316a46f4576ec12516918afe900de5`) | MIT |
 | Ionospheric and noise coefficient maps | `public/iono/month01.bin` … `month12.bin` | VOACAP (NTIA/ITS) data as redistributed in DVOACAP `DVoaData` | MIT (DVOACAP); originally U.S. Government work and CCIR/ITU-R numerical maps |
@@ -150,6 +151,44 @@ copy. `TX_MODEL_PIECES.operatorPowerRange` (`src/propagation/model-pieces.ts`) s
 power levels from the technical page, and `src/data/wrmi-*.ts` plus `src/data/sources/wrmi.ts`
 are the only modules that read WRMI's material.
 
+### Facts about individual transmitters
+
+`src/data/transmitter-facts.ts` and `src/data/schedule-corrections.ts` record, one transmitter at
+a time, facts that EiBi and HFCC lack: a power, an antenna, the days of a licence, or a report
+that a station may be off the air. Each fact names its sources with title, URL, date and the
+words that support it (a short quotation or a paraphrase), in `src/data/transmitter-evidence.ts`
+for the transmitter facts and in the correction itself for the schedule. The quotations are in
+the repository only; the app carries the values. No database, table or document is
+reproduced; [docs/DATA.md](docs/DATA.md), "Facts about individual transmitters", lists the facts
+and the evidence.
+
+**Traficom (Finland).** Licence data for RealMix Radio, Radio Ambience and Radio Blacksmith
+Knoll, and the absence of a shortwave licence for Roll FM, come from the Finnish Transport and
+Communications Agency's open data, "Radioasematiedot" (radio stations),
+<https://opendata.traficom.fi/>, retrieved 22 December 2026, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source: Traficom. Changes: only the
+frequency, power, antenna type, height and days of four licences are used, translated into the
+model's terms; licensees' names and other fields are not copied. The app credits Traficom with
+the licence.
+
+**Other regulators.** Brazil's Ministério das Comunicações publishes its register of
+broadcasting stations as open data (dados abertos, <https://www.gov.br/mcom/>); the antenna of
+one station (Rádio Voz Missionária, 11750 kHz) is taken from it, without the register's
+personal fields. Colombia's MinTIC (national AM broadcasting plan) and Mexico's IFT (resolution
+P/IFT/140716/398) are public administrative documents, cited for one licensed power each.
+
+**Operators and third parties.** Operator statements (EBC, HCJB and Reach Beyond, Rádio Voz
+Missionária, RealMix Radio, Radio Blacksmith Knoll, Bible Voice Broadcasting, Radio Northern
+Star) and third-party reports are used only as facts, with attribution. Third-party figures are
+marked "estimated" in the file and shown as assumptions in the app. The field strengths quoted
+from the ITU-R International Monitoring System's summaries 391 and 392 are cited as
+measurements; no ITU document is reproduced. Wikipedia is cited for two figures (HCJB's 1 kW,
+Voice of Korea's 200 kW), not copied.
+
+**Removing them.** Deleting an entry from either file removes that fact;
+`TX_MODEL_PIECES.citedFacts` (`src/propagation/model-pieces.ts`) switches off all powers and
+antennas from cited facts.
+
 ### NOAA SWPC
 
 Products used: `observed-solar-cycle-indices.json`, `predicted-solar-cycle.json`,
@@ -242,8 +281,8 @@ are included.
 | Other shortwave websites | Restricted by the project's rules: no scraping or reproduction of their databases. | **Not used.** |
 
 No restricted dataset is committed to this repository. The workflows never download AOKI data.
-HFCC data is used only as described under "HFCC" above, and WRMI's only as described under
-"WRMI".
+HFCC data is used only as described under "HFCC" above, WRMI's only as described under
+"WRMI", and the other cited facts only as described under "Facts about individual transmitters".
 
 ## Fuentes de datos y créditos
 
@@ -260,6 +299,10 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   Frecuencias, horarios, días de emisión, idiomas, potencia y rumbo de las transmisiones desde
   Okeechobee (Florida), según los datos publicados por WRMI. No se reproduce su planilla ni sus
   textos.
+- **Datos de transmisores individuales:** reguladores (Traficom, Finlandia, licencia CC BY 4.0;
+  Ministério das Comunicações, Brasil; MinTIC, Colombia; IFT, México), las propias emisoras y,
+  para algunas potencias estimadas, otras fuentes publicadas. Cada dato lleva su fuente y fecha
+  en el código.
 - **Actividad solar y geomagnética:** NOAA Space Weather Prediction Center (dominio público,
   Gobierno de EE. UU.).
 - **Modelo de propagación:** VOACAP (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de

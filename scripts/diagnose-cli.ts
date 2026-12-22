@@ -125,7 +125,9 @@ function main() {
     );
     console.log(
       `  antenna    ${antenna.kind}${antenna.bidirectional ? ' bidirectional' : ''} (${antenna.basis})` +
-        (antenna.designation ? ` ${antenna.designation} from ${e.technicalSource ?? 'the schedule'}` : '') +
+        (antenna.designation
+          ? ` ${antenna.designation} from ${e.antennaCode === undefined ? 'a cited fact' : (e.technicalSource ?? 'the schedule')}`
+          : '') +
         (antenna.pattern
           ? `  BS.705-2 pattern at ${antenna.pattern.freqMHz} MHz` +
             (antenna.pattern.designMHz ? ` (design ${antenna.pattern.designMHz} MHz)` : '') +
@@ -134,6 +136,7 @@ function main() {
             `  max ${f1(antenna.gainDbi)} dBi at ${f1(antenna.maxElevationDeg ?? NaN)}°`
           : `  ${antenna.gainDbi} dBi main lobe (generic)`) +
         (antenna.azimuthDeg !== undefined ? `  azimuth ${antenna.azimuthDeg.toFixed(0)}°` : '') +
+        (antenna.azimuthCandidatesDeg ? `  azimuth disputed: ${antenna.azimuthCandidatesDeg.join('° or ')}°` : '') +
         `  → ${f1(antennaGainToward(antenna, bearing))} dBi towards rx` +
         (antenna.pattern ? ' at the elevation of maximum' : ''),
     );
@@ -143,6 +146,10 @@ function main() {
           ? ` assumed (${power.powerClass}: no source gives it), uncertainty ±${power.sigmaDb} dB`
           : power.source === 'operator'
             ? ` from ${power.documentedBy?.toUpperCase() ?? 'the operator'}'s power levels (${power.documentedKw?.join(', ')} kW), uncertainty ±${f1(power.sigmaDb)} dB`
+          : power.source === 'cited'
+            ? ` ${power.documentedKw ? 'documented' : 'estimated'} by cited fact ${power.documentedBy}` +
+              (power.documentedKw?.length === 2 ? ` (range ${power.documentedKw.join('–')} kW)` : '') +
+              `, uncertainty ±${f1(power.sigmaDb)} dB`
           : power.source === 'same-broadcaster-site'
             ? ` inferred from this broadcaster's documented powers at the site (${power.documentedKw?.join(', ')} kW), uncertainty ±${f1(power.sigmaDb)} dB`
             : ` from ${power.source === 'site-name' ? 'the site name' : power.documentedBy ? power.documentedBy.toUpperCase() : 'the schedule'} (${power.documentedKw?.join(', ')} kW` +

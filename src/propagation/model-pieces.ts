@@ -33,6 +33,12 @@ export const TX_MODEL_PIECES = {
    * middle of the range in dB, with its spread; off: the next fallback (borrowed or class power).
    */
   operatorPowerRange: true,
+  /**
+   * Powers and antennas documented or estimated for individual transmitters from cited sources
+   * (src/data/transmitter-facts.ts), for transmissions whose schedule gives none; off: the
+   * fallbacks below them (borrowed or class power, beam from the target area).
+   */
+  citedFacts: true,
 };
 
 /** Every piece on: the model the app uses. */

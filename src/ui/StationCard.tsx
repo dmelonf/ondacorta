@@ -28,6 +28,8 @@ export function modeLabel(mode: string): string {
 export function unconfirmedReason(data: ScheduleData, entryId: number, onAir: OnAirStatus): string | null {
   const entry = data.entries[entryId];
   if (onAir === 'unconfirmed') {
+    const reported = listingFlags(data).reportedInactive.get(entryId);
+    if (reported) return es.details.statusReported(reported);
     return entry.lastHeard ? es.details.statusUnconfirmed(formatMonth(entry.lastHeard)) : es.details.statusRegistration;
   }
   if (onAir === 'conflict') {

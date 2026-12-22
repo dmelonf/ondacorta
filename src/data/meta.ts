@@ -1,3 +1,4 @@
+import type { AppliedScheduleCorrection } from './schedule-corrections';
 import type { AppliedSiteCorrection } from './site-corrections';
 
 /** Shape of public/data/meta.json: provenance and freshness of the published datasets. */
@@ -46,6 +47,8 @@ export interface DataMeta {
     };
     /** EiBi site coordinates replaced by corrected ones (src/data/site-corrections.ts), with their evidence. */
     siteCorrections?: AppliedSiteCorrection[];
+    /** EiBi entries corrected from a regulator's or operator's evidence (src/data/schedule-corrections.ts). */
+    scheduleCorrections?: AppliedScheduleCorrection[];
   };
   spaceWeather?: UpdateStatus;
 }

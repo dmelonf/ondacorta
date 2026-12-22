@@ -27,7 +27,7 @@ import {
   type VoacapFrequencyResult,
   type VoacapPathInfo,
 } from './voacap';
-import { antennaGainToward, voacapTxGain, type AntennaModel } from './antenna';
+import { antennaGainSigmaDb, antennaGainToward, voacapTxGain, type AntennaModel } from './antenna';
 import { NORM_DECILE } from './voacap/types';
 import type { LatLon } from '../geo/geodesy';
 
@@ -236,7 +236,7 @@ export function estimateFromReference(
     // A documented pattern is already in VOACAP's result, at the chosen mode's take-off angle.
     const gain = inVoacap ? r.txGainDbi : antennaGainToward(antenna, az);
     const adj = 10 * Math.log10(powerKw) + (inVoacap ? 0 : gain);
-    const antennaSigmaDb = inVoacap ? inVoacap.sigmaDb(az, r.takeoffAngleDeg) : 0;
+    const antennaSigmaDb = inVoacap ? inVoacap.sigmaDb(az, r.takeoffAngleDeg) : antennaGainSigmaDb(antenna, az);
     const snrDb = r.snrDb + adj - BANDWIDTH_DB;
     const d = snrDistribution({
       snrDb,

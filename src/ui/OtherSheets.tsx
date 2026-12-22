@@ -124,6 +124,13 @@ export function InfoSheet({
             potencia y rumbo de las transmisiones desde Okeechobee (Florida), según los datos publicados por WRMI.
           </li>
           <li>
+            <strong>Datos de transmisores individuales:</strong> licencias de radio de{' '}
+            <a href="https://opendata.traficom.fi/" rel="noopener noreferrer">Traficom</a> (Finlandia), licencia{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>; registros del Ministério das
+            Comunicações (Brasil), MinTIC (Colombia) e IFT (México); datos publicados por las propias emisoras y, para algunas
+            potencias estimadas, por otras fuentes.
+          </li>
+          <li>
             <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.),{' '}
             <a href="https://www.swpc.noaa.gov/" rel="noopener noreferrer">swpc.noaa.gov</a>.
           </li>

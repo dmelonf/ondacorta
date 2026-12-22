@@ -230,6 +230,10 @@ broadcasts (54 % including Sound of Hope's 1,620 entries), the HFCC public sched
 Okeechobee site, for the entries HFCC does not match (the 13 that only WRMI's schedule lists and
 one EiBi entry; `technicalSource: "wrmi"`), WRMI's schedule gives the beam and its technical
 description the power levels of its transmitters.
+For some transmitters that neither covers, a regulator, the operator or, failing those, a third
+party documents the power or the antenna; these facts are cited one by one in
+`src/data/transmitter-facts.ts`, with their evidence in `src/data/transmitter-evidence.ts`
+(DATA.md, "Facts about individual transmitters").
 The model uses source values when they exist. Otherwise it falls back to the assumptions below.
 
 - **Antenna** (`src/propagation/antenna.ts`):
@@ -253,6 +257,24 @@ The model uses source values when they exist. Otherwise it falls back to the ass
     averaged over azimuth when no direction can be inferred. Whether the gain comes from a
     documented pattern is recorded in the assumptions (`AntennaModel.pattern` is present only
     then).
+  - **Antenna from a cited fact** (`src/data/transmitter-facts.ts`), only for transmissions whose
+    schedule names no antenna and gives no azimuth:
+    - non-directional: the generic 2 dBi antenna, with no pattern (HCJB 6050, Voz Missionária
+      5940, the three Finnish hobby stations, whose licences say "ND");
+    - a documented beam: the generic curtain along the azimuth the source gives (Rádio Nacional
+      da Amazônia 11780, 312°), or the BS.705-2 pattern when the source gives the antenna's
+      dimensions (Voz Missionária 11750: the register's half-wave dipole, 12.76 m long, 10.21 m
+      high, azimuth 20°, i.e. CH1/1/0.4 at 11.75 MHz);
+    - a directional antenna without a documented azimuth (Radio Taiwan International's curtains at
+      Tamsui and Paochung): the generic curtain aimed at the target area, also when the target is
+      nearer than 1,500 km, since the source says the antenna is directional;
+    - **disputed azimuths** (Rádio Nacional da Amazônia 6180: 239° from EBC's engineer, 344° from
+      a later listener's list): every azimuth the sources give is kept, as equally likely. The
+      gain towards a bearing is the average of the gains for each azimuth, in power, and the
+      spread of those gains (standard deviation in dB) is an uncertainty added to the spread of
+      the signal, as for a documented antenna of unknown orientation. Towards Mar del Plata
+      (199°) the two give about 9.6 and −3 dBi: 6.4 dBi ± 6.1 dB. The details sheet shows
+      "rumbo 239° o 344° (las fuentes no coinciden)".
   - **Undocumented antenna** (no code, or a type that is not modelled), the generic model:
     - with an azimuth from a source, or a compass target such as "NE": a directional curtain
       array of 17 dBi, 50° half-power beamwidth, gain `−12·(Δ/50°)²` dB off-axis, and a floor at
@@ -275,12 +297,23 @@ The model uses source values when they exist. Otherwise it falls back to the ass
      B26, for the matched entries, this is a median 10 dB above the regional assumption below
      (10 kW → 100 kW), with 30 % off by more than 10 dB. It is 4 dB above the international
      one (100 kW → 250 kW);
-  2. at a site whose operator documents the power levels its transmitters run at (`operator`,
+  2. a cited fact about the transmitter (`cited`, with the fact's id as `documentedBy`;
+     `src/data/transmitter-facts.ts`): the power a regulator, the operator or a third party gives,
+     each value recorded with what it is (the power in use, the transmitter's rating, or a
+     licence's maximum) and the reasoning (`src/data/transmitter-evidence.ts`), and the value
+     the model uses with its own uncertainty.
+     It is "documented" when a regulator or the operator gives it for these transmissions, and
+     "estimated" otherwise; an estimated power is shown and treated as an assumption. Examples:
+     Rádio Nacional da Amazônia 100 kW ±2 dB (EBC's technical director; 250 kW is only the
+     rating), Radio Educación 1 kW ±3 dB (licence), Voz Missionária 10 kW by day and 5 kW at
+     night (operator; the model does not follow the time of day, so 7 kW ±2 dB), HCJB 6050 about
+     1 kW ±5 dB (estimated). Switch: `TX_MODEL_PIECES.citedFacts` (powers and antennas);
+  3. at a site whose operator documents the power levels its transmitters run at (`operator`,
      with `documentedBy`; only WRMI, `src/data/wrmi-facility.ts`): WRMI has twelve 100 kW
      transmitters and one of 50 kW, and "all of the 100-kw transmitters can also be operated at
      50 kilowatts". For a transmission without a power of its own, any of those levels may be
      in use: the middle of 50–100 kW in dB (71 kW), with the spread of a uniform distribution
-     over it, `(3 dB)/√12` = 0.87 dB, as for several powers in a site's name (step 3). In B26,
+     over it, `(3 dB)/√12` = 0.87 dB, as for several powers in a site's name (step 4). In B26,
      14 entries use it (the 13 that only WRMI lists and NDR's Christmas Eve broadcast). It is
      not applied to the 63 entries with HFCC's 100 kW: that a transmitter can run at 50 kW says
      nothing about how often it does, and HFCC's value is filed for the transmission. No more
@@ -288,7 +321,7 @@ The model uses source values when they exist. Otherwise it falls back to the ass
      transmitters can carry every transmission; WRMI's transmitter that can run "at a
      continuously-variable power level up to 100 kilowatts" could run lower, which is not
      modelled. Switch: `TX_MODEL_PIECES.operatorPowerRange`;
-  3. the nominal transmitter power written in EiBi's site name, e.g. "Tiganesti 300kW",
+  4. the nominal transmitter power written in EiBi's site name, e.g. "Tiganesti 300kW",
      "Aligarh (4x250kW)", "Guwahati (1x200kW, 1x50kW)" (`site-name`, `src/data/site-power.ts`).
      One value is used as it is, with no spread. Several values mean any of them may be in use:
      the middle of the range in dB, with the standard deviation of a uniform distribution over
@@ -301,13 +334,13 @@ The model uses source values when they exist. Otherwise it falls back to the ass
        only for stations whose name has that abbreviation as the initials of consecutive words
        ("China Radio Int." → CRI; "China National Radio 1" and "CNR1 DIGITAL" → CNR1 and CNR,
        but "China National Radio 13" is not CNR1). The site's other broadcasters fall through to
-       step 4, and the value is kept with the broadcaster as `documentedFor`.
+       step 5, and the value is kept with the broadcaster as `documentedFor`.
      - An abbreviation in a part of its own, as in "Tinang-2/portable 50kW (VoA)", names the
        site's operator and does not restrict the power. "1x100kW = 2x50kW" describes one 100 kW
        transmitter twice; the first description is used.
      - 14 sites carry such values. In B26, 174 entries at 5 sites use one; at Beijing-Matoucun
        and Baoji-Xinjie, 112 entries of the other broadcasters do not;
-  4. the powers HFCC documents for the same broadcaster's other transmissions from the same
+  5. the powers HFCC documents for the same broadcaster's other transmissions from the same
      site (`same-broadcaster-site`, `siblingPowerIndex`): their median in dB, marked as an
      assumption. Broadcasters usually run a site's transmitters at the same power: in B26,
      predicting each of 2,858 documented entries (186 broadcaster-site groups) from the median
@@ -316,7 +349,7 @@ The model uses source values when they exist. Otherwise it falls back to the ass
      (recomputed for each dataset; 1.8 dB when it has fewer than 20 groups) and the spread of
      the group's values, `(range in dB)/√12`. Only directly documented powers are used, never
      other assumptions. In B26, 149 entries (143 AM broadcasts) use it;
-  5. otherwise (`class-prior`), a log-normal range by kind of service (median, ±1σ):
+  6. otherwise (`class-prior`), a log-normal range by kind of service (median, ±1σ):
      - international (directional antenna, or clandestine): 100 kW, ±5 dB (≈ 30–300 kW);
      - regional (non-directional, domestic or leased abroad): 10 kW, ±10 dB (1–100 kW);
      - pirate: 0.1 kW, ±10 dB (10 W–1 kW).
@@ -325,9 +358,9 @@ The model uses source values when they exist. Otherwise it falls back to the ass
      international broadcasters, so its values would bias the ranges upwards for the stations
      that fall through to this step.
 
-  The details show a single documented value as "… kW", the operator's levels as "entre 50 y
-  100 kW (el cálculo supone 71 kW)", and a range or a class median as
-  "no informada (el cálculo supone …)". Leasing a transmitter
+  The details show a single documented value as "… kW", the operator's levels or a documented
+  range from a cited fact as "entre 50 y 100 kW (el cálculo supone 71 kW)", and an estimated
+  value, a range from a site's name or a class median as "no informada (el cálculo supone …)". Leasing a transmitter
   abroad was formerly taken to mean 100 kW; it says nothing about size (HCJB's 1 kW site at
   Weenermoor and the 300 kW site at Woofferton both host foreign broadcasters), so only a
   directional antenna now implies an international-size transmitter.
