@@ -370,7 +370,9 @@ describe('merging WRMI\'s schedule', () => {
     ]);
     expect(describeEntries(d, 9455)).toEqual(['2300-0000 Tu R.Argentina al Exterior P [eibi,wrmi]']);
     expect(d.entries.find((e) => e.khz === 9455)!.lastHeard).toBe('2026-11');
-    expect(describeEntries(d, 7780)).toEqual(['0900-1000 Tu Voice of Indonesia E [eibi,wrmi]']); // EiBi's language
+    // WRMI's table (2024) gives Tuesdays only, but a listener logged EiBi's daily entry since.
+    expect(describeEntries(d, 7780)).toEqual(['0900-1000 daily Voice of Indonesia E [eibi]']);
+    expect(r.warnings.some((w) => /7780 kHz Voice of Indonesia Tu: WRMI's System C table \(2024-03-10\).*logged 2026-12/.test(w))).toBe(true);
     expect(describeEntries(d, 15770)).toEqual([
       '0000-0000 daily WRMI Radio Miami Int. E [eibi,wrmi]', // a longer listing containing the relay is kept
       '0630-0700 daily Radio Slovakia Int. S [eibi,wrmi]',
@@ -380,15 +382,32 @@ describe('merging WRMI\'s schedule', () => {
     expect(d.entries.find((e) => e.siteId === 1)).toMatchObject({ days: '', sources: ['eibi'] });
     expect(d.languages.I).toBeDefined();
     expect(d.entries.map((e) => e.id)).toEqual(d.entries.map((_, i) => i));
-    expect(r.stats).toEqual({ added: 4, corrected: 2, confirmed: 7, trimmed: 2, removed: 0, unused: 0 });
+    expect(r.stats).toEqual({ added: 4, corrected: 1, confirmed: 7, trimmed: 2, removed: 0, unused: 0, superseded: 1 });
+  });
+
+  it('lets a table change an entry logged before its date, or one EiBi gives no days for', () => {
+    const d = dataset();
+    d.entries[5].lastHeard = '2024-02';
+    const r = mergeWrmi(d, extract);
+    expect(describeEntries(d, 7780)).toEqual(['0900-1000 Tu Voice of Indonesia E [eibi,wrmi]']); // EiBi's language
+    // EiBi's "irregular" names no days: WRMI's refine it, though the entry was logged since.
+    expect(describeEntries(d, 9455)).toEqual(['2300-0000 Tu R.Argentina al Exterior P [eibi,wrmi]']);
+    expect(r.stats).toMatchObject({ corrected: 2, superseded: 0 });
   });
 
   it('replaces EiBi\'s language for WRMI\'s own programme when WRMI names another', () => {
     const d = dataset();
     d.entries = [entry(0, { khz: 5850, startMin: T('1100'), endMin: T('1130'), languages: ['E'] })];
     const r = mergeWrmi(d, extract, { C: { code: 'C', en: 'Chinese' } });
-    expect(describeEntries(d, 5850).filter((e) => e.includes('WRMI'))).toEqual(['1100-1130 daily WRMI Radio Miami Int. C [wrmi]']);
-    expect(r.stats).toMatchObject({ corrected: 1, removed: 1 });
+    // EiBi's entry, corrected: still listed by EiBi.
+    expect(describeEntries(d, 5850).filter((e) => e.includes('WRMI'))).toEqual(['1100-1130 daily WRMI Radio Miami Int. C [eibi,wrmi]']);
+    expect(d.languages.C).toBeDefined();
+    expect(r.stats).toMatchObject({ corrected: 1, removed: 0 });
+    // Not if a listener logged EiBi's language after the table's date.
+    const logged = dataset();
+    logged.entries = [entry(0, { khz: 5850, startMin: T('1100'), endMin: T('1130'), languages: ['E'], lastHeard: '2025-01' })];
+    expect(mergeWrmi(logged, extract).stats).toMatchObject({ corrected: 0, superseded: 1 });
+    expect(describeEntries(logged, 5850).filter((e) => e.includes('WRMI'))).toEqual(['1100-1130 daily WRMI Radio Miami Int. E [eibi]']);
   });
 
   it('changes nothing without a site at WRMI\'s coordinates', () => {
@@ -494,17 +513,19 @@ describe("WRMI's facility in the model", () => {
     operatorPowerSource: 'wrmi',
   };
 
-  it('uses the operator\'s power levels rather than the transmitter rating', () => {
-    const p = powerFor(ctx, inferAntenna(ctx));
+  it('keeps the power filed for a transmission, and uses the operator\'s levels only without one', () => {
+    // That a transmitter can run at 50 kW does not say it does: the filed power stands.
+    expect(powerFor(ctx, inferAntenna(ctx))).toMatchObject({ source: 'schedule', kw: 100, assumed: false, documentedBy: 'hfcc' });
+    const bare: TransmissionContext = { ...ctx, powerKw: undefined, technicalSource: 'wrmi', siblingPowersKw: [100], siblingPowerSigmaDb: 1.8 };
+    const p = powerFor(bare, inferAntenna(bare));
     expect(p).toMatchObject({ source: 'operator', assumed: true, documentedKw: [50, 100], documentedBy: 'wrmi' });
     expect(p.kw).toBeCloseTo(Math.sqrt(5000), 6);
     expect(p.sigmaDb).toBeCloseTo(rangeSigmaDb(50, 100), 9);
-    // A value outside the operator's range is the more specific statement.
-    expect(powerFor({ ...ctx, powerKw: 250 }, inferAntenna(ctx))).toMatchObject({ source: 'schedule', kw: 250 });
     const saved = TX_MODEL_PIECES.operatorPowerRange;
     try {
       TX_MODEL_PIECES.operatorPowerRange = false;
       expect(powerFor(ctx, inferAntenna(ctx))).toMatchObject({ source: 'schedule', kw: 100 });
+      expect(powerFor(bare, inferAntenna(bare))).toMatchObject({ source: 'same-broadcaster-site', kw: 100 });
     } finally {
       TX_MODEL_PIECES.operatorPowerRange = saved;
     }

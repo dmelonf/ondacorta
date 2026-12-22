@@ -36,6 +36,8 @@ export interface DataMeta {
       confirmed?: number;
       trimmed?: number;
       removed?: number;
+      /** WRMI relays not applied because EiBi's entry was logged after the relay's table was dated. */
+      superseded?: number;
       azimuths?: number;
       changes?: number;
       retainedFrom?: string;

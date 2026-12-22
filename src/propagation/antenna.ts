@@ -271,7 +271,8 @@ export function antennaGainToward(a: AntennaModel, bearingDeg: number): number {
  *    (of this broadcaster's transmitters, when the name ties a power to a broadcaster);
  *  - 'same-broadcaster-site': inferred from the powers the schedule gives for other transmissions
  *    of the same broadcaster from the same site (see siblingPowerIndex);
- *  - 'operator': the site's operator documents the power levels its transmitters run at;
+ *  - 'operator': the site's operator documents the power levels its transmitters run at, and the
+ *    transmission has no documented power of its own;
  *  - 'class-prior': nothing documents it; a typical range for the kind of service is assumed.
  */
 export type PowerSource = 'schedule' | 'site-name' | 'same-broadcaster-site' | 'operator' | 'class-prior';
@@ -303,20 +304,6 @@ export function rangeSigmaDb(minKw: number, maxKw: number): number {
 }
 
 export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): PowerAssumption {
-  // The operator's own power levels. A schedule's single value inside their range is a rating
-  // (WRMI's 100 kW transmitters "can also be operated at 50 kilowatts"), not the power in use; a
-  // value outside it contradicts them and is kept as the more specific statement.
-  const levels = TX_MODEL_PIECES.operatorPowerRange ? (ctx.operatorPowersKw?.filter((kw) => kw > 0) ?? []) : [];
-  if (levels.length) {
-    const lo = Math.min(...levels);
-    const hi = Math.max(...levels);
-    if (ctx.powerKw === undefined || ctx.powerKw <= 0 || (ctx.powerKw >= lo && ctx.powerKw <= hi)) {
-      const by = ctx.operatorPowerSource ? { documentedBy: ctx.operatorPowerSource } : {};
-      return lo === hi
-        ? { kw: lo, assumed: false, sigmaDb: 0, source: 'operator', documentedKw: [lo], ...by }
-        : { kw: Math.sqrt(lo * hi), assumed: true, sigmaDb: rangeSigmaDb(lo, hi), source: 'operator', documentedKw: [lo, hi], ...by };
-    }
-  }
   if (ctx.powerKw !== undefined && ctx.powerKw > 0)
     return {
       kw: ctx.powerKw,
@@ -326,6 +313,19 @@ export function powerFor(ctx: TransmissionContext, antenna: AntennaModel): Power
       documentedKw: [ctx.powerKw],
       ...(ctx.technicalSource ? { documentedBy: ctx.technicalSource } : {}),
     };
+  // The levels at which the site's operator says its transmitters run, for a transmission whose own
+  // power nobody documents. That a transmitter can run at a lower level says nothing about how
+  // often it does, so they never replace a transmission's documented power (above). Several
+  // levels: any may be in use, as with several powers in a site's name (below).
+  const levels = TX_MODEL_PIECES.operatorPowerRange ? (ctx.operatorPowersKw?.filter((kw) => kw > 0) ?? []) : [];
+  if (levels.length) {
+    const lo = Math.min(...levels);
+    const hi = Math.max(...levels);
+    const by = ctx.operatorPowerSource ? { documentedBy: ctx.operatorPowerSource } : {};
+    return lo === hi
+      ? { kw: lo, assumed: false, sigmaDb: 0, source: 'operator', documentedKw: [lo], ...by }
+      : { kw: Math.sqrt(lo * hi), assumed: true, sigmaDb: rangeSigmaDb(lo, hi), source: 'operator', documentedKw: [lo, hi], ...by };
+  }
   // Powers in the site name: those tied to this station's broadcaster, else those for the whole site.
   const named = sitePowersForStation(ctx.sitePowers, ctx.stationName ?? '');
   const site = named?.kw.filter((kw) => kw > 0) ?? [];

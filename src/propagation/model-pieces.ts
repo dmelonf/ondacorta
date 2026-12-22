@@ -29,8 +29,8 @@ export const TX_MODEL_PIECES = {
   siblingPower: true,
   /**
    * At a site whose operator documents the power levels its transmitters run at (WRMI: 50 or 100
-   * kW), the power is known only to be one of those, even where the schedule gives the rating
-   * (HFCC: 100 kW): the middle of the range in dB, with its spread; off: the schedule's value.
+   * kW), a transmission with no documented power of its own is taken to use one of those: the
+   * middle of the range in dB, with its spread; off: the next fallback (borrowed or class power).
    */
   operatorPowerRange: true,
 };

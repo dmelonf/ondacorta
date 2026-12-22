@@ -160,9 +160,10 @@ export function siteCrosswalk(
 /**
  * Write HFCC parameters into the matching entries (powerKw, azimuthDeg, antennaSlewDeg, antennaCode,
  * antennaDesignKhz, technicalSource "hfcc", and "hfcc" in sources) and the designations of the
- * antenna codes used into data.antennas. Entries that already have parameters are left alone.
+ * antenna codes used into data.antennas. Entries that already have parameters are left alone, and
+ * only entries for which `eligible` is true are matched or used to pair sites.
  */
-export function enrichFromHfcc(data: ScheduleData, hfcc: HfccData): HfccMatchStats {
+export function enrichFromHfcc(data: ScheduleData, hfcc: HfccData, eligible: (e: ScheduleEntry) => boolean = () => true): HfccMatchStats {
   const byKhz = new Map<number, HfccRecord[]>();
   for (const r of hfcc.records) {
     if (!hfcc.sites.has(r.site)) continue;
@@ -174,14 +175,18 @@ export function enrichFromHfcc(data: ScheduleData, hfcc: HfccData): HfccMatchSta
     (byKhz.get(e.khz) ?? []).filter((r) => overlapMinutes(e.startMin, e.endMin, r.startMin, r.endMin) > 0);
 
   // --- Site crosswalk ------------------------------------------------------------------------
-  const pairs = new Set(siteCrosswalk(data, onAir, hfcc.sites).filter((p) => p.rule).map((p) => `${p.siteId}|${p.code}`));
+  const pairs = new Set(
+    siteCrosswalk({ ...data, entries: data.entries.filter(eligible) }, onAir, hfcc.sites)
+      .filter((p) => p.rule)
+      .map((p) => `${p.siteId}|${p.code}`),
+  );
 
   // --- Entries -------------------------------------------------------------------------------
   const stats: HfccMatchStats = { matched: 0, ambiguous: 0, sitePairs: pairs.size };
   const usedAntennas = new Set<number>();
   for (const e of data.entries) {
     if (e.powerKw !== undefined || e.azimuthDeg !== undefined || e.antennaCode !== undefined) continue;
-    if (!usableSite(data.sites[e.siteId])) continue;
+    if (!eligible(e) || !usableSite(data.sites[e.siteId])) continue;
     const days = entryDays(e);
     const from = e.validFrom ?? data.season.start.slice(0, 10);
     const to = e.validTo ?? data.season.end.slice(0, 10);

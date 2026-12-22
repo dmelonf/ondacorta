@@ -4,10 +4,11 @@
  * kept, each as WRMI states it; nothing here is measured or inferred. How they are used:
  *
  *  - SITE locates the station's entries in the schedule (wrmi-merge.ts).
- *  - TRANSMITTERS gives the power levels at which the station can operate. A schedule's power for
- *    a WRMI transmission (HFCC: 100 kW) is the transmitter's rating, which WRMI says can also be
- *    run at 50 kW, so the power actually used is known only to be one of those levels
- *    (antenna.ts, powerFor).
+ *  - TRANSMITTERS gives the power levels at which the station can operate. They are used only for
+ *    transmissions whose own power no source documents (antenna.ts, powerFor): that a transmitter
+ *    can also run at 50 kW does not say how often it does, so the power filed for a transmission
+ *    (HFCC: 100 kW) is kept. At most 12 transmitters are on the air at once (B26 grid), so the
+ *    twelve 100 kW ones can carry every transmission.
  *
  * The antennas WRMI describes are in wrmi-antennas.ts, kept out of the app because the model does
  * not use them.

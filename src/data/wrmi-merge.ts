@@ -2,12 +2,15 @@
  * Applies WRMI's own schedule (wrmi-extract.ts) to the EiBi entries of WRMI's transmitting site.
  *
  * Precedence. WRMI runs the transmitters, so for its site its schedule decides when a transmitter
- * is on the air and, for the broadcasts its tables give, on which days, at what times and in which
- * language: EiBi is a listing compiled from many sources, and HFCC registrations describe what may
- * be transmitted, not what is. EiBi is kept for everything WRMI's schedule does not settle: other
- * programmes, the language of WRMI's own listing, irregular and dated broadcasts. HFCC still
- * gives the transmitter parameters (it is matched afterwards, by frequency and time, to the
- * entries as merged here).
+ * is on the air (the grid, dated with the season) and, for the broadcasts its tables give, on
+ * which days, at what times and in which language: EiBi is a listing compiled from many sources,
+ * and HFCC registrations describe what may be transmitted, not what is. Authority is weighed
+ * against age: several of WRMI's tables are dated years before the grid, so a table does not
+ * change an EiBi entry that a listener logged after the table's date (the relay is then not used,
+ * and EiBi's entry is kept as it is). EiBi is also kept for everything WRMI's schedule does not
+ * settle: other programmes, the language of WRMI's own listing, irregular and dated broadcasts.
+ * HFCC gives the transmitter parameters of the entries EiBi lists (matched afterwards, by
+ * frequency and time, to the entries as merged here); entries only WRMI lists get none.
  *
  * Steps, on the entries of the site (any EiBi site within WRMI_SITE_KM of WRMI's coordinates):
  *  1. On-air hours. A weekly entry on a frequency of WRMI's grid loses the hours in which the grid
@@ -16,7 +19,14 @@
  *  2. Relays. For each relay:
  *     - An entry of the same broadcaster with the same times and a compatible language is the
  *       same broadcast: WRMI's days (and validity) replace EiBi's, and EiBi's language is kept
- *       (it may be more specific: EiBi's "Mandarin" for WRMI's "Chinese").
+ *       (it may be more specific: EiBi's "Mandarin" for WRMI's "Chinese"). EiBi's only entry of
+ *       the broadcaster at those times, in another language, is the same broadcast too, when WRMI
+ *       gives one language for it: WRMI's language replaces EiBi's.
+ *     - Not when EiBi's entry was logged after the date of WRMI's table (lastHeard later than the
+ *       table's month, or any log when the table has no date), and the relay would change its
+ *       days or language, or cut it or another logged entry: the relay is then superseded and
+ *       the entries are kept as EiBi lists them. EiBi's "irregular" names no days, so WRMI's
+ *       days refine it rather than contradict it.
  *     - Otherwise a new entry is added, in WRMI's language; when WRMI's labels do not give the
  *       language, the language of EiBi's entry for that broadcaster in that slot is used, and
  *       without one the relay is not used.
@@ -57,6 +67,8 @@ export interface WrmiMergeStats {
   removed: number;
   /** Relays not used: no language from WRMI or EiBi, or a validity that does not cover EiBi's. */
   unused: number;
+  /** Relays not used because they contradict EiBi entries logged after their table's date. */
+  superseded: number;
 }
 
 export interface WrmiMergeResult {
@@ -203,7 +215,7 @@ export function findWrmiSite(data: ScheduleData): number {
  * table of language codes, for codes the merged entries use that EiBi's entries do not.
  */
 export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: Record<string, LanguageInfo> = {}): WrmiMergeResult {
-  const stats: WrmiMergeStats = { added: 0, corrected: 0, confirmed: 0, trimmed: 0, removed: 0, unused: 0 };
+  const stats: WrmiMergeStats = { added: 0, corrected: 0, confirmed: 0, trimmed: 0, removed: 0, unused: 0, superseded: 0 };
   const warnings: string[] = [];
   const siteId = findWrmiSite(data);
   if (siteId < 0) {
@@ -248,6 +260,12 @@ export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: R
     return data.stations.length - 1;
   };
   const fromRelays = new Set<ScheduleEntry>();
+  /** EiBi entries kept against a WRMI table: not confirmed by WRMI either. */
+  const keptAgainst = new Set<ScheduleEntry>();
+  /** How many relays WRMI gives for a broadcaster's slot on a frequency (in different languages or days). */
+  const slotKey = (x: { khz: number; startMin: number; endMin: number }, station: string) => `${x.khz}|${x.startMin}|${x.endMin}|${station}`;
+  const relaysInSlot = new Map<string, number>();
+  for (const r of extract.relays) relaysInSlot.set(slotKey(r, r.station), (relaysInSlot.get(slotKey(r, r.station)) ?? 0) + 1);
   for (const r of extract.relays) {
     const days = weekdays(r.days);
     const carrier = carriers.get(r.khz);
@@ -265,9 +283,16 @@ export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: R
       }
       langs = [...options][0].split(',');
     }
-    const match = same.find((e) => sameWindow(e, r) && compatible(langs, e.languages));
+    let match = same.find((e) => sameWindow(e, r) && compatible(langs, e.languages));
+    // EiBi's only listing of the broadcaster in that slot, in another language than the one WRMI
+    // gives for the whole slot: the same broadcast, with WRMI's language.
+    let relabel = false;
+    if (!match && r.languages.length && relaysInSlot.get(slotKey(r, r.station)) === 1) {
+      const window = same.filter((e) => sameWindow(e, r) && weekdays(e.days));
+      if (window.length === 1) [match, relabel] = [window[0], true];
+    }
     // The same broadcast, on the same days: confirmed, whatever the validity.
-    if (match && sameDays(match.days, r.days)) {
+    if (match && !relabel && sameDays(match.days, r.days)) {
       if (addSource(match)) stats.confirmed++;
       fromRelays.add(match);
       continue;
@@ -284,6 +309,21 @@ export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: R
       stats.unused++;
       continue;
     }
+    // A table older than a listener's log of an entry it would change does not change it.
+    const tableMonth = r.tableEffective?.slice(0, 7) ?? '';
+    const loggedSince = (e: ScheduleEntry) => !!e.lastHeard && e.lastHeard > tableMonth;
+    const changesMatch = !!match && (relabel || (!sameDays(match.days, r.days) && parseDays(match.days).kind !== 'irregular'));
+    const contradicted = [...(match && changesMatch ? [match] : []), ...giving].filter(loggedSince);
+    if (contradicted.length) {
+      const e = contradicted[0];
+      warnings.push(
+        `${r.khz} kHz ${r.station} ${r.days || 'daily'}: WRMI's System ${r.system} table (${r.tableEffective ?? 'undated'}) ` +
+          `contradicts EiBi's ${data.stations[e.stationId]?.name ?? '?'} ${e.days || 'daily'}, logged ${e.lastHeard}; EiBi's listing kept`,
+      );
+      [match, ...giving].forEach((x) => x && keptAgainst.add(x));
+      stats.superseded++;
+      continue;
+    }
     for (const e of giving) {
       const sameBroadcaster = ownSchedule && stationName(e) === r.station;
       cut(e, sameBroadcaster ? slotMask : mask);
@@ -292,6 +332,10 @@ export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: R
       match.days = r.days;
       match.validFrom = r.validFrom;
       match.validTo = r.validTo;
+      if (relabel) {
+        match.languages = [...r.languages];
+        for (const l of r.languages) if (!data.languages[l] && languages[l]) data.languages[l] = languages[l];
+      }
       addSource(match);
       fromRelays.add(match);
       stats.corrected++;
@@ -328,7 +372,7 @@ export function mergeWrmi(data: ScheduleData, extract: WrmiExtract, languages: R
   // 3. Confirmation by the grid.
   const named = new Set(BROADCASTERS.map((b) => b.station));
   for (const e of atSite()) {
-    if (e.sources.includes(WRMI_SOURCE_ID) || !weekdays(e.days)) continue;
+    if (e.sources.includes(WRMI_SOURCE_ID) || keptAgainst.has(e) || !weekdays(e.days)) continue;
     const c = carriers.get(e.khz);
     const name = stationName(e);
     if (!c || !name) continue;

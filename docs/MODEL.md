@@ -227,8 +227,9 @@ meaning.
 EiBi gives the target area but not the antenna, azimuth or power. For about 80 % of the
 broadcasts (54 % including Sound of Hope's 1,620 entries), the HFCC public schedule gives them
 (`technicalSource: "hfcc"`; matching in DATA.md, "Transmitter parameters"). At WRMI's
-Okeechobee site, WRMI's own technical description adds its transmitters' power levels, and its
-schedule the beam of an entry HFCC does not match (`technicalSource: "wrmi"`, one entry in B26).
+Okeechobee site, for the entries HFCC does not match (the 13 that only WRMI's schedule lists and
+one EiBi entry; `technicalSource: "wrmi"`), WRMI's schedule gives the beam and its technical
+description the power levels of its transmitters.
 The model uses source values when they exist. Otherwise it falls back to the assumptions below.
 
 - **Antenna** (`src/propagation/antenna.ts`):
@@ -268,26 +269,26 @@ The model uses source values when they exist. Otherwise it falls back to the ass
     rank high when the ionosphere favours them.
 - **Power**, in this order (`powerFor`; the source is kept with the value as `source` and
   `documentedKw`):
-  0. at a site whose operator documents the power levels its transmitters run at (`operator`,
-     with `documentedBy`; only WRMI, `src/data/wrmi-facility.ts`): WRMI has twelve 100 kW
-     transmitters and one of 50 kW, and "all of the 100-kw transmitters can also be operated at
-     50 kilowatts". HFCC's 100 kW for a WRMI transmission is therefore the rating, not
-     necessarily the power in use, and WRMI does not say which level each transmission uses.
-     The power is the middle of 50–100 kW in dB (71 kW), with the spread of a uniform
-     distribution over it, `(3 dB)/√12` = 0.87 dB, as for several powers in a site's name
-     (step 2). A schedule's value outside the documented levels would contradict them and is
-     kept (step 1); none does in B26. All 77 entries at the site use this step; the median
-     estimate falls by 1.5 dB from HFCC's 100 kW. A 1.5 dB lower median and a slightly wider
-     spread are all that changes; WRMI's transmitter that can run "at a continuously-variable
-     power level up to 100 kilowatts" could also run below 50 kW, which is not modelled
-     (WRMI does not say it does). Switch: `TX_MODEL_PIECES.operatorPowerRange`;
   1. the schedule's value for the transmission (`schedule`, with `documentedBy: "hfcc"`): the
      transmitter power HFCC records for it. The ITU format asks for 1 kW when the power is
      below 1 kW, so a documented 1 kW means "at most 1 kW" (29 matched entries in B26). In
      B26, for the matched entries, this is a median 10 dB above the regional assumption below
      (10 kW → 100 kW), with 30 % off by more than 10 dB. It is 4 dB above the international
      one (100 kW → 250 kW);
-  2. the nominal transmitter power written in EiBi's site name, e.g. "Tiganesti 300kW",
+  2. at a site whose operator documents the power levels its transmitters run at (`operator`,
+     with `documentedBy`; only WRMI, `src/data/wrmi-facility.ts`): WRMI has twelve 100 kW
+     transmitters and one of 50 kW, and "all of the 100-kw transmitters can also be operated at
+     50 kilowatts". For a transmission without a power of its own, any of those levels may be
+     in use: the middle of 50–100 kW in dB (71 kW), with the spread of a uniform distribution
+     over it, `(3 dB)/√12` = 0.87 dB, as for several powers in a site's name (step 3). In B26,
+     14 entries use it (the 13 that only WRMI lists and NDR's Christmas Eve broadcast). It is
+     not applied to the 63 entries with HFCC's 100 kW: that a transmitter can run at 50 kW says
+     nothing about how often it does, and HFCC's value is filed for the transmission. No more
+     than 12 of WRMI's transmitters are on the air at once (B26 grid), so the twelve 100 kW
+     transmitters can carry every transmission; WRMI's transmitter that can run "at a
+     continuously-variable power level up to 100 kilowatts" could run lower, which is not
+     modelled. Switch: `TX_MODEL_PIECES.operatorPowerRange`;
+  3. the nominal transmitter power written in EiBi's site name, e.g. "Tiganesti 300kW",
      "Aligarh (4x250kW)", "Guwahati (1x200kW, 1x50kW)" (`site-name`, `src/data/site-power.ts`).
      One value is used as it is, with no spread. Several values mean any of them may be in use:
      the middle of the range in dB, with the standard deviation of a uniform distribution over
@@ -300,13 +301,13 @@ The model uses source values when they exist. Otherwise it falls back to the ass
        only for stations whose name has that abbreviation as the initials of consecutive words
        ("China Radio Int." → CRI; "China National Radio 1" and "CNR1 DIGITAL" → CNR1 and CNR,
        but "China National Radio 13" is not CNR1). The site's other broadcasters fall through to
-       step 3, and the value is kept with the broadcaster as `documentedFor`.
+       step 4, and the value is kept with the broadcaster as `documentedFor`.
      - An abbreviation in a part of its own, as in "Tinang-2/portable 50kW (VoA)", names the
        site's operator and does not restrict the power. "1x100kW = 2x50kW" describes one 100 kW
        transmitter twice; the first description is used.
      - 14 sites carry such values. In B26, 174 entries at 5 sites use one; at Beijing-Matoucun
        and Baoji-Xinjie, 112 entries of the other broadcasters do not;
-  3. the powers HFCC documents for the same broadcaster's other transmissions from the same
+  4. the powers HFCC documents for the same broadcaster's other transmissions from the same
      site (`same-broadcaster-site`, `siblingPowerIndex`): their median in dB, marked as an
      assumption. Broadcasters usually run a site's transmitters at the same power: in B26,
      predicting each of 2,858 documented entries (186 broadcaster-site groups) from the median
@@ -315,7 +316,7 @@ The model uses source values when they exist. Otherwise it falls back to the ass
      (recomputed for each dataset; 1.8 dB when it has fewer than 20 groups) and the spread of
      the group's values, `(range in dB)/√12`. Only directly documented powers are used, never
      other assumptions. In B26, 149 entries (143 AM broadcasts) use it;
-  4. otherwise (`class-prior`), a log-normal range by kind of service (median, ±1σ):
+  5. otherwise (`class-prior`), a log-normal range by kind of service (median, ±1σ):
      - international (directional antenna, or clandestine): 100 kW, ±5 dB (≈ 30–300 kW);
      - regional (non-directional, domestic or leased abroad): 10 kW, ±10 dB (1–100 kW);
      - pirate: 0.1 kW, ±10 dB (10 W–1 kW).
@@ -743,13 +744,16 @@ do not change.
   station can still be off the air when the schedule says otherwise.
 - **WRMI.** Its schedule is applied for its own site only, and only where its tables, grid and
   labels agree (DATA.md, "WRMI's own schedule"). Several system tables are older than the grid
-  (Systems B, C, D and H "effective March 10, 2024"), so a relay can be on the days an old table
-  gives; the
-  Voice of Indonesia on 7780 kHz is the visible case (EiBi daily, WRMI's table Tuesdays). Relays
+  (Systems B, C, D and H "effective March 10, 2024"). A table does not override an EiBi entry
+  logged after its date (Voice of Indonesia on 7780 kHz and Radio Prague at 2230 UTC stay as
+  EiBi lists them), but where EiBi has no later log the days still come from an old table, and
+  may be out of date; the grid confirms only the hour and the language. Relays
   from tables in Eastern Time are converted for standard time and end on 13 March 2027, when the
   US changes to daylight time; WRMI's next grid will give them again. The power at WRMI is
-  known only as 50 or 100 kW, and its antennas only as HFCC's filed types (see "WRMI's antennas"
-  above).
+  as HFCC files it (100 kW), though WRMI can run its transmitters at 50 kW; for the entries
+  only WRMI lists, as 50 or 100 kW, with the generic directional antenna along WRMI's beam,
+  since HFCC's parameters are used only for entries EiBi lists (DATA.md, "WRMI's own
+  schedule"). Antennas are HFCC's filed types (see "WRMI's antennas" above).
 - **The receiving antenna and local noise vary a lot**, hence the disclaimer: "La recepción es
   estimada y puede variar según la antena, el entorno y las condiciones de propagación."
 

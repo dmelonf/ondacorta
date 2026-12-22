@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { antennaPatternForCode } from '../src/data/codes/antenna-codes';
+import { hfccEligible } from '../scripts/lib/schedule-update';
 import { enrichFromHfcc, overlapMinutes, type HfccData } from '../src/data/hfcc-match';
 import { parseHfccAntennas, parseHfccSchedule, parseHfccSites, type HfccRecord, type HfccSite } from '../src/data/sources/hfcc';
 import { decodeSchedule, encodeSchedule } from '../src/data/schedule-file';
@@ -115,6 +116,15 @@ describe('matching HFCC records to EiBi entries', () => {
     expect(d.entries[0]).toMatchObject({ powerKw: 250, azimuthDeg: 114, antennaCode: 216, antennaDesignKhz: 4500, technicalSource: 'hfcc', sources: ['eibi', 'hfcc'] });
     expect(d.antennas).toEqual({ 216: 'AHR(S)4/4/0.5' });
     expect(d.entries[0].antennaSlewDeg).toBeUndefined();
+  });
+
+  it('gives parameters only to entries EiBi lists, not to those only another schedule gives', () => {
+    const d = dataset([woofferton], [{ sources: ['wrmi'] }, { sources: ['eibi', 'wrmi'] }]);
+    const stats = enrichFromHfcc(d, { records: [rec({})], sites: new Map([['WOF', hsite('WOF', 'Woofferton', 'G', 52.32, -2.72)]]), antennas }, hfccEligible);
+    expect(stats.matched).toBe(1);
+    expect(d.entries[0].powerKw).toBeUndefined();
+    expect(d.entries[0].sources).toEqual(['wrmi']);
+    expect(d.entries[1]).toMatchObject({ powerKw: 250, technicalSource: 'hfcc', sources: ['eibi', 'wrmi', 'hfcc'] });
   });
 
   it('needs the records to overlap at least half of the shorter of entry and records', () => {

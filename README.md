@@ -159,9 +159,9 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/propagation/voacapl.test.ts` | Engine against the original VOACAP 16.1207 (voacapl) on 16 circuits |
 | `tests/spaceweather.test.ts` | R12 conversion, fallbacks, Kp, update parsing |
 | `tests/update.test.ts` | Schedule database update: season choice, validation, keeping the last good data, EiBi-only data or the last validated HFCC parameters when HFCC fails |
-| `tests/hfcc.test.ts` | HFCC file parsing (ITU format, days, dates, slew), ITU antenna classes, site pairing and entry matching (time overlap) |
+| `tests/hfcc.test.ts` | HFCC file parsing (ITU format, days, dates, slew), ITU antenna classes, site pairing and entry matching (time overlap; only entries EiBi lists) |
 | `tests/zip.test.ts` | ZIP reader for the HFCC download |
-| `tests/wrmi.test.ts` | WRMI's spreadsheet (cells, borders, merged boxes), grid and tables, extraction rules, merge into EiBi (confirm, correct, add, trim), update with fallback and season check, operator power levels, double-rhomboid pattern, on-air status of operator-listed entries |
+| `tests/wrmi.test.ts` | WRMI's spreadsheet (cells, borders, merged boxes), grid and tables, extraction rules, merge into EiBi (confirm, correct, add, trim; tables older than EiBi's logs do not override them), update with fallback and season check, operator power levels, double-rhomboid pattern, on-air status of operator-listed entries |
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline; place search (word matching, small Argentine towns) |
 | `tests/antenna.test.ts` | Antenna assumptions, documented antenna patterns and types (directional, bidirectional, non-directional), power sources (schedule, site name, borrowed, class range), switching off each piece |

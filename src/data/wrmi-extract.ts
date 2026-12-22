@@ -137,6 +137,11 @@ export interface WrmiRelay {
   /** WRMI programme system, and the time basis of its table. */
   system: string;
   basis: 'UTC' | 'ET';
+  /**
+   * The date from which the table says it is effective (ISO), or null when it gives none. Several
+   * tables carry dates older than the grid; wrmi-merge.ts weighs them against EiBi's logs.
+   */
+  tableEffective: string | null;
 }
 
 export interface WrmiMention {
@@ -377,6 +382,7 @@ export function extractWrmi(
           ...validity,
           system: table.system,
           basis: table.basis,
+          tableEffective: table.effective,
         };
         const key = JSON.stringify([relay.khz, relay.startMin, relay.endMin, relay.station, languageKey(languages), relay.system, relay.basis]);
         const g = groups.get(key) ?? groups.set(key, { relay, days: new Set() }).get(key)!;

@@ -259,11 +259,10 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
 
    B26: 13 transmitters, 153 on-air transmitter-hours, 9 system tables. Of 265 table
    programmes (one per day and slot) naming one of the broadcasters, 181 give 43 relays
-   (frequency, times, days, broadcaster, language); the grid names them 48 times (frequency and
-   hour). Not used: 29 programmes
-   whose system is not on the air then (Internet-only, or a slot that moved), 21 contradicted by
-   the grid's language, 14 on no frequency the table or grid gives, 13 without a language, 7 with
-   two languages.
+   (frequency, times, days, broadcaster, language, table date); the grid names them 48 times
+   (frequency and hour). Not used: 29 programmes whose system is not on the air then
+   (Internet-only, or a slot that moved), 21 contradicted by the grid's language, 14 on no
+   frequency the table or grid gives, 13 without a language, 7 with two languages.
 4. **Validate and keep.** At least 8 transmitters, 60 on-air hours, 5 tables and 10 relays, and
    the grid's season must be the dataset's. The facts are written to `public/data/wrmi.json`
    (12 KB). If the page links no spreadsheet, the download fails or the checks fail, the
@@ -274,14 +273,21 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
 5. **Merge** (`wrmi-merge.ts`) into the entries of the EiBi site within 2 km of WRMI's published
    coordinates (EiBi's "Okeechobee, FL (WYFR)", 0 km), before the HFCC parameters are matched:
    - **Precedence.** WRMI runs the transmitters, so for this site its schedule decides when a
-     transmitter is on the air and, for the relays its tables give, the days, times and
-     language. EiBi, compiled from many sources, is kept for everything else; HFCC
-     registrations say what may be transmitted, not what is, and give only the transmitter
-     parameters.
+     transmitter is on the air (the grid, effective from the season's start) and, for the
+     relays its tables give, the days, times and language. Authority is weighed against age:
+     several tables are dated March 2024, so a table does not change an EiBi entry that a
+     listener logged after the table's date (EiBi's `[MMYY]` marker later than the table's
+     month; any log when the table has no date). The relay is then not used ("superseded"),
+     and EiBi's entries stay as they are, without `wrmi` in their sources. EiBi's "irregular"
+     names no days, so WRMI's days refine it and are applied. EiBi, compiled from many sources,
+     is kept for everything else; HFCC registrations say what may be transmitted, not what is,
+     and give only the transmitter parameters.
    - **On-air hours:** a weekly entry loses the hours its transmitter is off the air. Dated
      entries (special broadcasts) are left alone.
    - **Relays:** an entry of the same broadcaster with the same times and a compatible language
      takes WRMI's days (EiBi's language is kept: EiBi's "Mandarin" for WRMI's "Chinese").
+     EiBi's only entry of the broadcaster at those times, in another language, takes WRMI's
+     language when WRMI gives one for the whole slot; it stays EiBi's entry, corrected.
      Otherwise a new entry is added, in WRMI's language, or EiBi's for that broadcaster and
      slot when WRMI's labels give none; with neither, the relay is not used. Overlapping
      entries give way: the same broadcaster's on every day (the table gives the slot for the
@@ -292,15 +298,24 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
      grid in every hour of the entry (in a compatible language or none), or a relay. Its
      language is still EiBi's. An entry WRMI lists is not treated as unconfirmed because of an
      old EiBi log (MODEL.md, "On air").
+   - **HFCC parameters** are matched afterwards, only to entries EiBi lists (`eibi` in
+     `sources`), the use the HFCC agreed to (THIRD_PARTY_NOTICES.md, "HFCC"). The new entries
+     only WRMI lists get none, though HFCC registers their transmitters: extending HFCC's
+     parameters to them would need the HFCC's agreement first (`hfccEligible` in
+     `scripts/lib/schedule-update.ts`).
    - **Beam:** after the HFCC parameters, an entry with none gets the azimuth of its
      transmitter's beam (`technicalSource: "wrmi"`). Where both exist they agree (all 12 beams
-     with an azimuth; for 17790 kHz, "SAM/AFR", WRMI gives none and HFCC 160°).
+     with an azimuth; for 17790 kHz, "SAM/AFR", WRMI gives none and HFCC 160°). Such entries
+     have no documented power or antenna: the model uses WRMI's power levels and its generic
+     directional antenna (MODEL.md, "Transmitter").
 
 B26 (WRMI grid effective 1 November 2026, read 22 December; EiBi of 20 December): of 64 EiBi
-entries at the site, 49 are confirmed as they are, 7 take WRMI's days, 2 are shortened and 1 is
-replaced by an entry in WRMI's language (`meta.json`: corrected 8, trimmed 2, removed 1); 13
-relays are new (added 13), so the site has 77 entries; 1 entry gets WRMI's azimuth. All 13 new
-entries then match HFCC records (HFCC-matched entries 2,909 → 2,922).
+entries at the site, 49 are confirmed as they are, 4 take WRMI's days, 1 takes WRMI's language,
+2 are shortened (`meta.json`: corrected 5, trimmed 2); 3 relays are superseded by later EiBi
+logs; 13 relays are new (added 13), so the site has 77 entries. The 13 new entries and one EiBi
+entry without HFCC parameters (NDR's Christmas Eve broadcast) get WRMI's azimuth (azimuths 14);
+the HFCC parameters of the 63 others are unchanged (HFCC-matched entries: 2,909, as without
+WRMI).
 
 | | Frequency, UTC, days | Broadcast |
 |---|---|---|
@@ -312,12 +327,12 @@ entries then match HFCC records (HFCC-matched entries 2,909 → 2,922).
 | | 9955 kHz, 1300–1330 daily and 1330–1400 Mo–Fr (ET table) | Radio Prague, English; Radio Slovakia Int., Spanish |
 | | 15770 kHz, 0600–0630, Mo, Tu | Radio Prague, English |
 | | 15770 kHz, 1000–1100 Su, 2000–2100 Mo | WRMI (E Bible Fellowship), Arabic, Russian |
-| Corrected | 9455 kHz, 2300–0000 | RAE, Portuguese: irregular → Tu, Th, Fr |
-| | 15770 and 17790 kHz, 2230–2300 | Radio Prague: daily → Mo–Fr (Saturdays Mystery for Joy, which EiBi also lists) |
+| Corrected | 9455 kHz, 2300–0000 | RAE, Portuguese: irregular → Tu, Th, Fr (the grid names RAE Portuguese there) |
 | | 15770 kHz, 0730–0800 | Radio Prague: daily → Tu–Su |
 | | 5800 and 17790 kHz, 0130–0200 | Radio Slovakia Int.: daily → Tu–Sa |
-| | 7780 kHz, 0900–1000 | Voice of Indonesia: daily → Tu (see below) |
-| | 5010 kHz, 2300–0000 | WRMI: English → Spanish ("E Bible Fellowship Spanish") |
+| | 5010 kHz, 2300–0000 | WRMI: English → Spanish ("E Bible Fellowship Spanish", also in the grid) |
+| Superseded (EiBi kept) | 7780 kHz, 0900–1000 | Voice of Indonesia daily, logged 12/2026; System C table (March 2024): Tu |
+| | 15770 and 17790 kHz, 2230–2300 | Radio Prague daily, logged 11/2026; System H table (March 2024): Mo–Fr |
 | Shortened | 9955 kHz | WRMI 2200–0300 → 2200–0100 (off the air 0100–0300) |
 | | 5850 kHz, 2230–2300 | WRMI: daily → Su (RAE on the other days) |
 
@@ -328,8 +343,14 @@ Radio Prague's French 2300 UTC (5850 kHz, 2023), both in WRMI's current tables.
 **Discrepancies.**
 - Voice of Indonesia, 7780 kHz: EiBi lists it daily 0900–1000, logged in December 2026; WRMI's
   System C table ("effective March 10, 2024") gives it on Tuesdays only and other programmes on
-  the other days, and the grid labels no programme in that hour. WRMI's table is applied, by
-  the precedence above; this is the correction most likely to be wrong.
+  the other days, and the grid labels no programme in that hour. EiBi's later evidence is kept.
+- Radio Prague, 15770 and 17790 kHz, 2230–2300: EiBi daily, logged November 2026; WRMI's System
+  H table (March 2024) Mon–Fri. EiBi also lists Mystery for Joy on 15770 kHz on Saturdays at
+  that time, which agrees with WRMI's table; EiBi's later log is kept all the same, since the
+  rule does not weigh such partial support.
+- The corrections that remain rest on tables dated March 2024 too (Systems C, D and H), where
+  EiBi's entry has no later log. For each of them the grid of November 2026 names the
+  broadcaster, in that language, in the same hour; only the days come from the older tables.
 - 9455 kHz, 0400–0500: on the air in WRMI's grid, with no EiBi entry and no language in WRMI's
   labels. Not added.
 - Radio Liberty, 15770 kHz, 0400–0500 Mo–Fr (EiBi, logged July 2025): not in WRMI's System K

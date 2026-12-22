@@ -92,8 +92,11 @@ the frequency managers' table.
 the public HFCC data as you describe it, including the credit to the HFCC as a source." The
 in-app credits say so ("Datos utilizados con autorización expresa de la HFCC"). The permission
 covers the use documented above. A wider use, such as importing HFCC records that EiBi does not
-list, would be checked with the HFCC first. The updater keeps its `--no-hfcc` option, which
-drops the parameters; the rest of the data does not depend on them.
+list, would be checked with the HFCC first. For the same reason, entries that come from WRMI's
+schedule alone (transmissions EiBi does not list; see "WRMI") get no HFCC parameters, though
+HFCC records match them; the updater gives HFCC's parameters only to entries with `eibi` among
+their sources (`hfccEligible`, `scripts/lib/schedule-update.ts`). The updater keeps its
+`--no-hfcc` option, which drops the parameters; the rest of the data does not depend on them.
 
 ### WRMI
 
@@ -113,7 +116,8 @@ spreadsheet through Google's export, keeps it in memory and reads from its first
 - for the broadcasters EiBi already lists under these names (R.Argentina al Exterior, Radio
   Prague, Radio Slovakia Int., Radio Taiwan Int., Voice of Indonesia, Radio Africa Network, and
   WRMI itself), the frequency, start and end time (UTC), days, language and validity of each
-  programme WRMI's tables give, and the hours in which the grid names them.
+  programme WRMI's tables give, with the date of the table, and the hours in which the grid names
+  them.
 
 These facts, and nothing else of the spreadsheet, are written to `public/data/wrmi.json`
 (about 12 KB, with the season, the grid's effective date and the time of reading). They
@@ -121,7 +125,8 @@ correct and complete the schedule's entries at WRMI's site (`public/data/schedul
 corrected and added entries list `wrmi` among their sources, and an azimuth taken from WRMI has
 `technicalSource: "wrmi"`). From the technical page, a few figures are kept, each as stated:
 the site's coordinates, the number and power of the transmitters and the levels they can run at
-(`src/data/wrmi-facility.ts`, used for the power estimate and part of the app), and the type,
+(`src/data/wrmi-facility.ts`, part of the app; the levels are used as the power of WRMI's
+transmissions whose power no source documents), and the type,
 orientation, frequency range, nominal gain, take-off angle, beamwidth and, for the double
 rhomboids, dimensions of the 23 antennas (`src/data/wrmi-antennas.ts`, in the repository only,
 not used for predictions; see docs/MODEL.md). How they are used: [docs/DATA.md](docs/DATA.md),
@@ -251,9 +256,9 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
   para las emisiones que también figuran en EiBi, con autorización expresa de la HFCC (21 de
   diciembre de 2026).
 - **Programación y transmisores de WRMI:** WRMI (Radio Miami International), <https://wrmi.net/>.
-  De la programación y de la descripción técnica que WRMI publica en su sitio se toman solo
-  datos: frecuencias, horarios, días e idiomas de lo que transmite desde Okeechobee (Florida),
-  rumbo de sus antenas y potencia de sus transmisores. No se reproduce su planilla ni sus textos.
+  Frecuencias, horarios, días de emisión, idiomas, potencia y rumbo de las transmisiones desde
+  Okeechobee (Florida), según los datos publicados por WRMI. No se reproduce su planilla ni sus
+  textos.
 - **Actividad solar y geomagnética:** NOAA Space Weather Prediction Center (dominio público,
   Gobierno de EE. UU.).
 - **Modelo de propagación:** VOACAP (NTIA/ITS, Gobierno de EE. UU.), en la versión DVOACAP de

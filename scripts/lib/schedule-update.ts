@@ -251,6 +251,7 @@ function wrmiMeta(o: WrmiOutcome, retrievedAt: string, previous: DataMeta): NonN
         confirmed: s.confirmed,
         trimmed: s.trimmed,
         removed: s.removed,
+        superseded: s.superseded,
         ...(o.azimuths !== undefined ? { azimuths: o.azimuths } : {}),
       }
     : {};
@@ -288,11 +289,18 @@ export function addHfccParameters(
       `HFCC files look incomplete (${schedule.records.length} records, ${sites.size} sites, ${antennas.size} antennas)`,
     );
   }
-  const stats = enrichFromHfcc(data, { records: schedule.records, sites, antennas });
+  const stats = enrichFromHfcc(data, { records: schedule.records, sites, antennas }, hfccEligible);
   const version = schedule.processed ? `${data.season.code}, processed ${schedule.processed}` : data.season.code;
   data.sources = [...data.sources, { ...HFCC_SOURCE, version, retrievedAt }];
   return stats;
 }
+
+/**
+ * The entries HFCC's parameters may be given to: those EiBi lists. The HFCC agreed to the use of
+ * its data for the transmissions also listed by EiBi (THIRD_PARTY_NOTICES.md, "HFCC"); entries
+ * only WRMI's schedule lists are outside that description, so they get none until the HFCC agrees.
+ */
+export const hfccEligible = (e: ScheduleEntry): boolean => e.sources.includes(EIBI_SOURCE.id);
 
 /** What identifies a transmission across two builds of the schedule: station, site, frequency, times, days and dates. */
 function transmissionKey(d: ScheduleData, e: ScheduleEntry): string {
@@ -326,7 +334,7 @@ export function retainHfccParameters(
   let entries = 0;
   const codes = new Set<number>();
   for (const e of data.entries) {
-    if (e.powerKw !== undefined || e.azimuthDeg !== undefined || e.antennaCode !== undefined) continue;
+    if (e.powerKw !== undefined || e.azimuthDeg !== undefined || e.antennaCode !== undefined || !hfccEligible(e)) continue;
     const p = byKey.get(transmissionKey(data, e));
     if (!p) continue;
     if (p.powerKw !== undefined) e.powerKw = p.powerKw;

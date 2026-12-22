@@ -120,9 +120,8 @@ export function InfoSheet({
           </li>
           <li>
             <strong>Programación y transmisores de WRMI: WRMI</strong> (Radio Miami International),{' '}
-            <a href="https://wrmi.net/schedule/" rel="noopener noreferrer">wrmi.net</a>. Frecuencias, horarios, días e idiomas de lo que
-            transmite desde Okeechobee (Florida) y potencia de sus transmisores, tomados de la programación y de la descripción técnica que
-            WRMI publica en su sitio.
+            <a href="https://wrmi.net/schedule/" rel="noopener noreferrer">wrmi.net</a>. Frecuencias, horarios, días de emisión, idiomas,
+            potencia y rumbo de las transmisiones desde Okeechobee (Florida), según los datos publicados por WRMI.
           </li>
           <li>
             <strong>Actividad solar y geomagnética: NOAA Space Weather Prediction Center</strong> (dominio público, Gobierno de EE. UU.),{' '}
