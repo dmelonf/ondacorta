@@ -23,13 +23,30 @@ export interface ReceiverLocation {
   timeZone: string;
 }
 
-/** Default receiver: Mar del Plata, Buenos Aires, Argentina. */
+/**
+ * Fallback receiver: Mar del Plata, Buenos Aires, Argentina. The location follows the device by
+ * default (Settings.followDevice); this place is used until the device gives its position, and
+ * when it cannot or may not.
+ */
 export const DEFAULT_LOCATION: ReceiverLocation = {
   label: 'Mar del Plata, Argentina',
   lat: -38.0055,
   lon: -57.5426,
   timeZone: 'America/Argentina/Buenos_Aires',
 };
+
+/**
+ * Following the device's position (see src/hooks/useFollowDevice.ts):
+ *   waitMs     how long the first visit waits for a position before showing Mar del Plata;
+ *   retryMs    a position is asked for again when the app returns to the foreground after this;
+ *   movedKm    the location changes only when the device has moved farther than this. The
+ *              position a browser gives without GPS is good to a few hundred metres or a few
+ *              kilometres, and a shorter move changes paths of hundreds or thousands of
+ *              kilometres very little;
+ *   placeKm    the label is the nearest place's name when it is this close ("Heidelberg,
+ *              Alemania"), "Cerca de …" up to nearKm, and the coordinates beyond.
+ */
+export const FOLLOW_DEVICE = { waitMs: 10_000, retryMs: 15 * 60_000, movedKm: 2, placeKm: 15, nearKm: 50 } as const;
 
 /**
  * With the "En castellano" filter, a programme in another language is listed too if one of its
@@ -63,5 +80,6 @@ export const DATA_PATHS = {
   iono: (month: number) => `iono/month${String(month).padStart(2, '0')}.bin`,
   geoIndex: 'geo/index.json',
   geoShard: (key: string) => `geo/cities-${key}.json`,
+  geoNear: (tile: string) => `geo/near/${tile}.json`,
   worldMap: 'geo/world.json',
 } as const;

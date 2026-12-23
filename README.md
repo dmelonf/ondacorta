@@ -5,8 +5,11 @@ broadcasts on air right now for the listener's location, ranked by **predicted r
 not by distance. The interface is in Argentine Spanish. The code and developer documentation
 are in English.
 
-- **Default location:** Mar del Plata, Argentina. Any place can be chosen by city search, map,
-  coordinates or browser geolocation.
+- **Location:** by default the device's own position (browser geolocation), refreshed on each
+  visit and named after the nearest place in the app's place list ("Heidelberg, Alemania";
+  "Cerca de …" beyond 15 km). Mar del Plata, Argentina, is used until the position is known, and
+  when it is refused or unavailable. Any place can be chosen by city search, map or
+  coordinates, and "Volver a mi ubicación" follows the device again.
 - **All stations:** two chips under the search bar choose between the stations available now
   (the default) and "Todas las emisoras": the whole schedule, whatever the time and the predicted
   reception, in alphabetical order or narrowed by the search. Results are grouped by station,
@@ -67,7 +70,7 @@ src/
   spaceweather/        solar index (R12 from F10.7) and Kp
   ranking/             selection, grouping by programme, ranking by SNR; search of all stations
   worker/              Web Worker and the testable EngineHost
-  geo/                 geodesy, offline place search, time zones
+  geo/                 geodesy, offline place search and nearest place, time zones
   i18n/                Spanish strings (es.ts), names, number/time formatting
   state/               settings in localStorage
   ui/                  React components (cards, sheets, map)
@@ -114,11 +117,16 @@ public/                static data served with the site
 
 - **No tracking.** No accounts, cookies, analytics or external scripts. Text uses the
   device's own fonts, and the flag font for Windows is self-hosted.
-- **Location stays local.** The chosen location and filters are stored only in the browser's
+- **Location stays local.** The location and filters are stored only in the browser's
   `localStorage`. Place search runs on static files from the site itself, so typed text and
-  coordinates are not sent anywhere.
-- **Geolocation** is requested only when the user taps "Usar mi ubicación actual", and the
-  result stays in the browser.
+  coordinates are not sent anywhere; the site only sees which file is fetched (the one for the
+  first two letters typed).
+- **Geolocation** is requested when the app opens, while the location follows the device (the
+  default), and when the user taps "Volver a mi ubicación". The position stays in the browser.
+  To name it, the app fetches from the site the place list of the 5° square that holds it
+  (about 550 km across), so the site sees which square that is; the IP address of any web
+  request usually says as much or more. A refusal stops the app from asking again until the
+  user taps "Volver a mi ubicación".
 - The page sets `referrer: no-referrer`.
 
 ## Publishing
@@ -172,7 +180,8 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/antenna.test.ts` | Antenna assumptions, documented antenna patterns and types (directional, bidirectional, non-directional), power sources (schedule, site name, borrowed, class range), switching off each piece |
 | `tests/antenna-pattern.test.ts` | Antenna patterns against ITU-R BS.80-3 tables and BS.705-2 figures, slew, floor, integration step; documented gain uncertainty; the narrow-screen front-to-back correction (size, continuity, normalisation) |
 | `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names, and the broadcasters they are tied to |
-| `tests/settings.test.ts` | Stored preferences and validation |
+| `tests/settings.test.ts` | Stored preferences and validation; following the device by default, and settings saved before it |
+| `tests/nearest-place.test.ts` | Nearest-place tiles (edges, date line, poles), the nearest place against a full scan, labels, when a new position replaces the location |
 
 ## License
 

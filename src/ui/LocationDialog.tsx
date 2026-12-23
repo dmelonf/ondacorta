@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { DEFAULT_LOCATION, type ReceiverLocation } from '../config/app';
+import type { ReceiverLocation } from '../config/app';
 import { flagEmoji } from '../data/codes/countries';
+import { deviceLocation } from '../geo/device-location';
+import { devicePosition } from '../geo/device-position';
 import { normalizeLon } from '../geo/geodesy';
 import { searchPlaces, type Place } from '../geo/place-search';
 import { timeZoneFor, zoneChoices } from '../geo/timezone';
@@ -27,7 +29,8 @@ export function LocationDialog({
   open: boolean;
   current: ReceiverLocation;
   onClose: () => void;
-  onSave: (loc: ReceiverLocation) => void;
+  /** followDevice: the location follows the device ("Volver a mi ubicación") or is a chosen place. */
+  onSave: (loc: ReceiverLocation, followDevice: boolean) => void;
 }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[] | null>(null);
@@ -75,15 +78,16 @@ export function LocationDialog({
   const lonErr = lonText.trim() === '' || !Number.isFinite(lonNum) || Math.abs(lonNum) > 180 ? T.invalidLon : null;
 
   /**
-   * A place picked by search, map, geolocation or coordinates is used at once. Only a point with no
-   * civil time zone (open sea) waits, so that the user can choose the zone first.
+   * A place picked by search, map or coordinates is used at once, and the location stops following
+   * the device. Only a point with no civil time zone (open sea) waits, so that the user can choose
+   * the zone first.
    */
   const pick = (lat: number, lon: number, label?: string) => {
     const d = { lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(normalizeLon(lon) * 1e4) / 1e4 };
     const picked = { ...d, label: label ?? `${T.custom} (${formatCoords(d.lat, d.lon)})` };
     const guess = timeZoneFor(d.lat, d.lon);
     if (guess.zone && !guess.nautical) {
-      onSave({ ...picked, timeZone: guess.zone });
+      onSave({ ...picked, timeZone: guess.zone }, false);
       return;
     }
     setManualZone('UTC');
@@ -92,25 +96,22 @@ export function LocationDialog({
     setLonText(String(d.lon));
   };
 
-  const useGeolocation = () => {
-    if (!('geolocation' in navigator)) {
-      setGeoState('unavailable');
+  /** The device's position, named after the nearest place; the location follows the device again. */
+  const backToMyLocation = async () => {
+    setGeoState('locating');
+    const r = await devicePosition();
+    if (!r.ok) {
+      setGeoState(r.reason);
       return;
     }
-    setGeoState('locating');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGeoState('idle');
-        pick(pos.coords.latitude, pos.coords.longitude, `${es.myLocation} (${formatCoords(pos.coords.latitude, pos.coords.longitude)})`);
-      },
-      (err) => setGeoState(err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable'),
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 },
-    );
+    const loc = await deviceLocation(r.lat, r.lon);
+    setGeoState('idle');
+    onSave(loc, true);
   };
 
   const confirm = () => {
     if (!draft) return;
-    onSave({ label: draft.label, lat: draft.lat, lon: draft.lon, timeZone: manualZone });
+    onSave({ label: draft.label, lat: draft.lat, lon: draft.lon, timeZone: manualZone }, false);
   };
 
   return (
@@ -177,20 +178,17 @@ export function LocationDialog({
         </section>
       )}
 
-      <div className="button-row sheet-section">
-        {draft && (
+      {draft && (
+        <div className="button-row sheet-section">
           <button type="button" className="primary" onClick={confirm}>
             {T.useThisPlace}
           </button>
-        )}
-        <button type="button" className="secondary" onClick={() => onSave(DEFAULT_LOCATION)}>
-          {T.restoreDefault}
-        </button>
-      </div>
+        </div>
+      )}
 
       <section className="sheet-section">
-        <button type="button" className="secondary" style={{ width: '100%' }} onClick={useGeolocation}>
-          <Icon name="locate" /> {geoState === 'locating' ? T.locating : T.useMyLocation}
+        <button type="button" className="secondary" style={{ width: '100%' }} onClick={() => void backToMyLocation()} disabled={geoState === 'locating'}>
+          <Icon name="locate" /> {geoState === 'locating' ? T.locating : T.backToMyLocation}
         </button>
         <p className="hint" style={{ marginTop: 8, fontSize: 13 }}>
           {geoState === 'denied' ? T.geoDenied : geoState === 'unavailable' ? T.geoUnavailable : T.geoPrivacy}

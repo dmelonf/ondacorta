@@ -11,9 +11,11 @@ interface Shard {
   recs: Rec[];
   keys: [string, number][];
 }
-interface GeoIndex {
+export interface GeoIndex {
   shards: string[];
   admin1: string[];
+  /** Nearest-place tiles (src/geo/near-tiles.ts); absent from indexes built before them. */
+  near?: { tileDeg: number; tiles: string[] };
 }
 
 export interface Place {
@@ -29,9 +31,12 @@ const base = import.meta.env.BASE_URL;
 let indexPromise: Promise<GeoIndex> | null = null;
 const shardPromises = new Map<string, Promise<Shard | null>>();
 
-function loadIndex(): Promise<GeoIndex> {
+export function loadGeoIndex(): Promise<GeoIndex> {
   indexPromise ??= fetch(base + DATA_PATHS.geoIndex).then((r) => {
-    if (!r.ok) throw new Error('index');
+    if (!r.ok) {
+      indexPromise = null; // let a later call try again
+      throw new Error('index');
+    }
     return r.json() as Promise<GeoIndex>;
   });
   return indexPromise;
@@ -54,7 +59,7 @@ function loadShard(key: string, index: GeoIndex): Promise<Shard | null> {
 export async function searchPlaces(query: string, limit = 8): Promise<Place[]> {
   const q = normalizeForSearch(query);
   if (q.length < 2) return [];
-  const index = await loadIndex();
+  const index = await loadGeoIndex();
   const shard = await loadShard(shardKeyFor(q), index);
   if (!shard) return [];
   // Keys are sorted: binary search for the first key >= q, then scan the prefix range.

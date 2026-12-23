@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { APP, INITIAL_VISIBLE, MORE_STEP, STORM_LOOKAHEAD_H, STORM_MIN_KP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
+import { useFollowDevice } from './hooks/useFollowDevice';
 import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
 import { es } from './i18n/es';
 import { formatTime, relativeDayTime, stormLabel } from './i18n/format';
@@ -65,13 +66,18 @@ async function copyText(text: string): Promise<boolean> {
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
-  const updateSettings = useCallback((patch: Partial<Settings>) => {
+  /** A patch, or a function of the current settings giving one (null: no change). */
+  const updateSettings = useCallback((patch: Partial<Settings> | ((s: Settings) => Partial<Settings> | null)) => {
     setSettings((s) => {
-      const next = { ...s, ...patch };
+      const p = typeof patch === 'function' ? patch(s) : patch;
+      if (!p) return s;
+      const next = { ...s, ...p };
       saveSettings(next);
       return next;
     });
   }, []);
+  /** True while the first position of the device is awaited (the list waits for it). */
+  const locating = useFollowDevice(settings, updateSettings);
 
   const now = useMinuteClock();
   const [laterMs, setLaterMs] = useState<number | null>(null);
@@ -101,7 +107,7 @@ export default function App() {
   const timeMs = laterMs ?? Math.floor(now / MINUTE) * MINUTE;
   const params = useMemo(
     () =>
-      data
+      data && !locating
         ? {
             timeMs,
             rx: { lat: loc.lat, lon: loc.lon },
@@ -110,7 +116,7 @@ export default function App() {
             includeUncertain: settings.includeUncertain,
           }
         : null,
-    [data, timeMs, loc.lat, loc.lon, settings.noise, settings.includeOther, settings.includeUncertain],
+    [data, locating, timeMs, loc.lat, loc.lon, settings.noise, settings.includeOther, settings.includeUncertain],
   );
   const { result, busy, error: rankError } = useRanking(params);
   // The storm notice follows the actual time, also while a later time is shown, and changes as
@@ -216,12 +222,12 @@ export default function App() {
         <div className="location-bar">
           <span aria-hidden="true">📍</span>
           <span className="visually-hidden">{es.myLocation}: </span>
-          <span className="location-label">{loc.label}</span>
+          <span className="location-label">{locating ? es.location.locating : loc.label}</span>
           <span className="dot" aria-hidden="true">·</span>
           <button type="button" className="link-button" onClick={() => setSheet('location')} aria-label={es.changeLocation}>
             {es.change}
           </button>
-          <span className="local-time">{es.localTime}: {formatTime(now, loc.timeZone)}</span>
+          {!locating && <span className="local-time">{es.localTime}: {formatTime(now, loc.timeZone)}</span>}
         </div>
       </header>
 
@@ -407,8 +413,8 @@ export default function App() {
             open={sheet === 'location'}
             current={loc}
             onClose={() => setSheet(null)}
-            onSave={(l: ReceiverLocation) => {
-              updateSettings({ location: l });
+            onSave={(l: ReceiverLocation, followDevice: boolean) => {
+              updateSettings({ location: l, followDevice });
               setSheet(null);
             }}
           />

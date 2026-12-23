@@ -2,7 +2,8 @@
  * Builds the offline geographic data used by the location dialog and maps:
  *
  *   public/geo/cities-<k>.json   place-search shards (by the first two letters of the normalised name)
- *   public/geo/index.json        shard list, admin-1 names and attribution
+ *   public/geo/near/<tile>.json  the same places by map tile, to name the device's position
+ *   public/geo/index.json        shard list, tile list, admin-1 names and attribution
  *   public/geo/world.json        land outlines as SVG path data (equirectangular, degrees)
  *   src/data/codes/country-centers.json  most populous place per country (fallback transmitter
  *                                     location when a schedule gives only the country)
@@ -17,13 +18,14 @@
  *
  * Run:  npm run data:geo   (downloads GeoNames into data-raw/geonames/ if missing)
  */
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
+import { NEAR_TILE_DEG, nearTileKey } from '../src/geo/near-tiles';
 import { normalizeForSearch, searchKeys, shardKeyFor } from '../src/geo/search-normalize';
 import { spanishAdmin1Name, spanishPlaceName, type SpanishAlternate } from './lib/spanish-place-names';
 
@@ -48,7 +50,11 @@ async function download(name: string): Promise<void> {
  */
 const EXTRA_COUNTRIES = ['AR'];
 
-/** Populated-place codes left out of the country dumps: abandoned, historical, destroyed, and sections of a place. */
+/**
+ * Populated-place codes left out of the country dumps, and out of the nearest-place index:
+ * abandoned, historical, destroyed, and sections of a place (a district is not shown as the name
+ * of the device's position: the place it belongs to is).
+ */
 const SKIP_FEATURE_CODES = new Set(['PPLQ', 'PPLH', 'PPLW', 'PPLCH', 'PPLX']);
 
 /** Latin-script check for alternate names (keeps the index small and useful in Spanish). */
@@ -137,11 +143,15 @@ async function main(): Promise<void> {
     s.recs.push(rec);
   };
 
+  // Nearest-place tiles: name (in Spanish), country, lat, lon.
+  type NearRec = [string, string, number, number];
+  const near = new Map<string, NearRec[]>();
+
   let count = 0;
   const seen = new Set<string>();
   /** One GeoNames row (same columns in cities1000 and the country dumps). */
   const addPlace = (f: string[]) => {
-    const [id, name, ascii, alternates, latS, lonS, , , cc, , a1] = f;
+    const [id, name, ascii, alternates, latS, lonS, , featureCode, cc, , a1] = f;
     if (seen.has(id)) return;
     seen.add(id);
     const pop = Number(f[14]) || 0;
@@ -159,6 +169,12 @@ async function main(): Promise<void> {
       }
     }
     for (const k of keys) if (k) add(k, rec);
+    if (!SKIP_FEATURE_CODES.has(featureCode)) {
+      const tile = nearTileKey(lat, lon);
+      let list = near.get(tile);
+      if (!list) near.set(tile, (list = []));
+      list.push([shown, cc, lat, lon]);
+    }
     if (!centers[cc] || pop > centers[cc].pop) centers[cc] = { pop, lat, lon };
     count++;
   };
@@ -195,11 +211,16 @@ async function main(): Promise<void> {
     keys.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
     writeFileSync(join(OUT, `cities-${k}.json`), JSON.stringify({ recs, keys }));
   }
+  const nearKeys = [...near.keys()].sort();
+  rmSync(join(OUT, 'near'), { recursive: true, force: true });
+  mkdirSync(join(OUT, 'near'), { recursive: true });
+  for (const k of nearKeys) writeFileSync(join(OUT, 'near', `${k}.json`), JSON.stringify(near.get(k)));
   writeFileSync(
     join(OUT, 'index.json'),
     JSON.stringify({
       formatVersion: 2,
       shards: shardKeys,
+      near: { tileDeg: NEAR_TILE_DEG, tiles: nearKeys },
       admin1: adminNames,
       attribution: 'GeoNames (https://www.geonames.org/), CC BY 4.0',
       places: count,
@@ -239,7 +260,9 @@ async function main(): Promise<void> {
     join(OUT, 'world.json'),
     JSON.stringify({ attribution: 'Natural Earth (public domain) via world-atlas', d: paths.join('') }),
   );
-  console.log(`GeoNames places: ${count}; shards: ${shardKeys.length}; world path chars: ${paths.join('').length}`);
+  console.log(
+    `GeoNames places: ${count}; shards: ${shardKeys.length}; nearest-place tiles: ${nearKeys.length}; world path chars: ${paths.join('').length}`,
+  );
 }
 
 void main();

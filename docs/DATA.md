@@ -10,7 +10,7 @@ fetched from third parties at run time, and the user's location never leaves the
 | `public/data/space-weather.json` | `npm run data:spaceweather` | Daily, by the workflow (if enabled) |
 | `public/data/meta.json` | `npm run data:schedules`, `npm run data:spaceweather` | With each update attempt |
 | `public/iono/month01.bin` … `month12.bin`, `manifest.json` | `npm run data:iono` | Never (static coefficients) |
-| `public/geo/index.json`, `cities-*.json`, `world.json`; `src/data/codes/country-centers.json` | `npm run data:geo` | Manually, rarely |
+| `public/geo/index.json`, `cities-*.json`, `near/*.json`, `world.json`; `src/data/codes/country-centers.json` | `npm run data:geo` | Manually, rarely |
 
 Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
@@ -603,7 +603,18 @@ newer `alternateNamesV2.zip`. It writes:
   Results: exact names (Spanish or GeoNames: "Londres" and "London" both put London first),
   then by population. The largest shard ("sa") is about 270 KB
   gzipped, and only the shard for what the user types is loaded.
-- `public/geo/index.json`: the list of shards and the names of first-level divisions.
+- `public/geo/near/<lat>_<lon>.json`: the same places by 5° square, named by its south-west
+  corner (`45_5` is 45–50° N, 5–10° E), to name the device's position: name in Spanish,
+  country, coordinates. Sections of places (GeoNames PPLX, e.g. the districts of Berlin or the
+  barrios of the city of Buenos Aires) are left out, so the position is named after the place
+  they belong to. 863 squares, 7.9 MB in all; the largest (45_5) is about 63 KB gzipped. The
+  app reads the square that holds the position, and a neighbouring one only when it may hold a
+  nearer place (`src/geo/nearest-place.ts`). The nearest place within 15 km gives the label
+  ("Heidelberg, Alemania"), within 50 km "Cerca de …", and beyond that the coordinates.
+  The Argentine dump lists some barrios as populated places of their own (Playa Grande, Punta
+  Mogotes in Mar del Plata), so they can be the nearest name.
+- `public/geo/index.json`: the list of shards and of nearest-place squares, and the names of
+  first-level divisions.
 - `public/geo/world.json`: Natural Earth 1:50m land as a single SVG path (0.1° precision, about
   130 KB gzipped), loaded only when a map is shown.
 - `src/data/codes/country-centers.json`: the most populous place per country, used as an
