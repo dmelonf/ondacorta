@@ -22,9 +22,10 @@ Last reviewed: 2026-12-22.
 | VOACAP reference values for tests | `tests/fixtures/voacap-sampleio.json` | DVOACAP `SampleIO` | MIT |
 | VOACAP reference values for tests | `tests/fixtures/voacapl-reference.json` | Output of voacapl 0.7.5 (the VOACAP Fortran program for Linux/macOS, J. A. Watson — <https://github.com/jawatson/voacapl>, commit `c12a98b348c39f36f2659b8b3aa97b86284c8a1d`) for circuits defined in `scripts/voacapl-reference.ts`. The program itself is not included. | VOACAP: U.S. Government work, not subject to copyright in the U.S. (NTIA/ITS disclaimer below); voacapl changes: CC0 |
 | Transmitting-antenna radiation patterns (method) and reference values for tests | `src/propagation/antenna-pattern.ts`, `tests/antenna-pattern.test.ts` | ITU-R BS.705-2 (11/2025) "HF transmitting and receiving antennas characteristics and diagrams" and ITU-R BS.80-3 "Transmitting antennas in HF broadcasting" — <https://www.itu.int/rec/R-REC-BS.705/en>, <https://www.itu.int/rec/R-REC-BS.80/en> | The equations are implemented from the Recommendations; no ITU text, figure or table is redistributed. The tests quote a few pattern values and stated gains as references, with the source named. |
-| Place names for the location search and for naming the device's position | `public/geo/cities-*.json`, `public/geo/near/*.json`, `public/geo/index.json`, `src/data/codes/country-centers.json` (processed) | GeoNames — <https://www.geonames.org/> (`cities1000`, `admin1CodesASCII`, `alternateNamesV2`, country dump `AR`) | CC BY 4.0 |
+| Place names for the location search and for naming the device's position | `public/geo/cities-*.json`, `public/geo/near/*.json`, `public/geo/zones.json`, `public/geo/index.json`, `src/data/codes/country-centers.json` (processed) | GeoNames — <https://www.geonames.org/> (`cities1000`, `admin1CodesASCII`, `alternateNamesV2`, country dump `AR`) | CC BY 4.0 |
 | World land outlines | `public/geo/world.json` (processed) | Natural Earth 1:50m land, via the `world-atlas` package | Natural Earth: public domain; `world-atlas`: ISC (text below) |
 | Time-zone boundaries | bundled from `@photostructure/tz-lookup` | tz-lookup, data from timezone-boundary-builder | Package: CC0-1.0; boundary data derived from OpenStreetMap (ODbL) |
+| A place for each time zone (approximate location) | `public/geo/zones.json` (processed, with GeoNames place names) | IANA time zone database — <https://www.iana.org/time-zones> (`zone.tab`, `backward`) | Public domain |
 | Country-flag font | bundled from `country-flag-emoji-polyfill` | Twemoji Country Flags | Code: MIT (© 2022 TalkJS); flag artwork: Twemoji © Twitter, CC BY 4.0 |
 | Libraries | bundled in the site's scripts | React, React DOM and scheduler; country-flag-emoji-polyfill; Vite's module-preload helper | MIT (texts under "Libraries and data bundled in the site") |
 
@@ -358,7 +359,9 @@ names of large places, first-level administrative division, country, coordinates
 population; places and divisions shown under a Spanish name chosen from GeoNames' Spanish
 alternate names by rule, with a short list of corrections (see `scripts/lib/spanish-place-names.ts`);
 split into search shards, indexed by every word of the name; the most populous place of each country is used as an
-approximate country location when a schedule gives no transmitter site.
+approximate country location when a schedule gives no transmitter site; one place per time zone,
+chosen near the IANA time zone database's reference location, is the approximate location before
+the device's position may be used.
 
 ### OpenStreetMap / timezone-boundary-builder (ODbL)
 
@@ -482,7 +485,8 @@ Esta sección resume en castellano la información de arriba. La app la muestra 
 - **Lugares del buscador:** GeoNames, licencia CC BY 4.0 (datos filtrados y reducidos).
 - **Mapa:** Natural Earth (dominio público), a través del paquete world-atlas.
 - **Zonas horarias:** tz-lookup (CC0), con límites de timezone-boundary-builder (datos de ©
-  colaboradores de OpenStreetMap, ODbL).
+  colaboradores de OpenStreetMap, ODbL), y la base de datos de zonas horarias de la IANA
+  (dominio público).
 - **Banderas:** fuente Twemoji Country Flags (gráficos Twemoji © Twitter, CC BY 4.0).
 - **Tipografías:** se usan las del propio dispositivo; no se descarga ninguna.
 - **No se usan** los datos de AOKI: sus condiciones de uso no están claras.

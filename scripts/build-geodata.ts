@@ -4,6 +4,8 @@
  *   public/geo/cities-<k>.json   place-search shards (by the first two letters of the normalised name)
  *   public/geo/near/<tile>.json  the same places by map tile, to name the device's position
  *   public/geo/index.json        shard list, tile list, admin-1 names and attribution
+ *   public/geo/zones.json        a place for each time zone, used as an approximate location before
+ *                                the device's position may be read (src/geo/zone-location.ts)
  *   public/geo/world.json        land outlines as SVG path data (equirectangular, degrees)
  *   src/data/codes/country-centers.json  most populous place per country (fallback transmitter
  *                                     location when a schedule gives only the country)
@@ -15,8 +17,11 @@
  *   GeoNames country dumps (EXTRA_COUNTRIES): every populated place of those countries, also the
  *     small towns and places without a recorded population that cities1000 leaves out
  *   Natural Earth land polygons via the world-atlas package (public domain data, ISC package)
+ *   IANA time zone database (public domain): zone.tab gives each zone's reference location, and
+ *     backward the older zone names that browsers may still report (America/Buenos_Aires)
  *
- * Run:  npm run data:geo   (downloads GeoNames into data-raw/geonames/ if missing)
+ * Run:  npm run data:geo   (downloads GeoNames into data-raw/geonames/ and the time zone database
+ *                           into data-raw/tzdb/ if missing)
  */
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -33,6 +38,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = join(ROOT, 'data-raw/geonames');
 const OUT = join(ROOT, 'public/geo');
 const GN = 'https://download.geonames.org/export/dump/';
+const TZDB = join(ROOT, 'data-raw/tzdb');
+const TZDB_URL = 'https://data.iana.org/time-zones/tzdata-latest.tar.gz';
 
 async function download(name: string): Promise<void> {
   const target = join(RAW, name);
@@ -51,11 +58,62 @@ async function download(name: string): Promise<void> {
 const EXTRA_COUNTRIES = ['AR'];
 
 /**
+ * Extra search words for every place of a country. The islands' places are shown with their Argentine
+ * names ("Puerto Argentino, Islas Malvinas") in every language, and can be found by either name.
+ */
+const COUNTRY_SEARCH_WORDS: Record<string, string[]> = {
+  FK: ['Islas Malvinas', 'Malvinas', 'Falkland Islands', 'Falklands'],
+};
+
+/**
  * Populated-place codes left out of the country dumps, and out of the nearest-place index:
  * abandoned, historical, destroyed, and sections of a place (a district is not shown as the name
  * of the device's position: the place it belongs to is).
  */
 const SKIP_FEATURE_CODES = new Set(['PPLQ', 'PPLH', 'PPLW', 'PPLCH', 'PPLX']);
+
+/** zone.tab and backward from the latest IANA release, kept in data-raw/tzdb. */
+async function downloadTzdb(): Promise<void> {
+  if (existsSync(join(TZDB, 'zone.tab')) && existsSync(join(TZDB, 'backward'))) return;
+  mkdirSync(TZDB, { recursive: true });
+  const res = await fetch(TZDB_URL, { signal: AbortSignal.timeout(300_000) });
+  if (!res.ok) throw new Error(`tzdata: HTTP ${res.status}`);
+  const archive = join(TZDB, 'tzdata-latest.tar.gz');
+  writeFileSync(archive, Buffer.from(await res.arrayBuffer()));
+  execFileSync('tar', ['-xzf', archive, '-C', TZDB, 'version', 'zone.tab', 'backward']);
+}
+
+/** "+5230+01322" or "-343600-0582700" (ISO 6709, as in zone.tab) to degrees. */
+function iso6709(s: string): { lat: number; lon: number } {
+  const m = /^([+-]\d{4}(?:\d{2})?)([+-]\d{5}(?:\d{2})?)$/.exec(s);
+  if (!m) throw new Error(`zone.tab coordinates: ${s}`);
+  const deg = (t: string, d: number) => {
+    const sign = t[0] === '-' ? -1 : 1;
+    const v = t.slice(1);
+    return sign * (Number(v.slice(0, d)) + Number(v.slice(d, d + 2)) / 60 + Number(v.slice(d + 2) || 0) / 3600);
+  };
+  return { lat: deg(m[1], 2), lon: deg(m[2], 3) };
+}
+
+function kmBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const r = Math.PI / 180;
+  const h =
+    Math.sin(((b.lat - a.lat) * r) / 2) ** 2 +
+    Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
+  return 2 * 6370 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * A zone's place is chosen among the places of the zone's country within this distance of its
+ * zone.tab reference location, which is usually the centre of the city the zone is named after, but
+ * not always (Honiara is 29 km from Pacific/Guadalcanal's). In order of preference:
+ *   1. the place the zone is named after, by any of its GeoNames names: San Juan for
+ *      America/Argentina/San_Juan, not the larger Rawson department next to it;
+ *   2. the capital, for zones named after the country (Asia/Kuwait, Europe/Malta);
+ *   3. the most populous place.
+ * A zone with no place that close (Antarctic stations, small islands) is left out.
+ */
+const ZONE_PLACE_KM = 30;
 
 /** Latin-script check for alternate names (keeps the index small and useful in Spanish). */
 const LATIN = /^[\p{Script=Latin}\s'’.\-()]+$/u;
@@ -98,6 +156,7 @@ async function main(): Promise<void> {
   await download('cities1000.zip');
   await download('admin1CodesASCII.txt');
   await download('alternateNamesV2.zip');
+  await downloadTzdb();
   const spanish = readSpanishAlternates(await extractSpanishAlternates());
   if (!existsSync(join(RAW, 'cities1000.txt'))) {
     execFileSync('unzip', ['-o', '-q', join(RAW, 'cities1000.zip'), '-d', RAW]);
@@ -146,6 +205,8 @@ async function main(): Promise<void> {
   // Nearest-place tiles: name (in Spanish), country, lat, lon.
   type NearRec = [string, string, number, number];
   const near = new Map<string, NearRec[]>();
+  /** Candidate places for zones.json (the same places as the nearest-place index). */
+  const zonePlaces: { name: string; cc: string; lat: number; lon: number; pop: number; capital: boolean; names: string }[] = [];
 
   let count = 0;
   const seen = new Set<string>();
@@ -168,12 +229,14 @@ async function main(): Promise<void> {
         if (keys.size > 40) break;
       }
     }
+    for (const w of COUNTRY_SEARCH_WORDS[cc] ?? []) keys.add(normalizeForSearch(w));
     for (const k of keys) if (k) add(k, rec);
     if (!SKIP_FEATURE_CODES.has(featureCode)) {
       const tile = nearTileKey(lat, lon);
       let list = near.get(tile);
       if (!list) near.set(tile, (list = []));
       list.push([shown, cc, lat, lon]);
+      zonePlaces.push({ name: shown, cc, lat, lon, pop, capital: featureCode === 'PPLC', names: `${name},${ascii},${alternates}` });
     }
     if (!centers[cc] || pop > centers[cc].pop) centers[cc] = { pop, lat, lon };
     count++;
@@ -227,6 +290,40 @@ async function main(): Promise<void> {
     }),
   );
 
+  // zones.json: zone -> [name (in Spanish), country, lat, lon]; old names -> current zone.
+  const zoneTab = new Map<string, { cc: string; lat: number; lon: number }>();
+  for (const line of readFileSync(join(TZDB, 'zone.tab'), 'utf8').split('\n')) {
+    if (!line || line.startsWith('#')) continue;
+    const [cc, coords, zone] = line.split('\t');
+    zoneTab.set(zone, { cc, ...iso6709(coords) });
+  }
+  const zones: Record<string, [string, string, number, number]> = {};
+  for (const [zone, ref] of [...zoneTab].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const close = zonePlaces.filter(
+      (p) => p.cc === ref.cc && Math.abs(p.lat - ref.lat) <= 0.5 && kmBetween(ref, p) <= ZONE_PLACE_KM,
+    );
+    const city = normalizeForSearch(zone.slice(zone.lastIndexOf('/') + 1).replace(/_/g, ' '));
+    const byPop = (a: (typeof close)[number], b: (typeof close)[number]) => b.pop - a.pop;
+    const best =
+      close.filter((p) => p.names.split(',').some((n) => normalizeForSearch(n) === city)).sort(byPop)[0] ??
+      close.filter((p) => p.capital).sort(byPop)[0] ??
+      close.sort(byPop)[0];
+    if (best) zones[zone] = [best.name, best.cc, best.lat, best.lon];
+  }
+  // An old name is kept only when it is not itself a zone of zone.tab: Europe/Oslo, now a link to
+  // Europe/Berlin, must not become Berlin.
+  const aliases: Record<string, string> = {};
+  for (const line of readFileSync(join(TZDB, 'backward'), 'utf8').split('\n')) {
+    const f = line.replace(/#.*/, '').trim().split(/\s+/);
+    if (f[0] !== 'Link' || f.length < 3) continue;
+    const [, target, name] = f;
+    if (zones[target] && !zones[name] && !zoneTab.has(name)) aliases[name] = target;
+  }
+  const tzdbVersion = readFileSync(join(TZDB, 'version'), 'utf8').trim();
+  const sortedAliases = Object.fromEntries(Object.entries(aliases).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  writeFileSync(join(OUT, 'zones.json'), JSON.stringify({ formatVersion: 1, tzdb: tzdbVersion, zones, aliases: sortedAliases }));
+  const missing = [...zoneTab.keys()].filter((z) => !zones[z]);
+
   const centersOut: Record<string, [number, number]> = {};
   for (const [cc, c] of Object.entries(centers).sort()) centersOut[cc] = [c.lat, c.lon];
   mkdirSync(join(ROOT, 'src/data/codes'), { recursive: true });
@@ -262,6 +359,9 @@ async function main(): Promise<void> {
   );
   console.log(
     `GeoNames places: ${count}; shards: ${shardKeys.length}; nearest-place tiles: ${nearKeys.length}; world path chars: ${paths.join('').length}`,
+  );
+  console.log(
+    `Time zones (tzdb ${tzdbVersion}): ${Object.keys(zones).length} with a place, ${Object.keys(sortedAliases).length} old names; without a place: ${missing.join(', ')}`,
   );
 }
 

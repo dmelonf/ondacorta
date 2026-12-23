@@ -21,12 +21,17 @@ export interface ReceiverLocation {
   lon: number;
   /** IANA time zone used to show local times ("UTC" if none applies). */
   timeZone: string;
+  /**
+   * Guessed from the device's time zone (src/geo/zone-location.ts), not from its position: shown
+   * as "(aprox.)" and replaced by the device's position as soon as the browser may give it.
+   */
+  approximate?: true;
 }
 
 /**
  * Fallback receiver: Mar del Plata, Buenos Aires, Argentina. The location follows the device by
- * default (Settings.followDevice); this place is used until the device gives its position, and
- * when it cannot or may not.
+ * default (Settings.followDevice); this place is used only when neither the device's position nor
+ * its time zone gives a place (src/hooks/useFollowDevice.ts).
  */
 export const DEFAULT_LOCATION: ReceiverLocation = {
   label: 'Mar del Plata, Argentina',
@@ -37,7 +42,8 @@ export const DEFAULT_LOCATION: ReceiverLocation = {
 
 /**
  * Following the device's position (see src/hooks/useFollowDevice.ts):
- *   waitMs     how long the first visit waits for a position before showing Mar del Plata;
+ *   waitMs     how long the first visit waits for a position or a time-zone place before showing
+ *              Mar del Plata;
  *   retryMs    a position is asked for again when the app returns to the foreground after this;
  *   movedKm    the location changes only when the device has moved farther than this. The
  *              position a browser gives without GPS is good to a few hundred metres or a few
@@ -81,5 +87,6 @@ export const DATA_PATHS = {
   geoIndex: 'geo/index.json',
   geoShard: (key: string) => `geo/cities-${key}.json`,
   geoNear: (tile: string) => `geo/near/${tile}.json`,
+  geoZones: 'geo/zones.json',
   worldMap: 'geo/world.json',
 } as const;

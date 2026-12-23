@@ -7,9 +7,11 @@ are in English.
 
 - **Location:** by default the device's own position (browser geolocation), refreshed on each
   visit and named after the nearest place in the app's place list ("Heidelberg, Alemania";
-  "Cerca de …" beyond 15 km). Mar del Plata, Argentina, is used until the position is known, and
-  when it is refused or unavailable. Any place can be chosen by city search, map or
-  coordinates, and "Volver a mi ubicación" follows the device again.
+  "Cerca de …" beyond 15 km). The app never makes the browser ask on its own: until the user taps
+  "Usar mi ubicación" (and allows it), the location is the main city of the device's time zone,
+  marked approximate ("Berlín, Alemania (aprox.)"). Mar del Plata, Argentina, is used when the
+  time zone gives no city (UTC). Any place can be chosen by city search, map or coordinates, and
+  "Volver a mi ubicación" follows the device again.
 - **All stations:** two chips under the search bar choose between the stations available now
   (the default) and "Todas las emisoras": the whole schedule, whatever the time and the predicted
   reception, in alphabetical order or narrowed by the search. Results are grouped by station,
@@ -121,12 +123,15 @@ public/                static data served with the site
   `localStorage`. Place search runs on static files from the site itself, so typed text and
   coordinates are not sent anywhere; the site only sees which file is fetched (the one for the
   first two letters typed).
-- **Geolocation** is requested when the app opens, while the location follows the device (the
-  default), and when the user taps "Volver a mi ubicación". The position stays in the browser.
-  To name it, the app fetches from the site the place list of the 5° square that holds it
-  (about 550 km across), so the site sees which square that is; the IP address of any web
-  request usually says as much or more. A refusal stops the app from asking again until the
-  user taps "Volver a mi ubicación".
+- **Geolocation** is requested only when the user taps "Usar mi ubicación" or "Volver a mi
+  ubicación". After that, while the location follows the device (the default), the position is
+  read again on each visit if the browser still allows it without asking (checked with the
+  Permissions API, which never asks). The position stays in the browser. To name it, the app
+  fetches from the site the place list of the 5° square that holds it (about 550 km across), so
+  the site sees which square that is; the IP address of any web request usually says as much or
+  more.
+- **Time zone:** until then, the approximate location comes from the time zone the browser
+  reports, looked up in `public/geo/zones.json`, the same file for every visitor.
 - The page sets `referrer: no-referrer`.
 
 ## Publishing
@@ -182,6 +187,7 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names, and the broadcasters they are tied to |
 | `tests/settings.test.ts` | Stored preferences and validation; following the device by default, and settings saved before it |
 | `tests/nearest-place.test.ts` | Nearest-place tiles (edges, date line, poles), the nearest place against a full scan, labels, when a new position replaces the location |
+| `tests/zone-location.test.ts` | The approximate location from the time zone: the place each zone is named after, older zone names (America/Buenos_Aires), no crossing of countries (Oslo, Bangkok), zones without a place |
 
 ## License
 

@@ -52,6 +52,9 @@ export const SPANISH_SPEAKING = new Set([
  */
 export const PLACE_NAME_ES: Record<string, string | null> = {
   '3553478': 'La Habana', // Havana: GeoNames' Spanish row is not marked preferred
+  // Stanley: shown as Puerto Argentino, the Argentine name, also in the English version (the user's
+  // decision); "Stanley" still finds it.
+  '3426691': 'Puerto Argentino',
   '3703443': 'Ciudad de Panamá', // Panama City
   '3463030': 'Foz de Iguazú', // Foz do Iguaçu: GeoNames has "Foz de Iguazu"
   '1816971': null, // Baoding, not "Báoding"

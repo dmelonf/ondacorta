@@ -21,6 +21,20 @@ export function devicePosition(): Promise<DevicePosition> {
   );
 }
 
+/**
+ * Whether the browser would give the position without asking (granted), would ask (prompt), or
+ * refuses (denied), from the Permissions API. 'unknown' where the API is missing: the app then
+ * treats it like 'prompt' and does not ask unless the user taps "Usar mi ubicación".
+ */
+export async function geolocationPermission(): Promise<PermissionState | 'unknown'> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.permissions?.query) return 'unknown';
+    return (await navigator.permissions.query({ name: 'geolocation' })).state;
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** A device location labelled with its coordinates (no place nearby, or the place tiles could not be loaded). */
 export function isCoordinateLabel(label: string): boolean {
   return label.startsWith(`${es.myLocation} (`);

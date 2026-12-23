@@ -168,7 +168,8 @@ export function InfoSheet({
           <li>
             <strong>Zonas horarias:</strong> <a href="https://github.com/photostructure/tz-lookup" rel="noopener noreferrer">tz-lookup</a> (CC0), con límites de{' '}
             <a href="https://github.com/evansiroky/timezone-boundary-builder" rel="noopener noreferrer">timezone-boundary-builder</a> (datos de © colaboradores de{' '}
-            <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">OpenStreetMap</a>, <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener noreferrer">ODbL</a>).
+            <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">OpenStreetMap</a>, <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener noreferrer">ODbL</a>), y la{' '}
+            <a href="https://www.iana.org/time-zones" rel="noopener noreferrer">base de datos de zonas horarias de la IANA</a> (dominio público).
           </li>
           <li>
             <strong>Banderas:</strong> fuente <a href="https://github.com/talkjs/country-flag-emoji-polyfill" rel="noopener noreferrer">Twemoji Country Flags</a> (gráficos{' '}

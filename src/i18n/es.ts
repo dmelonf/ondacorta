@@ -160,7 +160,13 @@ export const es = {
     zoomIn: 'Acercar',
     zoomOut: 'Alejar',
     backToMyLocation: 'Volver a mi ubicación',
+    /** The same button while the location is still the fallback or the time zone's place. */
+    useMyLocation: 'Usar mi ubicación',
     locating: 'Buscando tu ubicación…',
+    /** A place guessed from the device's time zone (the header shows it this way). */
+    approximate: (place: string) => `${place} (aprox.)`,
+    approximateNote:
+      'Por ahora es una ubicación aproximada, según la zona horaria de tu dispositivo. Para usar la exacta, tocá el botón: el navegador te va a pedir permiso.',
     /** The device's position when the nearest place is more than 15 km away. */
     near: (place: string) => `Cerca de ${place}`,
     geoDenied: 'No tenemos permiso para usar tu ubicación. Podés buscarla o elegirla en el mapa.',

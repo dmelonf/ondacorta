@@ -29,10 +29,27 @@ describe('settings', () => {
     for (const location of chosen) {
       expect(loadSettings(memoryStorage(JSON.stringify({ location }))), location.label).toMatchObject({ location, followDevice: false });
     }
-    // Saved with the new field: kept as saved, also Mar del Plata after a refusal.
+    // Saved with the new field: kept as saved.
+    const chosenHere = { label: 'Heidelberg, Alemania', lat: 49.41, lon: 8.69, timeZone: 'Europe/Berlin' };
+    expect(loadSettings(memoryStorage(JSON.stringify({ location: chosenHere, followDevice: false }))).followDevice).toBe(false);
+    expect(loadSettings(memoryStorage(JSON.stringify({ location: chosenHere, followDevice: true }))).followDevice).toBe(true);
+    // Except Mar del Plata after a refusal, when the browser asked on opening: it follows again,
+    // now with the time zone's place until the position may be used.
     const refused = loadSettings(memoryStorage(JSON.stringify({ location: DEFAULT_LOCATION, followDevice: false })));
-    expect(refused.followDevice).toBe(false);
+    expect(refused.followDevice).toBe(true);
     expect(isDefaultLocation(refused.location)).toBe(true);
+  });
+
+  it('keeps the mark of a place guessed from the time zone, and nothing else stored with a location', () => {
+    const guess = { label: 'Berlín, Alemania', lat: 52.52, lon: 13.41, timeZone: 'Europe/Berlin', approximate: true };
+    expect(loadSettings(memoryStorage(JSON.stringify({ location: guess, followDevice: true }))).location).toEqual(guess);
+    const odd = { label: 'Berlín, Alemania', lat: 52.52, lon: 13.41, timeZone: 'Europe/Berlin', approximate: 'yes', x: 1 };
+    expect(loadSettings(memoryStorage(JSON.stringify({ location: odd }))).location).toEqual({
+      label: 'Berlín, Alemania',
+      lat: 52.52,
+      lon: 13.41,
+      timeZone: 'Europe/Berlin',
+    });
   });
 
   it('round-trips a custom location, including one at sea', () => {

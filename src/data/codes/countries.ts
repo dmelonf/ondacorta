@@ -50,6 +50,9 @@ export const ITU_TO_ISO: Record<string, string | null> = {
 export const ISO_NAME_ES: Record<string, string> = {
   // Browsers without Latin American Spanish data would say "Rumanía".
   RO: 'Rumania',
+  // The Argentine name, also in the English version (the user's decision): browsers' Spanish data
+  // may add "(Islas Falkland)".
+  FK: 'Islas Malvinas',
 };
 
 /**

@@ -76,7 +76,7 @@ export default function App() {
       return next;
     });
   }, []);
-  /** True while the first position of the device is awaited (the list waits for it). */
+  /** True while the first place of the device is awaited (the list waits for it). */
   const locating = useFollowDevice(settings, updateSettings);
 
   const now = useMinuteClock();
@@ -222,7 +222,9 @@ export default function App() {
         <div className="location-bar">
           <span aria-hidden="true">📍</span>
           <span className="visually-hidden">{es.myLocation}: </span>
-          <span className="location-label">{locating ? es.location.locating : loc.label}</span>
+          <span className="location-label">
+            {locating ? es.location.locating : loc.approximate ? es.location.approximate(loc.label) : loc.label}
+          </span>
           <span className="dot" aria-hidden="true">·</span>
           <button type="button" className="link-button" onClick={() => setSheet('location')} aria-label={es.changeLocation}>
             {es.change}

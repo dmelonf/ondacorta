@@ -90,6 +90,8 @@ describe('device location label', () => {
     expect(needsNewLocation(here, destination(HEIDELBERG, 90, 2.5))).toBe(true);
     expect(needsNewLocation(DEFAULT_LOCATION, DEFAULT_LOCATION)).toBe(true);
     expect(needsNewLocation({ ...here, label: 'Mi ubicación (49,41° N · 8,69° E)' }, HEIDELBERG)).toBe(true);
+    // A time-zone guess gives way to the position even when it is close.
+    expect(needsNewLocation({ ...here, approximate: true }, destination(HEIDELBERG, 90, 0.5))).toBe(true);
   });
 
   describe('with the published tiles (public/geo)', () => {

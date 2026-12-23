@@ -9,6 +9,7 @@ import { timeZoneFor, zoneChoices } from '../geo/timezone';
 import { es } from '../i18n/es';
 import { formatCoords } from '../i18n/format';
 import { isoCountryName } from '../i18n/names';
+import { isDefaultLocation } from '../state/settings';
 import { Icon, Sheet } from './primitives';
 import { WorldMap } from './WorldMap';
 
@@ -109,6 +110,9 @@ export function LocationDialog({
     onSave(loc, true);
   };
 
+  /** Still the fallback or the time zone's place: the device's position has not been used yet. */
+  const notYetLocated = current.approximate === true || isDefaultLocation(current);
+
   const confirm = () => {
     if (!draft) return;
     onSave({ label: draft.label, lat: draft.lat, lon: draft.lon, timeZone: manualZone }, false);
@@ -188,10 +192,16 @@ export function LocationDialog({
 
       <section className="sheet-section">
         <button type="button" className="secondary" style={{ width: '100%' }} onClick={() => void backToMyLocation()} disabled={geoState === 'locating'}>
-          <Icon name="locate" /> {geoState === 'locating' ? T.locating : T.backToMyLocation}
+          <Icon name="locate" /> {geoState === 'locating' ? T.locating : notYetLocated ? T.useMyLocation : T.backToMyLocation}
         </button>
         <p className="hint" style={{ marginTop: 8, fontSize: 13 }}>
-          {geoState === 'denied' ? T.geoDenied : geoState === 'unavailable' ? T.geoUnavailable : T.geoPrivacy}
+          {geoState === 'denied'
+            ? T.geoDenied
+            : geoState === 'unavailable'
+              ? T.geoUnavailable
+              : current.approximate
+                ? `${T.approximateNote} ${T.geoPrivacy}`
+                : T.geoPrivacy}
         </p>
       </section>
 

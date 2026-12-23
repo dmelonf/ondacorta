@@ -10,7 +10,7 @@ fetched from third parties at run time, and the user's location never leaves the
 | `public/data/space-weather.json` | `npm run data:spaceweather` | Daily, by the workflow (if enabled) |
 | `public/data/meta.json` | `npm run data:schedules`, `npm run data:spaceweather` | With each update attempt |
 | `public/iono/month01.bin` … `month12.bin`, `manifest.json` | `npm run data:iono` | Never (static coefficients) |
-| `public/geo/index.json`, `cities-*.json`, `near/*.json`, `world.json`; `src/data/codes/country-centers.json` | `npm run data:geo` | Manually, rarely |
+| `public/geo/index.json`, `cities-*.json`, `near/*.json`, `zones.json`, `world.json`; `src/data/codes/country-centers.json` | `npm run data:geo` | Manually, rarely |
 
 Licenses and attribution: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
@@ -613,6 +613,19 @@ newer `alternateNamesV2.zip`. It writes:
   ("Heidelberg, Alemania"), within 50 km "Cerca de …", and beyond that the coordinates.
   The Argentine dump lists some barrios as populated places of their own (Playa Grande, Punta
   Mogotes in Mar del Plata), so they can be the nearest name.
+- `public/geo/zones.json`: a place for each time zone, the approximate location used until the
+  browser may give the device's position (`src/geo/zone-location.ts`). From the IANA time zone
+  database (tzdb 2026f, public domain), `zone.tab` gives each zone's country and reference
+  location, usually the centre of the city it is named after; the place is chosen among the
+  places of that country within 30 km of it: the place the zone is named after, by any of its
+  GeoNames names (San Juan for `America/Argentina/San_Juan`, not the larger Rawson department
+  next to it); else the capital, for zones named after a country (`Asia/Kuwait`); else the most
+  populous. 391 of the 418 zones get one; the others (Antarctic stations, a few small islands and
+  US counties) fall back to Mar del Plata. The country condition matters: GeoNames puts Hanoi in
+  `Asia/Bangkok`. `aliases` maps the older zone names of tzdb's `backward` file to current ones,
+  because Chrome reports `America/Buenos_Aires` for `America/Argentina/Buenos_Aires`; a name that
+  is a zone of its own in `zone.tab` is not mapped (`Europe/Oslo` is a link to `Europe/Berlin`,
+  but Norway's place is Oslo). About 9 KB gzipped, fetched once, the same file for everyone.
 - `public/geo/index.json`: the list of shards and of nearest-place squares, and the names of
   first-level divisions.
 - `public/geo/world.json`: Natural Earth 1:50m land as a single SVG path (0.1° precision, about
@@ -643,6 +656,12 @@ sobre Sarthe"), so:
 About 890 places and 1,500 of the 3,800 divisions get a Spanish name. Country names come from the browser
 (`Intl.DisplayNames`, Latin American Spanish) with the Argentine forms in `ISO_NAME_ES`
 ("Rumania"). A location saved earlier keeps the label it was saved with.
+
+The Falkland Islands are shown with their Argentine names, also in the English version (the
+user's decision): the country is "Islas Malvinas" (`ISO_NAME_ES`), and Stanley is shown as
+"Puerto Argentino" (`PLACE_NAME_ES`). Both remain searchable by their other names: "Stanley",
+"Falkland Islands", "Falklands", "Malvinas" and "Islas Malvinas" find Puerto Argentino
+(`COUNTRY_SEARCH_WORDS` in `scripts/build-geodata.ts`).
 
 Time zones come from `@photostructure/tz-lookup`, bundled with the location dialog. Oceanic
 `Etc/GMT±N` results are treated as "no civil time zone". The user then picks a zone or uses UTC.

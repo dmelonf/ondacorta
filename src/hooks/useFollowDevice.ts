@@ -1,32 +1,52 @@
 /**
- * Keeps the location on the device's position while Settings.followDevice is on (the default):
+ * Keeps the location on the device while Settings.followDevice is on (the default), without ever
+ * making the browser ask for permission by itself:
  *
- * - the position is asked for when the app opens, and again when it comes back to the foreground
- *   after FOLLOW_DEVICE.retryMs;
- * - the location moves only when the device has moved more than FOLLOW_DEVICE.movedKm, or when the
- *   label has no place name yet; the new position is named offline (src/geo/device-location.ts);
- * - a refusal stops following, so that the browser does not ask again on every visit. The
- *   location stays where it was; "Volver a mi ubicación" follows the device again;
- * - when the position is unavailable or does not come, the location stays where it was.
+ * - when the app opens, and again when it comes back to the foreground after FOLLOW_DEVICE.retryMs,
+ *   the browser's permission is checked (Permissions API, which never asks);
+ * - if the site may already read the position, it is read, and the location moves when the device
+ *   has moved more than FOLLOW_DEVICE.movedKm, or when the location is still a guess or has no place
+ *   name; the position is named offline (src/geo/device-location.ts);
+ * - otherwise the last location stays. While that is still the fallback (a first visit) or an
+ *   earlier guess, the place of the device's time zone is used, marked approximate
+ *   (src/geo/zone-location.ts);
+ * - the browser asks only when the user taps "Usar mi ubicación" or "Volver a mi ubicación" in
+ *   the location sheet (src/ui/LocationDialog.tsx).
  *
- * Returns true while the first position is awaited (following, and no position known yet, so the
- * location is still the fallback), for at most FOLLOW_DEVICE.waitMs: the list waits for it rather
- * than showing Mar del Plata for a moment.
+ * Returns true while the first place is awaited (following, and the location still the fallback),
+ * for at most FOLLOW_DEVICE.waitMs: the list waits for it rather than showing Mar del Plata for a
+ * moment.
  */
 import { useEffect, useRef, useState } from 'react';
 import { FOLLOW_DEVICE, type ReceiverLocation } from '../config/app';
-import { devicePosition, isCoordinateLabel } from '../geo/device-position';
+import { devicePosition, geolocationPermission, isCoordinateLabel } from '../geo/device-position';
 import { distanceKm, type LatLon } from '../geo/geodesy';
+import { deviceZoneLocation } from '../geo/zone-location';
 import { isDefaultLocation, type Settings } from '../state/settings';
 
 export type SettingsUpdate = (f: (s: Settings) => Partial<Settings> | null) => void;
 
 /**
- * Whether a new position replaces the current location: always while the location is still the
- * fallback or has no place name, otherwise only after a move of more than FOLLOW_DEVICE.movedKm.
+ * Whether a new position replaces the current location: always while the location is the
+ * fallback, a time-zone guess or has no place name, otherwise only after a move of more than
+ * FOLLOW_DEVICE.movedKm.
  */
 export function needsNewLocation(here: ReceiverLocation, position: LatLon): boolean {
-  return isDefaultLocation(here) || isCoordinateLabel(here.label) || distanceKm(here, position) > FOLLOW_DEVICE.movedKm;
+  return (
+    isDefaultLocation(here) ||
+    here.approximate === true ||
+    isCoordinateLabel(here.label) ||
+    distanceKm(here, position) > FOLLOW_DEVICE.movedKm
+  );
+}
+
+/** Whether the time zone's place may replace the location: only the fallback or an earlier guess. */
+export function zoneGuessReplaces(here: ReceiverLocation): boolean {
+  return isDefaultLocation(here) || here.approximate === true;
+}
+
+function sameLocation(a: ReceiverLocation, b: ReceiverLocation): boolean {
+  return a.label === b.label && a.lat === b.lat && a.lon === b.lon && a.timeZone === b.timeZone && a.approximate === b.approximate;
 }
 
 export function useFollowDevice(settings: Settings, update: SettingsUpdate): boolean {
@@ -39,31 +59,42 @@ export function useFollowDevice(settings: Settings, update: SettingsUpdate): boo
     if (!following) return;
     let alive = true;
     let lastAsked = 0;
-    const ask = async () => {
-      lastAsked = Date.now();
+
+    /** The device's position, if the browser gives it without asking; true if a place was set or kept. */
+    const fromPosition = async (): Promise<boolean> => {
+      if ((await geolocationPermission()) !== 'granted') return false;
       const r = await devicePosition();
-      if (!alive) return;
-      if (!r.ok) {
-        if (r.reason === 'denied') update((s) => (s.followDevice ? { followDevice: false } : null));
-        setWaited(true);
-        return;
+      if (!alive || !r.ok) return false;
+      if (!needsNewLocation(location.current, r)) return true;
+      try {
+        const { deviceLocation } = await import('../geo/device-location');
+        const loc = await deviceLocation(r.lat, r.lon);
+        // A place chosen meanwhile wins over a position that arrives late.
+        if (alive) update((s) => (s.followDevice ? { location: loc } : null));
+        return true;
+      } catch {
+        return false; // offline and the module not cached: the time zone's place, if still a guess
       }
-      if (needsNewLocation(location.current, r)) {
-        try {
-          const { deviceLocation } = await import('../geo/device-location');
-          const loc = await deviceLocation(r.lat, r.lon);
-          // A place chosen meanwhile wins over a position that arrives late.
-          if (alive) update((s) => (s.followDevice ? { location: loc } : null));
-        } catch {
-          /* offline and the module not cached: tried again on the next visit */
+    };
+
+    const refresh = async () => {
+      lastAsked = Date.now();
+      const placed = await fromPosition();
+      if (alive && !placed && zoneGuessReplaces(location.current)) {
+        const guess = await deviceZoneLocation();
+        if (alive && guess) {
+          update((s) =>
+            s.followDevice && zoneGuessReplaces(s.location) && !sameLocation(s.location, guess) ? { location: guess } : null,
+          );
         }
       }
       if (alive) setWaited(true);
     };
-    void ask();
+
+    void refresh();
     const timer = setTimeout(() => setWaited(true), FOLLOW_DEVICE.waitMs);
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastAsked > FOLLOW_DEVICE.retryMs) void ask();
+      if (document.visibilityState === 'visible' && Date.now() - lastAsked > FOLLOW_DEVICE.retryMs) void refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
