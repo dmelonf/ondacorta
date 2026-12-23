@@ -5,6 +5,7 @@ import {
   spanishPlaceName,
   type SpanishAlternate,
 } from '../scripts/lib/spanish-place-names';
+import { flagEmoji, flagForItu } from '../src/data/codes/countries';
 import { countryName, isoCountryName } from '../src/i18n/names';
 
 /** GeoNames Spanish rows; "*" marks a preferred name, "~" a colloquial one, "†" a historic one. */
@@ -92,5 +93,18 @@ describe('country names', () => {
     expect(isoCountryName('RO')).toBe('Rumania');
     expect(countryName('ROU')).toBe('Rumania');
     expect(isoCountryName('DE')).toBe('Alemania');
+  });
+
+  it('gives the islands of the South Atlantic their Argentine names and flag', () => {
+    expect(isoCountryName('FK')).toBe('Islas Malvinas');
+    expect(countryName('FLK')).toBe('Islas Malvinas');
+    expect(isoCountryName('GS')).toBe('Islas Georgias del Sur y Sandwich del Sur');
+    expect(countryName('SGA')).toBe('Islas Georgias del Sur');
+    expect(countryName('SSI')).toBe('Islas Sandwich del Sur');
+    for (const flag of [flagEmoji('FK'), flagEmoji('GS'), flagForItu('FLK'), flagForItu('SGA'), flagForItu('SSI')]) {
+      expect(flag).toBe(flagEmoji('AR'));
+    }
+    expect(flagEmoji('AR')).toBe('🇦🇷');
+    expect(flagEmoji('DE')).toBe('🇩🇪');
   });
 });

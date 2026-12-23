@@ -657,10 +657,15 @@ About 890 places and 1,500 of the 3,800 divisions get a Spanish name. Country na
 (`Intl.DisplayNames`, Latin American Spanish) with the Argentine forms in `ISO_NAME_ES`
 ("Rumania"). A location saved earlier keeps the label it was saved with.
 
-The Falkland Islands are shown with their Argentine names, also in the English version (the
-user's decision): the country is "Islas Malvinas" (`ISO_NAME_ES`), and Stanley is shown as
-"Puerto Argentino" (`PLACE_NAME_ES`). Both remain searchable by their other names: "Stanley",
-"Falkland Islands", "Falklands", "Malvinas" and "Islas Malvinas" find Puerto Argentino
+The islands Argentina claims in the South Atlantic are shown with their Argentine names and the
+Argentine flag, also in the English version (the user's decision). The Falkland Islands are "Islas
+Malvinas" (`ISO_NAME_ES`), and Stanley is "Puerto Argentino" (`PLACE_NAME_ES`). South Georgia and
+the South Sandwich Islands are "Islas Georgias del Sur y Sandwich del Sur" (ITU codes: "Islas
+Georgias del Sur", "Islas Sandwich del Sur"; and "Islas Orcadas del Sur" for the South Orkneys,
+which keep the flag of Antarctica). The flag is set in `flagEmoji` (`FLAG_OF` in
+`src/data/codes/countries.ts`). The places remain searchable by their other names: "Stanley",
+"Falkland Islands", "Falklands", "Malvinas" and "Islas Malvinas" find Puerto Argentino; "South
+Georgia", "South Sandwich Islands", "Georgias del Sur" and "Sandwich del Sur" find Grytviken
 (`COUNTRY_SEARCH_WORDS` in `scripts/build-geodata.ts`).
 
 Time zones come from `@photostructure/tz-lookup`, bundled with the location dialog. Oceanic

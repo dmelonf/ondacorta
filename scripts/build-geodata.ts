@@ -63,6 +63,10 @@ const EXTRA_COUNTRIES = ['AR'];
  */
 const COUNTRY_SEARCH_WORDS: Record<string, string[]> = {
   FK: ['Islas Malvinas', 'Malvinas', 'Falkland Islands', 'Falklands'],
+  GS: [
+    'Islas Georgias del Sur', 'Georgias del Sur', 'Georgia del Sur', 'Islas Sandwich del Sur', 'Sandwich del Sur',
+    'South Georgia', 'South Sandwich Islands',
+  ],
 };
 
 /**

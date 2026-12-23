@@ -50,9 +50,10 @@ export const ITU_TO_ISO: Record<string, string | null> = {
 export const ISO_NAME_ES: Record<string, string> = {
   // Browsers without Latin American Spanish data would say "Rumanía".
   RO: 'Rumania',
-  // The Argentine name, also in the English version (the user's decision): browsers' Spanish data
-  // may add "(Islas Falkland)".
+  // The Argentine names, also in the English version (the user's decision): browsers' Spanish data
+  // may add "(Islas Falkland)", and spell "Georgia del Sur y Sándwich del Sur".
   FK: 'Islas Malvinas',
+  GS: 'Islas Georgias del Sur y Sandwich del Sur',
 };
 
 /**
@@ -88,6 +89,7 @@ export const ITU_NAME_ES: Record<string, string> = {
   XSP: 'Islas Spratly',
   XGZ: 'Franja de Gaza',
   XWB: 'Cisjordania',
+  // The Argentine names, also in the English version (the user's decision).
   SOK: 'Islas Orcadas del Sur',
   SSI: 'Islas Sandwich del Sur',
   SGA: 'Islas Georgias del Sur',
@@ -96,11 +98,18 @@ export const ITU_NAME_ES: Record<string, string> = {
   PHX: 'Islas Fénix (Kiribati)',
 };
 
+/**
+ * Territories shown with another country's flag: the islands Argentina claims in the South
+ * Atlantic carry the Argentine flag (the user's decision), in every language.
+ */
+const FLAG_OF: Record<string, string> = { FK: 'AR', GS: 'AR' };
+
 /** Unicode regional-indicator flag for an ISO 3166-1 alpha-2 code. */
 export function flagEmoji(iso2: string | null | undefined): string {
   if (!iso2 || !/^[A-Z]{2}$/.test(iso2)) return '';
+  const cc = FLAG_OF[iso2] ?? iso2;
   const base = 0x1f1e6;
-  return String.fromCodePoint(base + iso2.charCodeAt(0) - 65, base + iso2.charCodeAt(1) - 65);
+  return String.fromCodePoint(base + cc.charCodeAt(0) - 65, base + cc.charCodeAt(1) - 65);
 }
 
 /** Flag for an ITU-style code; a neutral radio symbol when no flag applies. */
