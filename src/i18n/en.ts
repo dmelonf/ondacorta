@@ -70,13 +70,13 @@ export const en: Strings = {
   pageTitleAt: (when: string) => `Stations on air ${when}`,
   countLikely: (n: number) =>
     n === 1 ? '1 shortwave station you can probably hear' : `${n} shortwave stations you can probably hear`,
-  countAll: (n: number) => (n === 1 ? '1 shortwave station on the air' : `${n} shortwave stations on the air`),
+  countAll: (n: number) => (n === 1 ? '1 shortwave station on air' : `${n} shortwave stations on air`),
   /**
    * The listings counted apart (certainty.ts): irregular, long unconfirmed or contradicted ones, which may
-   * not be on the air, and those whose transmitter location is unknown, which have no estimate. The
+   * not be on air, and those whose transmitter location is unknown, which have no estimate. The
    * wording is the same for one and for several.
    */
-  countUncertain: (n: number) => ` and ${n} that may not be on the air or whose reception can’t be estimated`,
+  countUncertain: (n: number) => ` and ${n} that may not be on air or whose reception can’t be estimated`,
   sortedHint: 'ranked by estimated reception, best first',
   updating: 'updating…',
   showUnlikely: (n: number) =>
@@ -150,7 +150,7 @@ export const en: Strings = {
     inactive: 'Inactive according to EiBi',
     inactiveHelp: 'What does “Inactive according to EiBi” mean?',
     inactiveReason: (lastHeard: string | null) =>
-      'EiBi, the schedule database we use, marks this broadcast as inactive: it considers it off the air for now.' +
+      'EiBi, the schedule database we use, marks this broadcast as inactive: it considers it off air for now.' +
       (lastHeard ? ` Last confirmed reception: ${lastHeard}.` : ''),
     irregularHelp: 'What does “Irregular schedule” mean?',
     noLocationHelp: 'What does “Transmitter location unknown” mean?',
@@ -237,7 +237,7 @@ export const en: Strings = {
     best: 'best reception',
     standby: 'Alternative frequencies',
     standbyNote:
-      'If you can’t hear the programme on its usual frequencies, try these alternatives. The estimated reception assumes they are on the air.',
+      'If you can’t hear the programme on its usual frequencies, try these alternatives. The estimated reception assumes they are on air.',
     transmitter: 'Transmitter',
     transmitterIn: 'Transmits from',
     differentCountry: (station: string, country: string) =>
@@ -294,16 +294,16 @@ export const en: Strings = {
     approxSite: 'Approximate location (only the country is known)',
     approxRadius: (km: string) => `Approximate location, up to ${km} off`,
     noSite: 'Unknown location',
-    statusIrregular: 'Irregular schedule: it broadcasts only on some days or at some hours, so it may not be on the air now.',
+    statusIrregular: 'Irregular schedule: it broadcasts only on some days or at some hours, so it may not be on air now.',
     statusUnconfirmed: (month: string) => `No confirmed reception since ${month}: it may have stopped broadcasting.`,
     statusRegistration:
       'The station is listed on many frequencies. It is not confirmed that it uses this frequency at the time shown.',
-    statusReported: (why: string) => `${why} It may not be on the air.`,
+    statusReported: (why: string) => `${why} It may not be on air.`,
     statusConflict: (others: string) =>
-      `The same transmitter, frequency and time are also listed for ${others}. A transmitter carries only one programme at a time, so only one of them can be on the air.`,
+      `The same transmitter, frequency and time are also listed for ${others}. A transmitter carries only one programme at a time, so only one of them can be on air.`,
     statusNoLocation: 'The transmitter’s location is unknown, so we can’t estimate reception.',
     statusStandby:
-      'Alternative frequency: listed for this programme, but normally not used. The estimated reception is what it would be if it were on the air.',
+      'Alternative frequency: listed for this programme, but normally not used. The estimated reception is what it would be if it were on air.',
     sideband: (mode: 'USB' | 'LSB') =>
       `Transmits in ${mode === 'USB' ? 'upper' : 'lower'} sideband (${mode}): set your radio to SSB and choose ${mode}; in AM it sounds distorted.`,
     noEstimateLocation: 'Without the transmitter’s location, the signal’s path can’t be calculated.',
@@ -345,7 +345,7 @@ export const en: Strings = {
     includeUnlikely: 'Include stations unlikely to be heard',
     includeUncertain: 'Also show uncertain stations',
     includeUncertainHint:
-      'Stations with an irregular schedule, with no confirmed reception in the last two years, or whose transmitter location is unknown. They may not be on the air, and if the transmitter’s location is unknown, reception cannot be estimated.',
+      'Stations with an irregular schedule, with no confirmed reception in the last two years, or whose transmitter location is unknown. They may not be on air, and if the transmitter’s location is unknown, reception cannot be estimated.',
   },
 
   categoryLabel: {

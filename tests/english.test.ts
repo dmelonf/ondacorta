@@ -73,8 +73,8 @@ describe('English interface', () => {
   });
 
   it('says why listings are counted apart', () => {
-    expect(i18n.ui.countUncertain(1)).toBe(' and 1 that may not be on the air or whose reception can’t be estimated');
-    expect(i18n.ui.countUncertain(2)).toBe(' and 2 that may not be on the air or whose reception can’t be estimated');
+    expect(i18n.ui.countUncertain(1)).toBe(' and 1 that may not be on air or whose reception can’t be estimated');
+    expect(i18n.ui.countUncertain(2)).toBe(' and 2 that may not be on air or whose reception can’t be estimated');
   });
 
   it('keeps the capitals of language and weekday names', () => {
