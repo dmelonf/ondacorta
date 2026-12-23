@@ -35,6 +35,7 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import { NEAR_TILE_DEG, nearTileKey } from '../src/geo/near-tiles';
 import { normalizeForSearch, searchKeys, shardKeyFor } from '../src/geo/search-normalize';
 import { englishAdmin1Name, englishPlaceName } from './lib/english-place-names';
+import { flatRings, type Pt } from './lib/flat-map';
 import { spanishAdmin1Name, spanishPlaceName, type SpanishAlternate } from './lib/spanish-place-names';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -393,7 +394,8 @@ async function main(): Promise<void> {
   mkdirSync(join(ROOT, 'src/data/codes'), { recursive: true });
   writeFileSync(join(ROOT, 'src/data/codes/country-centers.json'), JSON.stringify(centersOut, null, 0));
 
-  // World outlines (Natural Earth 50m land) as SVG path strings in lon/lat degrees (y = -lat).
+  // World outlines (Natural Earth 50m land) as SVG path strings in lon/lat degrees (y = -lat),
+  // with rings that cross the antimeridian cut at ±180° (scripts/lib/flat-map.ts).
   const topo = JSON.parse(
     readFileSync(join(ROOT, 'node_modules/world-atlas/land-50m.json'), 'utf8'),
   ) as Topology<{ land: GeometryCollection }>;
@@ -404,11 +406,11 @@ async function main(): Promise<void> {
     const g = f.geometry;
     const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
     for (const poly of polys) {
-      for (const ring of poly) {
+      for (const piece of poly.flatMap((ring) => flatRings(ring as unknown as Pt[]))) {
         let d = '';
         let prev = '';
-        for (let i = 0; i < ring.length; i++) {
-          const p = `${q(ring[i][0])} ${q(-ring[i][1])}`;
+        for (const [lon, lat] of piece) {
+          const p = `${q(lon)} ${q(-lat)}`;
           if (p === prev) continue;
           d += (d ? 'L' : 'M') + p;
           prev = p;

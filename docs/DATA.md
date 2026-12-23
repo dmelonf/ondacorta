@@ -635,7 +635,11 @@ newer `alternateNamesV2.zip`. It writes:
   of each Spanish name, as before there were English names, and the other pairs come last
   (format version 3). About 38 KB gzipped.
 - `public/geo/world.json`: Natural Earth 1:50m land as a single SVG path (0.1° precision, about
-  130 KB gzipped), loaded only when a map is shown.
+  130 KB gzipped), loaded only when a map is shown. world-atlas rings are spherical: an edge from
+  179.8° to −180° is a short step across the antimeridian. On the flat map such rings (Russia,
+  Wrangel Island) are cut at ±180°, and Antarctica, which encloses the pole, is closed along the
+  map's bottom edge (`scripts/lib/flat-map.ts`); drawn as they were, they crossed the map as a
+  band around 65–71° N and left the polar cap empty.
 - `src/data/codes/country-centers.json`: the most populous place per country, used as an
   approximate location when a schedule gives no site.
 
