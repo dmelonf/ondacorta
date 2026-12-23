@@ -2,24 +2,33 @@
  * Offline place search over the GeoNames index in public/geo (CC BY 4.0). Only the shard for the
  * first two letters of the query is downloaded; queries never leave the device.
  */
-import { DATA_PATHS } from '../config/app';
+import { DATA_PATHS, type PlaceName } from '../config/app';
+import { lang } from '../i18n';
 import { normalizeForSearch, shardKeyFor } from './search-normalize';
 
-/** name (in Spanish), admin-1 index, country, lat, lon, population (thousands), GeoNames name if different */
-type Rec = [string, number, string, number, number, number, string?];
+/**
+ * name (in Spanish), admin-1 index, country, lat, lon, population (thousands), GeoNames name if
+ * different, English name if different from the GeoNames name (or, without one, from the Spanish name)
+ */
+type Rec = [string, number, string, number, number, number, string?, string?];
 interface Shard {
   recs: Rec[];
   keys: [string, number][];
 }
 export interface GeoIndex {
   shards: string[];
+  /** Division names in Spanish, and in English where they differ (by index; absent from older indexes). */
   admin1: string[];
+  admin1En?: Record<string, string>;
   /** Nearest-place tiles (src/geo/near-tiles.ts); absent from indexes built before them. */
   near?: { tileDeg: number; tiles: string[] };
 }
 
 export interface Place {
+  /** In the interface language. */
   name: string;
+  names: PlaceName;
+  /** In the interface language. */
   admin1: string;
   country: string; // ISO 3166-1 alpha-2
   lat: number;
@@ -78,19 +87,17 @@ export async function searchPlaces(query: string, limit = 8): Promise<Place[]> {
     seen.add(id);
     hits.push(shard.recs[id]);
   }
-  // Exact name first (the Spanish or the GeoNames name: "londres" and "london" both put London
-  // first), then by population; among equally small places, names that start with the query
-  // before names that only contain a word starting with it.
-  const names = (r: Rec) => (r[6] ? [r[0], r[6]] : [r[0]]).map(normalizeForSearch);
+  // Exact name first (the Spanish, the GeoNames or the English name: "londres" and "london" both
+  // put London first), then by population; among equally small places, names that start with the
+  // query before names that only contain a word starting with it.
+  const names = (r: Rec) => [r[0], r[6], r[7]].filter((n): n is string => !!n).map(normalizeForSearch);
   const exact = (r: Rec) => (names(r).some((n) => n === q) ? 1 : 0);
   const starts = (r: Rec) => (names(r).some((n) => n.startsWith(q)) ? 1 : 0);
   hits.sort((a, b) => exact(b) - exact(a) || b[5] - a[5] || starts(b) - starts(a));
-  return hits.slice(0, limit).map((r) => ({
-    name: r[0],
-    admin1: r[1] >= 0 ? index.admin1[r[1]] ?? '' : '',
-    country: r[2],
-    lat: r[3],
-    lon: r[4],
-    population: r[5] * 1000,
-  }));
+  return hits.slice(0, limit).map((r) => {
+    const en = r[7] ?? r[6] ?? r[0];
+    const names: PlaceName = en === r[0] ? { es: r[0] } : { es: r[0], en };
+    const admin1 = r[1] < 0 ? '' : ((lang === 'en' ? index.admin1En?.[r[1]] : undefined) ?? index.admin1[r[1]] ?? '');
+    return { name: lang === 'en' ? en : r[0], names, admin1, country: r[2], lat: r[3], lon: r[4], population: r[5] * 1000 };
+  });
 }

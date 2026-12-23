@@ -19,7 +19,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { FOLLOW_DEVICE, type ReceiverLocation } from '../config/app';
-import { devicePosition, geolocationPermission, isCoordinateLabel } from '../geo/device-position';
+import { devicePosition, geolocationPermission } from '../geo/device-position';
 import { distanceKm, type LatLon } from '../geo/geodesy';
 import { deviceZoneLocation } from '../geo/zone-location';
 import { isDefaultLocation, type Settings } from '../state/settings';
@@ -28,14 +28,15 @@ export type SettingsUpdate = (f: (s: Settings) => Partial<Settings> | null) => v
 
 /**
  * Whether a new position replaces the current location: always while the location is the
- * fallback, a time-zone guess or has no place name, otherwise only after a move of more than
- * FOLLOW_DEVICE.movedKm.
+ * fallback, a time-zone guess, has no place name or was named before labels followed the
+ * interface language, otherwise only after a move of more than FOLLOW_DEVICE.movedKm.
  */
 export function needsNewLocation(here: ReceiverLocation, position: LatLon): boolean {
   return (
     isDefaultLocation(here) ||
     here.approximate === true ||
-    isCoordinateLabel(here.label) ||
+    !here.name ||
+    'coords' in here.name ||
     distanceKm(here, position) > FOLLOW_DEVICE.movedKm
   );
 }
@@ -46,7 +47,13 @@ export function zoneGuessReplaces(here: ReceiverLocation): boolean {
 }
 
 function sameLocation(a: ReceiverLocation, b: ReceiverLocation): boolean {
-  return a.label === b.label && a.lat === b.lat && a.lon === b.lon && a.timeZone === b.timeZone && a.approximate === b.approximate;
+  return (
+    a.lat === b.lat &&
+    a.lon === b.lon &&
+    a.timeZone === b.timeZone &&
+    a.approximate === b.approximate &&
+    JSON.stringify(a.name) === JSON.stringify(b.name)
+  );
 }
 
 export function useFollowDevice(settings: Settings, update: SettingsUpdate): boolean {
@@ -105,4 +112,31 @@ export function useFollowDevice(settings: Settings, update: SettingsUpdate): boo
   }, [following, update]);
 
   return following && isDefaultLocation(settings.location) && !waited;
+}
+
+/**
+ * Names a location saved before labels followed the interface language, once per visit (see
+ * src/geo/legacy-location-name.ts); such a location shows its saved Spanish label until then.
+ */
+export function useLegacyLocationName(location: ReceiverLocation, update: SettingsUpdate): void {
+  const tried = useRef(false);
+  useEffect(() => {
+    if (location.name || tried.current) return;
+    tried.current = true;
+    const saved = location;
+    import('../geo/legacy-location-name')
+      .then(({ legacyLocationName }) => legacyLocationName(saved))
+      .then((name) => {
+        if (!name) return;
+        // Unless the location changed meanwhile (the device's position, a place chosen).
+        update((s) =>
+          s.location.name || s.location.label !== saved.label || s.location.lat !== saved.lat || s.location.lon !== saved.lon
+            ? null
+            : { location: { ...s.location, name } },
+        );
+      })
+      .catch(() => {
+        /* offline: tried again on a later visit */
+      });
+  }, [location, update]);
 }

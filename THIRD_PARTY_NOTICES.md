@@ -93,7 +93,8 @@ the frequency managers' table.
 **Permission.** The author of Onda Corta informed the HFCC of this use by email. On
 21 December 2026 the HFCC Secretary replied: "Let me confirm that we are fine with the use of
 the public HFCC data as you describe it, including the credit to the HFCC as a source." The
-in-app credits say so ("Datos utilizados con autorización expresa de la HFCC"). The permission
+in-app credits say so ("Datos utilizados con autorización expresa de la HFCC"; in the English
+version, "Data used with the express permission of the HFCC"). The permission
 covers the use documented above. A wider use, such as importing HFCC records that EiBi does not
 list, would be checked with the HFCC first. For the same reason, entries that come from WRMI's
 schedule alone (transmissions EiBi does not list; see "WRMI") get no HFCC parameters, though
@@ -150,7 +151,8 @@ WRMI's schedule information for your Onda Corta web app." In the same reply it g
 facts above ("Our nominal power on all frequencies is 100 kw."; "I think Transmitter 7 (17790
 kHz) may not have the azimuth indicated. It is 160 degrees.") and offered to send the beams and
 antenna types of each frequency. The in-app credits say so ("Datos utilizados con autorización
-expresa de WRMI"). The permission covers WRMI's schedule information as used here.
+expresa de WRMI"; in English, "Data used with the express permission of WRMI"). The permission
+covers WRMI's schedule information as used here.
 
 **Removing it.** `npm run data:schedules -- --no-wrmi` builds the schedule without WRMI's data
 (EiBi's entries at Okeechobee as they are); deleting `public/data/wrmi.json` drops the fallback
@@ -238,7 +240,7 @@ antennas from cited facts.
 ### Documented suspensions
 
 `src/data/suspensions.ts` records two stations whose shortwave transmitter is reported out of
-service: its reason (in Spanish, shown in the app), dates and last known schedule.
+service: its reason (in Spanish and English, shown in the app), dates and last known schedule.
 `src/data/suspension-evidence.ts` (repository only) gives the sources, with title, URL, date and
 a short quotation or paraphrase. Only facts are taken: whether and since when a transmitter is
 out of service, the last log, and LRA36's 2024 schedule (days, times, frequency, mode and
@@ -357,7 +359,9 @@ places of at least 1000 inhabitants, plus all populated places of Argentina exce
 historical and destroyed ones and sections of places; reduced to name, ASCII name, a few alternate Latin
 names of large places, first-level administrative division, country, coordinates and
 population; places and divisions shown under a Spanish name chosen from GeoNames' Spanish
-alternate names by rule, with a short list of corrections (see `scripts/lib/spanish-place-names.ts`);
+alternate names by rule, with a short list of corrections (see `scripts/lib/spanish-place-names.ts`),
+and in the English version under the GeoNames name, with the Spanish spelling in Spanish-speaking
+countries and a few corrections (see `scripts/lib/english-place-names.ts`);
 split into search shards, indexed by every word of the name; the most populous place of each country is used as an
 approximate country location when a schedule gives no transmitter site; one place per time zone,
 chosen near the IANA time zone database's reference location, is the approximate location before

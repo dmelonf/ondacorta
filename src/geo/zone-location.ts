@@ -8,11 +8,11 @@
  * fetching it says nothing about where the device is.
  */
 import { DATA_PATHS, type ReceiverLocation } from '../config/app';
-import { isoCountryName } from '../i18n/names';
+import { withLabel } from '../i18n/names';
 
 export interface ZoneTable {
-  /** zone -> [place name (in Spanish), country (ISO 3166-1 alpha-2), lat, lon] */
-  zones: Record<string, [string, string, number, number]>;
+  /** zone -> [place name (in Spanish), country (ISO 3166-1 alpha-2), lat, lon, English name if it differs] */
+  zones: Record<string, [string, string, number, number, string?]>;
   /** Older zone names that browsers may still report -> the zone in `zones`. */
   aliases: Record<string, string>;
 }
@@ -36,8 +36,8 @@ export function zoneLocation(table: ZoneTable, zone: string | null): ReceiverLoc
   const canonical = Object.hasOwn(table.zones, zone) ? zone : table.aliases[zone];
   const rec = canonical ? table.zones[canonical] : undefined;
   if (!canonical || !rec) return null;
-  const [name, country, lat, lon] = rec;
-  return { label: `${name}, ${isoCountryName(country) ?? country}`, lat, lon, timeZone: canonical, approximate: true };
+  const [es, country, lat, lon, en] = rec;
+  return withLabel({ lat, lon, timeZone: canonical, approximate: true, name: { place: en ? { es, en } : { es }, country } });
 }
 
 const base = import.meta.env.BASE_URL;

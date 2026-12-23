@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ReceiverLocation } from '../config/app';
+import type { LocationName, ReceiverLocation } from '../config/app';
 import { flagEmoji } from '../data/codes/countries';
 import { deviceLocation } from '../geo/device-location';
 import { devicePosition } from '../geo/device-position';
@@ -8,7 +8,7 @@ import { searchPlaces, type Place } from '../geo/place-search';
 import { timeZoneFor, zoneChoices } from '../geo/timezone';
 import { ui } from '../i18n';
 import { formatCoords } from '../i18n/format';
-import { isoCountryName } from '../i18n/names';
+import { isoCountryName, locationLabel, withLabel } from '../i18n/names';
 import { isDefaultLocation } from '../state/settings';
 import { Icon, Sheet } from './primitives';
 import { WorldMap } from './WorldMap';
@@ -19,6 +19,7 @@ interface Draft {
   label: string;
   lat: number;
   lon: number;
+  name: LocationName;
 }
 
 export function LocationDialog({
@@ -83,9 +84,9 @@ export function LocationDialog({
    * the device. Only a point with no civil time zone (open sea) waits, so that the user can choose
    * the zone first.
    */
-  const pick = (lat: number, lon: number, label?: string) => {
+  const pick = (lat: number, lon: number, name: LocationName = { coords: 'custom' }) => {
     const d = { lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(normalizeLon(lon) * 1e4) / 1e4 };
-    const picked = { ...d, label: label ?? `${T.custom} (${formatCoords(d.lat, d.lon)})` };
+    const picked = { ...d, name, label: locationLabel({ ...d, timeZone: 'UTC', name }) };
     const guess = timeZoneFor(d.lat, d.lon);
     if (guess.zone && !guess.nautical) {
       onSave({ ...picked, timeZone: guess.zone }, false);
@@ -115,7 +116,7 @@ export function LocationDialog({
 
   const confirm = () => {
     if (!draft) return;
-    onSave({ label: draft.label, lat: draft.lat, lon: draft.lon, timeZone: manualZone }, false);
+    onSave(withLabel({ lat: draft.lat, lon: draft.lon, timeZone: manualZone, name: draft.name }), false);
   };
 
   return (
@@ -147,7 +148,7 @@ export function LocationDialog({
                   <button
                     type="button"
                     onClick={() => {
-                      pick(p.lat, p.lon, `${p.name}, ${country}`);
+                      pick(p.lat, p.lon, { place: p.names, country: p.country });
                       setResults(null);
                       setQuery('');
                     }}
@@ -212,7 +213,7 @@ export function LocationDialog({
           onPick={(p) => pick(p.lat, p.lon)}
           initial={{ center: { lat: draft?.lat ?? current.lat, lon: draft?.lon ?? current.lon }, zoom: 2 }}
           markers={[
-            ...(draft ? [] : [{ at: { lat: current.lat, lon: current.lon }, color: '#80d5ca', label: current.label }]),
+            ...(draft ? [] : [{ at: { lat: current.lat, lon: current.lon }, color: '#80d5ca', label: locationLabel(current) }]),
             ...(draft ? [{ at: { lat: draft.lat, lon: draft.lon }, color: '#ffb951', label: T.selectedPoint }] : []),
           ]}
         />

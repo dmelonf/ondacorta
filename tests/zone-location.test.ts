@@ -15,6 +15,7 @@ describe('approximate location from the time zone (public/geo/zones.json)', () =
       lon: 13.41,
       timeZone: 'Europe/Berlin',
       approximate: true,
+      name: { place: { es: 'Berlín', en: 'Berlin' }, country: 'DE' },
     });
     expect(zoneLocation(table, 'America/Argentina/Buenos_Aires')?.label).toBe('Buenos Aires, Argentina');
     // The place named in the zone, not the larger department next to it (Rawson).
@@ -37,7 +38,11 @@ describe('approximate location from the time zone (public/geo/zones.json)', () =
   });
 
   it('shows the islands with their Argentine names', () => {
-    expect(zoneLocation(table, 'Atlantic/Stanley')?.label).toBe('Puerto Argentino, Islas Malvinas');
+    expect(zoneLocation(table, 'Atlantic/Stanley')).toMatchObject({
+      label: 'Puerto Argentino, Islas Malvinas',
+      name: { place: { es: 'Puerto Argentino' }, country: 'FK' }, // the same in English
+    });
+    expect(zoneLocation(table, 'Atlantic/South_Georgia')?.label).toBe('Grytviken, Islas Georgias del Sur y Sandwich del Sur');
   });
 
   it('gives nothing for zones without a place', () => {
@@ -49,9 +54,10 @@ describe('approximate location from the time zone (public/geo/zones.json)', () =
 
   it('has a valid zone and a nearby place for every entry', () => {
     expect(Object.keys(table.zones).length).toBeGreaterThan(350);
-    for (const [zone, [name, cc, lat, lon]] of Object.entries(table.zones)) {
+    for (const [zone, [name, cc, lat, lon, en]] of Object.entries(table.zones)) {
       expect(isValidTimeZone(zone), zone).toBe(true);
       expect(name.length, zone).toBeGreaterThan(0);
+      if (en !== undefined) expect(en.length > 0 && en !== name, zone).toBe(true);
       expect(cc, zone).toMatch(/^[A-Z]{2}$/);
       expect(Math.abs(lat) <= 90 && Math.abs(lon) <= 180, zone).toBe(true);
     }

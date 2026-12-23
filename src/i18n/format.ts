@@ -220,7 +220,7 @@ export function weekdaysLabel(days: readonly number[]): string {
       if (n === set.length) return S.dayRange(names[start], names[((start - 2 + n) % 7) + 1]);
     }
   }
-  return ui.list(set.map((d, i) => (i === 0 ? names[d] : names[d].toLocaleLowerCase(L))));
+  return ui.list(set.map((d, i) => (i === 0 || !ui.lowerCaseNames ? names[d] : names[d].toLocaleLowerCase(L))));
 }
 
 /** "7 de enero" (a calendar date given as an ISO day, or an instant in a time zone). */

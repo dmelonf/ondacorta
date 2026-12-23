@@ -32,6 +32,7 @@
 import { suspendedEntries } from '../data/suspensions';
 import { factsByEntry } from '../data/transmitter-facts';
 import type { ScheduleData, ScheduleEntry, TransmitterSite } from '../data/types';
+import type { Localized } from '../i18n';
 import type { DaySpec } from '../schedule/days';
 import { cachedDaySpec } from '../schedule/occurrence';
 
@@ -105,8 +106,8 @@ export interface ListingFlags {
   conflicts: Map<number, number[]>;
   /** Entries that look like registered frequencies rather than broadcasts. */
   registrations: Set<number>;
-  /** Entry id → why a cited source suggests it is not on the air (Spanish; transmitter-facts.ts). */
-  reportedInactive: Map<number, string>;
+  /** Entry id → why a cited source suggests it is not on the air (in each language; transmitter-facts.ts). */
+  reportedInactive: Map<number, Localized>;
 }
 
 const flagCache = new WeakMap<ScheduleData, ListingFlags>();

@@ -5,7 +5,7 @@ import type { ScheduleData } from '../data/types';
 import { distanceKm, greatCirclePoints } from '../geo/geodesy';
 import { ui } from '../i18n';
 import { dayOffset, formatDec1, formatInt, formatKhz, formatKm, formatMonth, formatTime, meterBand } from '../i18n/format';
-import { countryName, languageList, stationDisplayName, targetName } from '../i18n/names';
+import { countryName, languageList, locationLabel, stationDisplayName, targetName } from '../i18n/names';
 import type { NoiseEnvironment } from '../propagation/reception';
 import { QUALITY_THRESHOLDS_DB, SNR_DISPLAY_FLOOR_DB } from '../propagation/reception';
 import { locationUsable } from '../ranking/certainty';
@@ -241,7 +241,7 @@ export function DetailsSheet({
               );
             })}
           </ul>
-          <p className="map-caption">{D.languagesNote(location.label)}</p>
+          <p className="map-caption">{D.languagesNote(locationLabel(location))}</p>
         </section>
       )}
       <section className="sheet-section">
@@ -263,7 +263,7 @@ export function DetailsSheet({
           })}
         </ul>
         {schedule.continuous.length === 0 && schedule.rows.length === 0 && <p className="map-caption">{D.scheduleNone}</p>}
-        <p className="map-caption">{D.scheduleNote(location.label)}</p>
+        <p className="map-caption">{D.scheduleNote(locationLabel(location))}</p>
       </section>
 
       <section className="sheet-section">

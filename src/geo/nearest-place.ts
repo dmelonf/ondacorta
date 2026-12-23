@@ -3,16 +3,16 @@
  * places as the search, CC BY 4.0). Only the tiles around the point are downloaded; the point
  * never leaves the device.
  */
-import { DATA_PATHS } from '../config/app';
+import { DATA_PATHS, type PlaceName } from '../config/app';
 import { distanceKm } from './geodesy';
 import { nearTilesWithin } from './near-tiles';
 import { loadGeoIndex } from './place-search';
 
-/** name (in Spanish), country (ISO 3166-1 alpha-2), lat, lon */
-export type NearRec = [string, string, number, number];
+/** name (in Spanish), country (ISO 3166-1 alpha-2), lat, lon, and the English name if it differs */
+export type NearRec = [string, string, number, number, string?];
 
 export interface NearestPlace {
-  name: string;
+  name: PlaceName;
   country: string;
   lat: number;
   lon: number;
@@ -38,9 +38,9 @@ function loadTile(key: string): Promise<NearRec[]> {
 /** The nearest of `recs` to (lat, lon), if any is within `maxKm`. */
 export function nearestOf(recs: readonly NearRec[], lat: number, lon: number, maxKm: number): NearestPlace | null {
   let best: NearestPlace | null = null;
-  for (const [name, country, la, lo] of recs) {
+  for (const [es, country, la, lo, en] of recs) {
     const km = distanceKm({ lat, lon }, { lat: la, lon: lo });
-    if (km <= maxKm && (!best || km < best.km)) best = { name, country, lat: la, lon: lo, km };
+    if (km <= maxKm && (!best || km < best.km)) best = { name: en ? { es, en } : { es }, country, lat: la, lon: lo, km };
   }
   return best;
 }

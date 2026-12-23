@@ -4,10 +4,19 @@
  */
 export const es = {
   locale: 'es-AR',
+  /** The page's lang attribute. */
+  htmlLang: 'es-AR',
   /** Locale of the browser's country and language names (Intl.DisplayNames). */
   namesLocale: 'es-419',
   /** Frequencies with a thousands separator: "9.650", "13.760". */
   khzGrouping: true,
+  /**
+   * Language and weekday names are common nouns, written in lower case after the first one:
+   * "Inglés y francés", "Lunes, miércoles y viernes".
+   */
+  lowerCaseNames: true,
+  /** EiBi code of the broadcasts in the interface language: the filter `inOwnLanguage` lists them. */
+  ownLanguage: 'S',
   /** Compass letters of coordinates: "45,00° S · 30,00° O". */
   compass: { N: 'N', S: 'S', E: 'E', W: 'O' },
   /**
@@ -51,7 +60,7 @@ export const es = {
   moreInfo: 'Más información',
   lessInfo: 'Menos información',
   allLanguages: 'Todos los idiomas',
-  inSpanish: 'En castellano',
+  inOwnLanguage: 'En castellano',
   searchPlaceholder: 'País o emisora',
   searchLabel: 'Buscar por país, emisora o idioma',
   languageGroup: 'Idioma',
@@ -112,6 +121,8 @@ export const es = {
   unconfirmedHelp: '¿Qué significa «Sin confirmar»?',
   locationUnknown: 'Transmisor sin ubicar',
   approximate: 'aprox.',
+  /** Reception mode of data transmissions (other modes are shown as they are: AM, USB, DRM…). */
+  modeData: 'Datos',
 
   // Search of all stations ("Todas las emisoras"), whatever the time and the predicted reception.
   search: {

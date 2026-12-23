@@ -44,21 +44,34 @@ export const ITU_TO_ISO: Record<string, string | null> = {
 };
 
 /**
+ * Names shown in every interface language: the Argentine names of the islands Argentina claims in
+ * the South Atlantic (the user's decision). Browsers' Spanish data may add "(Islas Falkland)" and
+ * spell "Georgia del Sur y Sándwich del Sur"; their English data says "Falkland Islands". By ISO
+ * 3166-1 alpha-2 code, and by ITU code below.
+ */
+export const ISO_NAME_ALL: Record<string, string> = {
+  FK: 'Islas Malvinas',
+  GS: 'Islas Georgias del Sur y Sandwich del Sur',
+};
+export const ITU_NAME_ALL: Record<string, string> = {
+  SOK: 'Islas Orcadas del Sur',
+  SSI: 'Islas Sandwich del Sur',
+  SGA: 'Islas Georgias del Sur',
+};
+
+/**
  * Spanish country names as used in Argentina, where the browser's Intl data may give another form
  * (by ISO 3166-1 alpha-2 code). Used for both station countries and the location search.
  */
 export const ISO_NAME_ES: Record<string, string> = {
   // Browsers without Latin American Spanish data would say "Rumanía".
   RO: 'Rumania',
-  // The Argentine names, also in the English version (the user's decision): browsers' Spanish data
-  // may add "(Islas Falkland)", and spell "Georgia del Sur y Sándwich del Sur".
-  FK: 'Islas Malvinas',
-  GS: 'Islas Georgias del Sur y Sandwich del Sur',
 };
 
 /**
  * Spanish names for codes that are not sovereign states, or whose ISO name would be misleading
- * (e.g. Alaska would otherwise be shown as "Estados Unidos" without qualification).
+ * (e.g. Alaska would otherwise be shown as "Estados Unidos" without qualification). The English
+ * ones are ITU_NAME_EN in src/i18n/names-en.ts.
  */
 export const ITU_NAME_ES: Record<string, string> = {
   ALS: 'Alaska (EE. UU.)',
@@ -89,10 +102,6 @@ export const ITU_NAME_ES: Record<string, string> = {
   XSP: 'Islas Spratly',
   XGZ: 'Franja de Gaza',
   XWB: 'Cisjordania',
-  // The Argentine names, also in the English version (the user's decision).
-  SOK: 'Islas Orcadas del Sur',
-  SSI: 'Islas Sandwich del Sur',
-  SGA: 'Islas Georgias del Sur',
   SVB: 'Svalbard (Noruega)',
   JMY: 'Jan Mayen (Noruega)',
   PHX: 'Islas Fénix (Kiribati)',

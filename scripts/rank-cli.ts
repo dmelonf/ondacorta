@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_LOCATION, SWITCH_SOON_MIN } from '../src/config/app';
 import { flagForItu } from '../src/data/codes/countries';
 import { switchLabel } from '../src/i18n/format';
-import { isSpanish, languageList, stationDisplayName } from '../src/i18n/names';
+import { inOwnLanguage, languageList, stationDisplayName } from '../src/i18n/names';
 import type { NoiseEnvironment } from '../src/propagation/reception';
 import { sortProgrammes, switchingProgramme } from '../src/ranking/rank';
 import { EngineHost } from '../src/worker/engine-host';
@@ -57,7 +57,7 @@ async function main() {
   if (process.argv.includes('--es')) {
     list = sortProgrammes(
       list.flatMap((p) => {
-        const v = isSpanish(p.languages) ? p : switchingProgramme(p, isSpanish, time, SWITCH_SOON_MIN * 60_000);
+        const v = inOwnLanguage(p.languages) ? p : switchingProgramme(p, inOwnLanguage, time, SWITCH_SOON_MIN * 60_000);
         return v ? [v] : [];
       }),
     );

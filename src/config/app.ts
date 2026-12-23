@@ -10,8 +10,24 @@ export const APP = {
   storageVersion: 1,
 } as const;
 
+/** A place's name: in Spanish, and in English where it differs ("Múnich" / "Munich"). */
+export interface PlaceName {
+  es: string;
+  en?: string;
+}
+
+/**
+ * What a location's label says, so that it is shown in the interface language of each visit
+ * (locationLabel in src/i18n/names.ts): a place and its country ("Heidelberg, Alemania"), possibly
+ * "Cerca de …"; or the coordinates of the device or of a point picked on the map.
+ */
+export type LocationName = { place: PlaceName; country: string; near?: true } | { coords: 'device' | 'custom' };
+
 export interface ReceiverLocation {
-  /** Human-readable label, e.g. "Mar del Plata, Argentina". */
+  /**
+   * Human-readable label in the language it was saved in, e.g. "Mar del Plata, Argentina". Shown
+   * as it is only for a location saved without `name` (before the English version).
+   */
   label: string;
   /** Latitude in degrees, positive north. */
   lat: number;
@@ -24,6 +40,8 @@ export interface ReceiverLocation {
    * as "(aprox.)" and replaced by the device's position as soon as the browser may give it.
    */
   approximate?: true;
+  /** What the label says; see LocationName. */
+  name?: LocationName;
 }
 
 /**
@@ -36,6 +54,7 @@ export const DEFAULT_LOCATION: ReceiverLocation = {
   lat: -38.0055,
   lon: -57.5426,
   timeZone: 'America/Argentina/Buenos_Aires',
+  name: { place: { es: 'Mar del Plata' }, country: 'AR' },
 };
 
 /**
@@ -53,8 +72,9 @@ export const DEFAULT_LOCATION: ReceiverLocation = {
 export const FOLLOW_DEVICE = { waitMs: 10_000, retryMs: 15 * 60_000, movedKm: 2, placeKm: 15, nearKm: 50 } as const;
 
 /**
- * With the "En castellano" filter, a programme in another language is listed too if one of its
- * frequencies switches to Spanish within this many minutes (shown as "Cambia a castellano a las …").
+ * With the "En castellano" filter ("In English"), a programme in another language is listed too if
+ * one of its frequencies switches to the interface language within this many minutes (shown as
+ * "Cambia a castellano a las …").
  */
 export const SWITCH_SOON_MIN = 60;
 

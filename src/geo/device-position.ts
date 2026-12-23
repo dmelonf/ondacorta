@@ -1,5 +1,3 @@
-import { ui } from '../i18n';
-
 /**
  * The device's position from the browser (Geolocation API). Coarse position (no GPS needed);
  * a position up to 10 minutes old is accepted. It is used on the device only.
@@ -35,7 +33,3 @@ export async function geolocationPermission(): Promise<PermissionState | 'unknow
   }
 }
 
-/** A device location labelled with its coordinates (no place nearby, or the place tiles could not be loaded). */
-export function isCoordinateLabel(label: string): boolean {
-  return label.startsWith(`${ui.myLocation} (`);
-}

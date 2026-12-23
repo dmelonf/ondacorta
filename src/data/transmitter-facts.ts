@@ -33,6 +33,7 @@
  * each can be removed or changed on its own, and TX_MODEL_PIECES.citedFacts turns the power and
  * antenna facts off together (scripts/compare-pieces.ts).
  */
+import type { Localized } from '../i18n';
 import type { ScheduleData, ScheduleEntry } from './types';
 
 export interface PowerFact {
@@ -79,8 +80,8 @@ export interface TransmitterFact {
    */
   powerClass?: 'international';
   antenna?: AntennaFact;
-  /** Why the transmission may not be on the air (Spanish, shown in the app). */
-  possiblyInactive?: string;
+  /** Why the transmission may not be on the air, as the app shows it in each language. */
+  possiblyInactive?: Localized;
 }
 
 export const TRANSMITTER_FACTS: readonly TransmitterFact[] = [
@@ -202,8 +203,10 @@ export const TRANSMITTER_FACTS: readonly TransmitterFact[] = [
     station: /^Roll FM/,
     site: { country: 'FIN', code: 'hv' },
     khz: [7400],
-    possiblyInactive:
-      'El registro de licencias de radio de Finlandia (Traficom) no tiene una licencia de onda corta para esta emisora.',
+    possiblyInactive: {
+      es: 'El registro de licencias de radio de Finlandia (Traficom) no tiene una licencia de onda corta para esta emisora.',
+      en: 'Finland’s register of radio licences (Traficom) has no shortwave licence for this station.',
+    },
     power: { kw: 0.015, sigmaDb: 6, basis: 'estimated' },
   },
   {

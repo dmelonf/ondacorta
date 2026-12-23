@@ -25,7 +25,7 @@ import type { ReceptionMode, ScheduleData, ScheduleEntry } from '../data/types';
 import { normalizeForSearch } from '../geo/search-normalize';
 import { localDateParts } from '../i18n/format';
 import { ui } from '../i18n';
-import { countryName, isSpanish, languageList, stationDisplayName } from '../i18n/names';
+import { countryName, inOwnLanguage, languageList, stationDisplayName } from '../i18n/names';
 import { cachedDaySpec, occurrencesBetween, type TimedEntry } from '../schedule/occurrence';
 import { listingFlags, locationUsable, onAirStatus, type OnAirStatus } from './certainty';
 
@@ -122,13 +122,13 @@ export function stationIndex(data: ScheduleData): Index {
   }
   for (const s of suspendedStations(data)) {
     const key = `suspended|${s.id}`;
-    const g: StationGroup = { key, name: s.displayName, country: s.country, stationIds: [], entries: [], suspended: s, hay: '' };
+    const g: StationGroup = { key, name: stationDisplayName(s.name), country: s.country, stationIds: [], entries: [], suspended: s, hay: '' };
     byKey.set(key, g);
     groups.push(g);
   }
   for (const g of groups) {
     const names = g.suspended
-      ? [g.suspended.displayName, g.suspended.name]
+      ? [g.name, g.suspended.name]
       : [g.name, ...g.stationIds.map((id) => data.stations[id].name)];
     g.hay = normalizeForSearch([...new Set(names)].join(' ') + ' ' + countryName(g.country));
   }
@@ -140,8 +140,8 @@ export function stationIndex(data: ScheduleData): Index {
 export interface SearchOptions {
   /** Include digital, utility, time-signal, numbers, jammer and pirate signals. */
   includeOther: boolean;
-  /** Only broadcasts in Spanish ("En castellano"). */
-  spanishOnly: boolean;
+  /** Only broadcasts in the interface language ("En castellano", "In English"). */
+  ownLanguageOnly: boolean;
 }
 
 export interface StationMatch {
@@ -179,7 +179,7 @@ export function searchStations(data: ScheduleData, query: string, opts: SearchOp
   for (const g of stationIndex(data).groups) {
     if (g.suspended) {
       const s = g.suspended;
-      if (opts.spanishOnly && !isSpanish(s.languages)) continue;
+      if (opts.ownLanguageOnly && !inOwnLanguage(s.languages)) continue;
       const byName = !q || g.hay.includes(q);
       if (!byName && !`${g.hay} ${langHay(data, s.languages)}`.includes(q)) continue;
       out.push({ group: g, entries: [], byName, active: false });
@@ -188,7 +188,7 @@ export function searchStations(data: ScheduleData, query: string, opts: SearchOp
     const byName = !q || g.hay.includes(q);
     const entries = g.entries.filter((e) => {
       if (!opts.includeOther && e.category !== 'broadcast') return false;
-      if (opts.spanishOnly && !isSpanish(e.languages)) return false;
+      if (opts.ownLanguageOnly && !inOwnLanguage(e.languages)) return false;
       const spec = cachedDaySpec(e.days).kind;
       if (spec === 'alternative' || spec === 'unknown') return false;
       return byName || `${g.hay} ${langHay(data, e.languages)}`.includes(q);

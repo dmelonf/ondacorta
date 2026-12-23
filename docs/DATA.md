@@ -593,19 +593,20 @@ newer `alternateNamesV2.zip`. It writes:
     Villa Pehuenia…). Abandoned, historical and destroyed places and sections of places are
     left out. About 186,000 places;
   - one shard per two-letter prefix of the search key (accents removed, lower case);
-  - records: name in Spanish, administrative division, country, coordinates, population, and
-    the GeoNames name when the Spanish name differs (format version 2);
+  - records: name in Spanish, administrative division, country, coordinates, population, the
+    GeoNames name when the Spanish name differs, and the English name when it differs from
+    the GeoNames name (format version 3);
   - a sorted key list for prefix search. Each name is indexed from its start and from the start
     of every later word that is not a linking word, so "Bariloche" finds San Carlos de
     Bariloche and "Carlos Paz" finds Villa Carlos Paz. The alternate Latin names of large
     places (≥ 300,000 inhabitants) are indexed too.
 
-  Results: exact names (Spanish or GeoNames: "Londres" and "London" both put London first),
+  Results: exact names (Spanish, GeoNames or English: "Londres" and "London" both put London first),
   then by population. The largest shard ("sa") is about 270 KB
   gzipped, and only the shard for what the user types is loaded.
 - `public/geo/near/<lat>_<lon>.json`: the same places by 5° square, named by its south-west
   corner (`45_5` is 45–50° N, 5–10° E), to name the device's position: name in Spanish,
-  country, coordinates. Sections of places (GeoNames PPLX, e.g. the districts of Berlin or the
+  country, coordinates, and the English name when it differs. Sections of places (GeoNames PPLX, e.g. the districts of Berlin or the
   barrios of the city of Buenos Aires) are left out, so the position is named after the place
   they belong to. 863 squares, 7.9 MB in all; the largest (45_5) is about 63 KB gzipped. The
   app reads the square that holds the position, and a neighbouring one only when it may hold a
@@ -625,15 +626,20 @@ newer `alternateNamesV2.zip`. It writes:
   `Asia/Bangkok`. `aliases` maps the older zone names of tzdb's `backward` file to current ones,
   because Chrome reports `America/Buenos_Aires` for `America/Argentina/Buenos_Aires`; a name that
   is a zone of its own in `zone.tab` is not mapped (`Europe/Oslo` is a link to `Europe/Berlin`,
-  but Norway's place is Oslo). About 9 KB gzipped, fetched once, the same file for everyone.
+  but Norway's place is Oslo). Each place has its Spanish name, and its English name when it
+  differs (format version 2). About 9 KB gzipped, fetched once, the same file for everyone.
 - `public/geo/index.json`: the list of shards and of nearest-place squares, and the names of
-  first-level divisions.
+  first-level divisions in Spanish (`admin1`) and, where they differ, in English (`admin1En`,
+  by number). Divisions are numbered by the pair of names, since one Spanish name can stand for
+  several English ones ("Santa Cruz" is also Świętokrzyskie); the numbers follow the first use
+  of each Spanish name, as before there were English names, and the other pairs come last
+  (format version 3). About 38 KB gzipped.
 - `public/geo/world.json`: Natural Earth 1:50m land as a single SVG path (0.1° precision, about
   130 KB gzipped), loaded only when a map is shown.
 - `src/data/codes/country-centers.json`: the most populous place per country, used as an
   approximate location when a schedule gives no site.
 
-Names are shown in Spanish, for now the only interface language. GeoNames names most places in
+Names are shown in the interface language. GeoNames names most places in
 English or the local language ("Munich", "Bavaria", "Cordoba"); `scripts/lib/spanish-place-names.ts`
 chooses a Spanish name from GeoNames' own Spanish alternate names ("Múnich", "Baviera",
 "Córdoba"). Those rows are reliable for large places and noisy for small ones (copies without
@@ -655,14 +661,32 @@ sobre Sarthe"), so:
 
 About 890 places and 1,500 of the 3,800 divisions get a Spanish name. Country names come from the browser
 (`Intl.DisplayNames`, Latin American Spanish) with the Argentine forms in `ISO_NAME_ES`
-("Rumania"). A location saved earlier keeps the label it was saved with.
+("Rumania").
+
+The English version shows the GeoNames names (`scripts/lib/english-place-names.ts`), with three
+exceptions: in Spanish-speaking countries the Spanish spelling when it is the same name, since
+GeoNames often drops the accents or adds an English word for the kind of unit ("Cordoba",
+"Tucuman", "Los Lagos Region", "Montevideo Department" → "Córdoba", "Tucumán", "Los Lagos",
+"Montevideo"), while a different name stays English ("Mexico City", "Andalusia"); the places in
+`SPANISH_NAME_IN_EVERY_LANGUAGE` (below); and the corrections in `PLACE_NAME_EN` and
+`ADMIN1_NAME_EN` (GeoNames' "Gobernador Virasora" and "Buenos Aires F.D."). About 900 places and
+1,400 of the 3,650 divisions have an English name other than the Spanish one. Country names
+come from the browser's English data, with "&" and "St." written out and a few forms in
+`ISO_NAME_EN` ("DR Congo", "Myanmar").
+
+A saved location stores what its label names (`LocationName` in `src/config/app.ts`: the place in
+both languages and its country, or the coordinates), so it is shown in the language of each
+visit. A location saved before that has only a Spanish label; on the next visit it is named again
+from the nearest-place squares when the label names the place there
+(`src/geo/legacy-location-name.ts`), and otherwise keeps its label.
 
 The islands Argentina claims in the South Atlantic are shown with their Argentine names and the
 Argentine flag, also in the English version (the user's decision). The Falkland Islands are "Islas
-Malvinas" (`ISO_NAME_ES`), and Stanley is "Puerto Argentino" (`PLACE_NAME_ES`). South Georgia and
-the South Sandwich Islands are "Islas Georgias del Sur y Sandwich del Sur" (ITU codes: "Islas
-Georgias del Sur", "Islas Sandwich del Sur"; and "Islas Orcadas del Sur" for the South Orkneys,
-which keep the flag of Antarctica). The flag is set in `flagEmoji` (`FLAG_OF` in
+Malvinas" (`ISO_NAME_ALL`), and Stanley is "Puerto Argentino" (`PLACE_NAME_ES` and
+`SPANISH_NAME_IN_EVERY_LANGUAGE`). South Georgia and the South Sandwich Islands are "Islas
+Georgias del Sur y Sandwich del Sur" (ITU codes: "Islas Georgias del Sur", "Islas Sandwich del
+Sur" in `ITU_NAME_ALL`; and "Islas Orcadas del Sur" for the South Orkneys, which keep the flag of
+Antarctica). The flag is set in `flagEmoji` (`FLAG_OF` in
 `src/data/codes/countries.ts`). The places remain searchable by their other names: "Stanley",
 "Falkland Islands", "Falklands", "Malvinas" and "Islas Malvinas" find Puerto Argentino; "South
 Georgia", "South Sandwich Islands", "Georgias del Sur" and "Sandwich del Sur" find Grytviken

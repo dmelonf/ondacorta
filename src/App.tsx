@@ -1,10 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { APP, INITIAL_VISIBLE, MORE_STEP, STORM_LOOKAHEAD_H, STORM_MIN_KP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
-import { useFollowDevice } from './hooks/useFollowDevice';
+import { useFollowDevice, useLegacyLocationName } from './hooks/useFollowDevice';
 import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
-import { ui } from './i18n';
+import { otherLang, setLang, ui } from './i18n';
 import { formatTime, relativeDayTime, stormLabel } from './i18n/format';
-import { countryName, isSpanish, languageList, stationDisplayName } from './i18n/names';
+import { countryName, inOwnLanguage, languageList, locationLabel, stationDisplayName } from './i18n/names';
 import { normalizeForSearch } from './geo/search-normalize';
 import { searchStations, type StationMatch } from './ranking/directory';
 import { sortProgrammes, switchingProgramme, type Programme } from './ranking/rank';
@@ -78,6 +78,7 @@ export default function App() {
   }, []);
   /** True while the first place of the device is awaited (the list waits for it). */
   const locating = useFollowDevice(settings, updateSettings);
+  useLegacyLocationName(settings.location, updateSettings);
 
   const now = useMinuteClock();
   const [laterMs, setLaterMs] = useState<number | null>(null);
@@ -160,10 +161,11 @@ export default function App() {
     };
     const list: Programme[] = [];
     for (const p of result.programmes) {
-      // "En castellano": also programmes whose frequency switches to Spanish soon, shown on that frequency.
+      // "En castellano" ("In English"): also programmes whose frequency switches to that language
+      // soon, shown on that frequency.
       const view =
-        settings.language === 'es' && !isSpanish(p.languages)
-          ? switchingProgramme(p, isSpanish, result.timeMs, SWITCH_SOON_MIN * MINUTE)
+        settings.language === 'own' && !inOwnLanguage(p.languages)
+          ? switchingProgramme(p, inOwnLanguage, result.timeMs, SWITCH_SOON_MIN * MINUTE)
           : p;
       if (view && keep(view)) list.push(view);
     }
@@ -177,7 +179,7 @@ export default function App() {
   const matches = useMemo(
     () =>
       allMode && data
-        ? searchStations(data, query, { includeOther: settings.includeOther, spanishOnly: settings.language === 'es' })
+        ? searchStations(data, query, { includeOther: settings.includeOther, ownLanguageOnly: settings.language === 'own' })
         : [],
     [allMode, data, query, settings.includeOther, settings.language],
   );
@@ -211,6 +213,18 @@ export default function App() {
             <span className="brand-name">{APP.name}</span>
           </a>
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="lang-switch"
+              lang={otherLang.lang}
+              onClick={() => setLang(otherLang.lang)}
+              aria-label={otherLang.long}
+              title={otherLang.long}
+            >
+              <Icon name="language" size={18} />
+              <span className="lang-long">{otherLang.name}</span>
+              <span className="lang-short" aria-hidden="true">{otherLang.code}</span>
+            </button>
             <button type="button" className="icon-button" onClick={() => setSheet('advanced')} aria-label={ui.advanced.title} title={ui.advanced.title}>
               <Icon name="tune" size={22} />
             </button>
@@ -223,7 +237,7 @@ export default function App() {
           <span aria-hidden="true">📍</span>
           <span className="visually-hidden">{ui.myLocation}: </span>
           <span className="location-label">
-            {locating ? ui.location.locating : loc.approximate ? ui.location.approximate(loc.label) : loc.label}
+            {locating ? ui.location.locating : loc.approximate ? ui.location.approximate(locationLabel(loc)) : locationLabel(loc)}
           </span>
           <span className="dot" aria-hidden="true">·</span>
           <button type="button" className="link-button" onClick={() => setSheet('location')} aria-label={ui.changeLocation}>
@@ -263,9 +277,9 @@ export default function App() {
               {settings.language === 'all' && <Icon name="check" size={18} />}
               {ui.allLanguages}
             </button>
-            <button type="button" aria-pressed={settings.language === 'es'} onClick={() => updateSettings({ language: 'es' })}>
-              {settings.language === 'es' && <Icon name="check" size={18} />}
-              {ui.inSpanish}
+            <button type="button" aria-pressed={settings.language === 'own'} onClick={() => updateSettings({ language: 'own' })}>
+              {settings.language === 'own' && <Icon name="check" size={18} />}
+              {ui.inOwnLanguage}
             </button>
           </div>
           <div className="filter-row">
@@ -315,7 +329,7 @@ export default function App() {
             {matches.length === 0 ? (
               <div className="status">
                 <p>{ui.search.noResults}</p>
-                {settings.language === 'es' && (
+                {settings.language === 'own' && (
                   <button type="button" className="secondary" onClick={() => updateSettings({ language: 'all' })}>
                     {ui.tryAllLanguages}
                   </button>
@@ -364,7 +378,7 @@ export default function App() {
                       {ui.search.searchAll}
                     </button>
                   )}
-                  {settings.language === 'es' && (
+                  {settings.language === 'own' && (
                     <button type="button" className="secondary" onClick={() => updateSettings({ language: 'all' })}>
                       {ui.tryAllLanguages}
                     </button>
@@ -406,6 +420,9 @@ export default function App() {
         <div className="footer-links">
           <button type="button" className="link-button" onClick={() => setSheet('info')}>{ui.info.button}</button>
           <button type="button" className="link-button" onClick={() => setSheet('advanced')}>{ui.advanced.title}</button>
+          <button type="button" className="link-button" lang={otherLang.lang} onClick={() => setLang(otherLang.lang)}>
+            {otherLang.long}
+          </button>
         </div>
       </footer>
 
@@ -452,7 +469,7 @@ export default function App() {
           data={data}
           nowMs={nowMin}
           timeZone={loc.timeZone}
-          place={loc.label}
+          place={locationLabel(loc)}
           rx={rx}
           noise={settings.noise}
           includeOther={settings.includeOther}

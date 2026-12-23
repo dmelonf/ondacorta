@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import type { ScheduleData } from '../data/types';
 import { flagForItu } from '../data/codes/countries';
-import { ui } from '../i18n';
+import { lang, ui } from '../i18n';
 import { endLabel, formatKhz, formatMonth, switchLabel } from '../i18n/format';
 import { countryName, languageList, stationDisplayName } from '../i18n/names';
 import { listingFlags, type OnAirStatus } from '../ranking/certainty';
@@ -18,7 +18,7 @@ export interface CardProps {
 }
 
 export function modeLabel(mode: string): string {
-  return mode === 'DATA' ? 'Datos' : mode;
+  return mode === 'DATA' ? ui.modeData : mode;
 }
 
 /**
@@ -29,14 +29,14 @@ export function unconfirmedReason(data: ScheduleData, entryId: number, onAir: On
   const entry = data.entries[entryId];
   if (onAir === 'unconfirmed') {
     const reported = listingFlags(data).reportedInactive.get(entryId);
-    if (reported) return ui.details.statusReported(reported);
+    if (reported) return ui.details.statusReported(reported[lang]);
     return entry.lastHeard ? ui.details.statusUnconfirmed(formatMonth(entry.lastHeard)) : ui.details.statusRegistration;
   }
   if (onAir === 'conflict') {
     const others = (listingFlags(data).conflicts.get(entryId) ?? []).map((id) =>
       stationDisplayName(data.stations[data.entries[id].stationId].name),
     );
-    return ui.details.statusConflict([...new Set(others)].join(' y '));
+    return ui.details.statusConflict(ui.list([...new Set(others)]));
   }
   return null;
 }

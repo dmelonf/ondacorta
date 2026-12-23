@@ -10,12 +10,13 @@ import { searchStations, stationRows, upcomingSlots } from '../src/ranking/direc
 import type { SpaceWeatherSnapshot } from '../src/spaceweather';
 import { EngineHost } from '../src/worker/engine-host';
 import { dataset, entry } from './fixtures/dataset';
+import { stationDisplayName } from '../src/i18n/names';
 
 const BA = 'America/Argentina/Buenos_Aires'; // UTC−3, no daylight saving time
 const BERLIN = 'Europe/Berlin';
 // Tuesday 22 December 2026, 01:40 UTC (Monday 22:40 in Buenos Aires).
 const NOW = Date.parse('2026-12-22T01:40:00Z');
-const ALL = { includeOther: false, spanishOnly: false };
+const ALL = { includeOther: false, ownLanguageOnly: false };
 
 function withInactive(d: ScheduleData, inactive: ScheduleData['entries']): ScheduleData {
   return { ...d, inactive: inactive.map((e, i) => ({ ...e, id: d.entries.length + i })) };
@@ -64,7 +65,7 @@ describe('station search', () => {
     expect(m.map((x) => x.group.name)).toEqual(['Radio Uno']);
     expect(m[0].byName).toBe(false);
     expect(m[0].entries.map((e) => e.id)).toEqual([3]);
-    expect(searchStations(data, 'ingles', { ...ALL, spanishOnly: true })).toEqual([]);
+    expect(searchStations(data, 'ingles', { ...ALL, ownLanguageOnly: true })).toEqual([]);
   });
 
   it('gives local times and local weekdays', () => {
@@ -132,9 +133,9 @@ describe('station search', () => {
     const lra = SUSPENDED_STATIONS.find((s) => s.id === 'lra36-15476')!;
     const m = searchStations(data, '', ALL);
     // Out of service or not, each in its place in the alphabet.
-    expect(m.map((x) => x.group.name)).toEqual([lra.displayName, 'Radio Dos', 'Radio Uno']);
+    expect(m.map((x) => x.group.name)).toEqual([stationDisplayName(lra.name), 'Radio Dos', 'Radio Uno']);
     expect(m.find((x) => x.group.name === 'Radio Uno')!.entries).toHaveLength(6); // all its entries
-    expect(searchStations(data, '  ', { ...ALL, spanishOnly: true }).map((x) => x.group.name)).toHaveLength(3);
+    expect(searchStations(data, '  ', { ...ALL, ownLanguageOnly: true }).map((x) => x.group.name)).toHaveLength(3);
   });
 
   it('lists stations found by name or country first, those on the air first, then by name', () => {

@@ -53,7 +53,7 @@ export const SPANISH_SPEAKING = new Set([
 export const PLACE_NAME_ES: Record<string, string | null> = {
   '3553478': 'La Habana', // Havana: GeoNames' Spanish row is not marked preferred
   // Stanley: shown as Puerto Argentino, the Argentine name, also in the English version (the user's
-  // decision); "Stanley" still finds it.
+  // decision; SPANISH_NAME_IN_EVERY_LANGUAGE in english-place-names.ts); "Stanley" still finds it.
   '3426691': 'Puerto Argentino',
   '3703443': 'Ciudad de Panamá', // Panama City
   '3463030': 'Foz de Iguazú', // Foz do Iguaçu: GeoNames has "Foz de Iguazu"
@@ -167,7 +167,7 @@ const ENGLISH_TYPE_PREFIX =
 const POSITION_ONLY = /^(?:(?:North|South|East|West|Northern|Southern|Eastern|Western|Central|Upper|Lower|Middle|Far|Capital)[\s-]*)+$/;
 
 /** The name without an English word for the kind of unit; the whole name if only a position word would remain. */
-function withoutEnglishType(name: string): string {
+export function withoutEnglishType(name: string): string {
   const core = name.replace(ENGLISH_TYPE_PREFIX, '').replace(ENGLISH_TYPE_SUFFIX, '');
   return core && !POSITION_ONLY.test(core) ? core : name;
 }

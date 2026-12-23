@@ -19,7 +19,10 @@ describe('settings', () => {
   it('migrates settings saved before the location followed the device', () => {
     // "Volver a Mar del Plata" saved exactly DEFAULT_LOCATION: it now follows the device.
     const mdp = loadSettings(memoryStorage(JSON.stringify({ location: DEFAULT_LOCATION, language: 'es' })));
-    expect(mdp).toMatchObject({ location: DEFAULT_LOCATION, followDevice: true, language: 'es' });
+    expect(mdp).toMatchObject({ location: DEFAULT_LOCATION, followDevice: true, language: 'own' });
+    // Saved before it had a name: the app's own fallback, with its name.
+    const { name: _, ...unnamed } = DEFAULT_LOCATION;
+    expect(loadSettings(memoryStorage(JSON.stringify({ location: unnamed }))).location).toEqual(DEFAULT_LOCATION);
     // Any other place was chosen (Mar del Plata found by the search too: GeoNames coordinates).
     const chosen = [
       { label: 'Heidelberg, Alemania', lat: 49.41, lon: 8.69, timeZone: 'Europe/Berlin' },
@@ -58,7 +61,7 @@ describe('settings', () => {
       ...DEFAULT_SETTINGS,
       location: { label: '45,00° S · 30,00° O', lat: -45, lon: -30, timeZone: 'Etc/GMT+2' },
       followDevice: false,
-      language: 'es',
+      language: 'own',
       noise: 'rural',
     };
     saveSettings(custom, s);

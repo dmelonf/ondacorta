@@ -1,16 +1,21 @@
 /**
- * Spanish display names for languages, countries, stations and target areas.
+ * Display names for languages, countries, stations, target areas and locations, in the interface
+ * language: the Spanish tables are below, the English ones in names-en.ts.
  *
  * Station names: official names are kept; well-known international broadcasters are shown with
  * the Spanish name they use in their own Spanish-language services or that is customary in
- * Spanish-speaking countries.
+ * Spanish-speaking countries, and in English with their English name.
  */
-import { ISO_NAME_ES, ITU_NAME_ES, ITU_TO_ISO } from '../data/codes/countries';
+import type { PlaceName, ReceiverLocation } from '../config/app';
+import { ISO_NAME_ALL, ISO_NAME_ES, ITU_NAME_ALL, ITU_NAME_ES, ITU_TO_ISO } from '../data/codes/countries';
 import { RE_MODE_MARKER } from '../data/classify';
 import type { LanguageInfo } from '../data/types';
-import { ui } from './index';
+import { formatCoords } from './format';
+import { lang, ui } from './index';
+import { ISO_NAME_EN, ITU_NAME_EN, LANG_EN, STATION_EN, TARGET_EN } from './names-en';
 
 const LOCALE = ui.namesLocale;
+const EN = lang === 'en';
 
 /** Curated Spanish names for EiBi language codes (most frequent first). */
 const LANG_ES: Record<string, string> = {
@@ -43,12 +48,16 @@ const LANG_ES: Record<string, string> = {
   TO: 'Tongano', '-MX': 'Música',
 };
 
+const LANG_NAMES = EN ? LANG_EN : LANG_ES;
+const ISO_NAMES = EN ? ISO_NAME_EN : ISO_NAME_ES;
+const ITU_NAMES = EN ? ITU_NAME_EN : ITU_NAME_ES;
+
 const displayLang = safeDisplayNames('language');
 const displayRegion = safeDisplayNames('region');
 
 function safeDisplayNames(type: 'language' | 'region'): Intl.DisplayNames | null {
   try {
-    return new Intl.DisplayNames([LOCALE, 'es'], { type, fallback: 'none' });
+    return new Intl.DisplayNames([LOCALE, EN ? 'en' : 'es'], { type, fallback: 'none' });
   } catch {
     return null;
   }
@@ -58,9 +67,9 @@ function capitalize(s: string): string {
   return s ? s.charAt(0).toLocaleUpperCase(LOCALE) + s.slice(1) : s;
 }
 
-/** Spanish name of one EiBi language code; never returns an empty string for a non-empty code. */
+/** Name of one EiBi language code; never returns an empty string for a non-empty code. */
 export function languageName(code: string, info?: LanguageInfo): string {
-  const curated = LANG_ES[code];
+  const curated = LANG_NAMES[code];
   if (curated) return curated;
   if (info?.iso && displayLang) {
     try {
@@ -75,12 +84,12 @@ export function languageName(code: string, info?: LanguageInfo): string {
 }
 
 function lowerFirst(s: string): string {
-  return s ? s.charAt(0).toLocaleLowerCase(LOCALE) + s.slice(1) : s;
+  return s && ui.lowerCaseNames ? s.charAt(0).toLocaleLowerCase(LOCALE) + s.slice(1) : s;
 }
 
 /**
  * "Inglés y francés", "Castellano, quechua y aimara", "Francés e inglés"; with `midSentence`,
- * "inglés y francés".
+ * "inglés y francés". In English the names keep their capitals: "English and French".
  * Only the first letter of each name is lowered, so names such as "Lenguas de Yunnan" keep their
  * proper nouns.
  */
@@ -92,24 +101,30 @@ export function languageList(codes: string[], table: Record<string, LanguageInfo
   return ui.list(names);
 }
 
-export function isSpanish(codes: string[]): boolean {
-  return codes.includes('S');
+/** Whether a broadcast is in the interface language (the filter "En castellano", "In English"). */
+export function inOwnLanguage(codes: string[]): boolean {
+  return codes.includes(ui.ownLanguage);
 }
 
-/** Spanish name of an ISO 3166-1 alpha-2 country, as used in Argentina; undefined if unknown. */
+/**
+ * Name of an ISO 3166-1 alpha-2 country, in Spanish as used in Argentina or in English;
+ * undefined if unknown.
+ */
 export function isoCountryName(iso: string): string | undefined {
-  const special = ISO_NAME_ES[iso];
+  const special = ISO_NAME_ALL[iso] ?? ISO_NAMES[iso];
   if (special) return special;
   try {
-    return displayRegion?.of(iso) || undefined;
+    const name = displayRegion?.of(iso) || undefined;
+    // The browser's short English forms: "Bosnia & Herzegovina", "St. Lucia".
+    return name && EN ? name.replace(/ & /g, ' and ').replace(/^St\.? /, 'Saint ') : name;
   } catch {
     return undefined;
   }
 }
 
-/** Spanish country name for an ITU-style code. */
+/** Country name for an ITU-style code. */
 export function countryName(itu: string, fallbackEn?: string): string {
-  const special = ITU_NAME_ES[itu];
+  const special = ITU_NAME_ALL[itu] ?? ITU_NAMES[itu];
   if (special) return special;
   const iso = ITU_TO_ISO[itu];
   return (iso ? isoCountryName(iso) : undefined) ?? fallbackEn ?? itu;
@@ -174,14 +189,15 @@ const STATION_ES: Record<string, string> = {
   'Radio Sakha': 'Radio Sajá',
 };
 
-/** Spanish display name for a station, keeping official names where no customary name exists. */
+/** Display name for a station, keeping official names where no customary name exists. */
 export function stationDisplayName(name: string): string {
-  const curated = STATION_ES[name];
+  const curated = (EN ? STATION_EN : STATION_ES)[name];
   if (curated) return curated;
+  const cnr = EN ? 'China National Radio' : 'Radio Nacional de China';
   let m = /^China National Radio (\d+)$/.exec(name);
-  if (m) return `Radio Nacional de China ${m[1]}`;
+  if (m) return `${cnr} ${m[1]}`;
   m = /^CNR ?(\d+)\s+(.*)$/.exec(name);
-  if (m) return `Radio Nacional de China ${m[1]}`;
+  if (m) return `${cnr} ${m[1]}`;
   return name
     .replace(RE_MODE_MARKER, '') // shown as the reception mode instead
     .replace(/^#/, '')
@@ -212,7 +228,31 @@ const TARGET_ES: Record<string, string> = {
 
 export function targetName(code: string): string {
   if (!code) return '';
-  if (TARGET_ES[code]) return TARGET_ES[code];
-  if (ITU_TO_ISO[code] !== undefined || ITU_NAME_ES[code]) return countryName(code);
+  const target = (EN ? TARGET_EN : TARGET_ES)[code];
+  if (target) return target;
+  if (ITU_TO_ISO[code] !== undefined || ITU_NAMES[code] || ITU_NAME_ALL[code]) return countryName(code);
   return code;
+}
+
+/** A place's name in the interface language. */
+export function placeName(name: PlaceName): string {
+  return (EN ? name.en : undefined) ?? name.es;
+}
+
+/**
+ * The label of a location in the interface language: "Heidelberg, Alemania", "Cerca de Heidelberg,
+ * Alemania", "Mi ubicación (49,40° N · 8,69° E)". A location saved before labels followed the
+ * language keeps its saved label.
+ */
+export function locationLabel(loc: Omit<ReceiverLocation, 'label'> & { label?: string }): string {
+  const n = loc.name;
+  if (!n) return loc.label ?? '';
+  if ('coords' in n) return `${n.coords === 'device' ? ui.myLocation : ui.location.custom} (${formatCoords(loc.lat, loc.lon)})`;
+  const place = `${placeName(n.place)}, ${isoCountryName(n.country) ?? n.country}`;
+  return n.near ? ui.location.near(place) : place;
+}
+
+/** A location with its label in the interface language (the label is kept in the saved settings). */
+export function withLabel(loc: Omit<ReceiverLocation, 'label'>): ReceiverLocation {
+  return { label: locationLabel(loc), ...loc };
 }

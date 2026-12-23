@@ -28,6 +28,7 @@
  * (src/data/suspension-check.ts). The evidence for each suspension is in suspension-evidence.ts,
  * kept out of the app bundle; docs/DATA.md lists the suspensions.
  */
+import type { Localized } from '../i18n';
 import type { ReceptionMode, ScheduleData, ScheduleEntry } from './types';
 
 export interface Suspension {
@@ -43,8 +44,8 @@ export interface Suspension {
   since: string;
   /** Last month a source reports the station heard (YYYY-MM). A later log ends the suspension. */
   lastHeard: string;
-  /** Why the transmitter is out of service, in Spanish, as the app shows it. */
-  reason: string;
+  /** Why the transmitter is out of service, as the app shows it in each language. */
+  reason: Localized;
   /** When the sources were last checked (ISO date). */
   checked: string;
   /**
@@ -65,9 +66,8 @@ export interface ScheduleSlot {
 
 /** A suspended station that no current schedule lists, with what was last known about it. */
 export interface SuspendedStation extends Suspension {
-  /** Name as EiBi wrote it, and as the app shows it. */
+  /** Name as EiBi wrote it; the app shows it as stationDisplayName does (src/i18n/names.ts). */
   name: string;
-  displayName: string;
   /** Broadcaster's country (ITU code, EiBi convention). */
   country: string;
   /** Transmitter site with its coordinates (EiBi README). */
@@ -80,7 +80,7 @@ export interface SuspendedStation extends Suspension {
     period: { from: string; to: string };
     slots: readonly ScheduleSlot[];
     /** Where the schedule comes from (shown with it). */
-    source: string;
+    source: Localized;
   };
 }
 
@@ -93,9 +93,14 @@ export const SUSPENSIONS: readonly Suspension[] = [
     khz: [5895],
     since: '2026-01',
     lastHeard: '2025-12',
-    reason:
-      'La emisora informó que su transmisor de onda corta se dañó en enero de 2026. En octubre dijo que había ' +
-      'conseguido uno de reemplazo y que 5895 kHz volvería «pronto», pero no encontramos informes de su regreso.',
+    reason: {
+      es:
+        'La emisora informó que su transmisor de onda corta se dañó en enero de 2026. En octubre dijo que había ' +
+        'conseguido uno de reemplazo y que 5895 kHz volvería «pronto», pero no encontramos informes de su regreso.',
+      en:
+        'The station reported that its shortwave transmitter was damaged in January 2026. In October it said it had ' +
+        'found a replacement and that 5895 kHz would be back “soon”, but we have found no reports of its return.',
+    },
     checked: '2026-12-22',
     // The HFCC registers 5895 kHz for Norway every season, through the outage too.
     watchHfcc: false,
@@ -107,7 +112,6 @@ export const SUSPENDED_STATIONS: readonly SuspendedStation[] = [
   {
     id: 'lra36-15476',
     name: 'LRA36 RN Arcangel',
-    displayName: 'LRA36 Radio Nacional Arcángel San Gabriel (Antártida Argentina)',
     station: /LRA ?36|Arc[aá]ngel San Gabriel/i,
     country: 'ATA',
     site: { country: 'ATA', code: 'e', name: 'Base Esperanza', lat: -63.4, lon: -57 },
@@ -116,10 +120,16 @@ export const SUSPENDED_STATIONS: readonly SuspendedStation[] = [
     languages: ['S'],
     since: '2024-07',
     lastHeard: '2024-06',
-    reason:
-      'Radio Nacional informó en julio de 2024 que el transmisor de onda corta de la Base Esperanza estaba fuera de ' +
-      'servicio y, en mayo de 2025, que había tenido una falla que no se podía reparar en la Antártida y que lo ' +
-      'estaban reparando en General Pacheco (Buenos Aires). No encontramos informes de su regreso.',
+    reason: {
+      es:
+        'Radio Nacional informó en julio de 2024 que el transmisor de onda corta de la Base Esperanza estaba fuera de ' +
+        'servicio y, en mayo de 2025, que había tenido una falla que no se podía reparar en la Antártida y que lo ' +
+        'estaban reparando en General Pacheco (Buenos Aires). No encontramos informes de su regreso.',
+      en:
+        'Radio Nacional reported in July 2024 that the shortwave transmitter at Base Esperanza was out of service and, ' +
+        'in May 2025, that it had suffered a fault that could not be repaired in Antarctica and that it was being ' +
+        'repaired in General Pacheco (Buenos Aires). We have found no reports of its return.',
+    },
     checked: '2026-12-22',
     watchHfcc: true,
     lastSchedule: {
@@ -130,7 +140,7 @@ export const SUSPENDED_STATIONS: readonly SuspendedStation[] = [
         { days: 'Fr', startUtc: '1200', endUtc: '1500', target: 'LAm' },
         { days: 'Sa', startUtc: '1800', endUtc: '2100', target: 'Eu' },
       ],
-      source: 'EiBi, temporada A24, y Radio Nacional (mayo de 2024)',
+      source: { es: 'EiBi, temporada A24, y Radio Nacional (mayo de 2024)', en: 'EiBi, season A24, and Radio Nacional (May 2024)' },
     },
   },
 ];

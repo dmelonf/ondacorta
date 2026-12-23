@@ -15,6 +15,7 @@ import { parseDays } from '../src/schedule/days';
 import type { HfccRecord } from '../src/data/sources/hfcc';
 import type { ScheduleEntry, Station, TransmitterSite } from '../src/data/types';
 import { dataset, entry } from './fixtures/dataset';
+import { stationDisplayName } from '../src/i18n/names';
 
 const stations: Station[] = [
   { id: 0, name: 'Radio Northern Star', country: 'NOR' },
@@ -82,7 +83,7 @@ describe('documented suspensions: what the app shows', () => {
     const d = data([other]);
     const [lra] = suspendedStations(d);
     expect(lra.id).toBe('lra36-15476');
-    expect(lra.displayName).toBe('LRA36 Radio Nacional Arcángel San Gabriel (Antártida Argentina)');
+    expect(stationDisplayName(lra.name)).toBe('LRA36 Radio Nacional Arcángel San Gabriel (Antártida Argentina)');
     expect(lra.khz).toEqual([15476]);
     expect(lra.mode).toBe('USB');
     expect(lra.languages).toEqual(['S']);
@@ -183,7 +184,8 @@ describe('documented suspensions: evidence', () => {
     }
     for (const s of [...SUSPENSIONS, ...SUSPENDED_STATIONS]) {
       expect(s.since > s.lastHeard).toBe(true);
-      expect(s.reason).toMatch(/\.$/);
+      expect(s.reason.es).toMatch(/\.$/);
+      expect(s.reason.en).toMatch(/\.$/);
     }
   });
 });

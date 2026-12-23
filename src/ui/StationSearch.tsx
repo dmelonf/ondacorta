@@ -6,9 +6,9 @@ import { memo, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { flagForItu } from '../data/codes/countries';
 import type { ScheduleData } from '../data/types';
 import { useSlotEstimates, type SlotItem } from '../hooks/usePredictions';
-import { ui } from '../i18n';
+import { lang, ui } from '../i18n';
 import { broadcastWhen, datesLabel, formatDayMonth, formatKhz, formatMonth, formatPeriod, timeWindow, weekdaysLabel } from '../i18n/format';
-import { countryName, isSpanish, languageList } from '../i18n/names';
+import { countryName, inOwnLanguage, languageList } from '../i18n/names';
 import type { NoiseEnvironment } from '../propagation/reception';
 import {
   stationRows,
@@ -128,7 +128,7 @@ function rowStatus(data: ScheduleData, r: ScheduleRow): { label: string; help: s
   switch (r.status) {
     case 'suspended': {
       const s = r.suspension;
-      const why = s ? `${s.reason} ${S.lastReported}: ${formatMonth(s.lastHeard)}.` : '';
+      const why = s ? `${s.reason[lang]} ${S.lastReported}: ${formatMonth(s.lastHeard)}.` : '';
       return { label: S.suspended, help: S.suspendedHelp, why };
     }
     case 'inactive': {
@@ -327,7 +327,7 @@ export function ScheduleSheet({
     return [...groups.values()].sort(
       (a, b) =>
         first(b[0].languages) - first(a[0].languages) ||
-        Number(isSpanish(b[0].languages)) - Number(isSpanish(a[0].languages)) ||
+        Number(inOwnLanguage(b[0].languages)) - Number(inOwnLanguage(a[0].languages)) ||
         name(a[0].languages).localeCompare(name(b[0].languages), ui.locale),
     );
   }, [rows, data, match]);
@@ -346,7 +346,7 @@ export function ScheduleSheet({
       {suspended && (
         <div className="sheet-section">
           <p className="status-note">
-            <strong>{S.suspended}.</strong> {suspended.reason} {S.lastReported}: {formatMonth(suspended.lastHeard)}.
+            <strong>{S.suspended}.</strong> {suspended.reason[lang]} {S.lastReported}: {formatMonth(suspended.lastHeard)}.
           </p>
           <dl className="kv" style={{ marginTop: 12 }}>
             <dt>{S.lastFrequency}</dt>
@@ -390,7 +390,7 @@ export function ScheduleSheet({
               );
             })}
           </ul>
-          {suspended && <p className="map-caption">{S.lastScheduleSource(suspended.lastSchedule.source)}</p>}
+          {suspended && <p className="map-caption">{S.lastScheduleSource(suspended.lastSchedule.source[lang])}</p>}
         </section>
       ))}
 

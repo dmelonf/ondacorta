@@ -2,9 +2,16 @@
 
 *Emisoras disponibles ahora.* A shortwave listening guide for portable radios. It lists the
 broadcasts on air right now for the listener's location, ranked by **predicted reception**,
-not by distance. The interface is in Argentine Spanish. The code and developer documentation
-are in English.
+not by distance. The interface is in Argentine Spanish, with an English version one tap away.
+The code and developer documentation are in English.
 
+- **Languages:** Spanish for everyone by default, whatever the browser's language. The switch in
+  the top bar ("English"; "EN" on narrow phones) and in the footer ("Switch to English version")
+  reloads the page in English, and "Español" / "Cambiar a español" switches back; the choice is
+  remembered on the device. In English the "En castellano" filter becomes "In English". Station,
+  language, country and place names follow the language ("Munich, Germany"), except the islands
+  Argentina claims in the South Atlantic, which keep their Argentine names and flag in both
+  ("Puerto Argentino, Islas Malvinas"; see docs/DATA.md).
 - **Location:** by default the device's own position (browser geolocation), refreshed on each
   visit and named after the nearest place in the app's place list ("Heidelberg, Alemania";
   "Cerca de …" beyond 15 km). The app never makes the browser ask on its own: until the user taps
@@ -73,7 +80,7 @@ src/
   ranking/             selection, grouping by programme, ranking by SNR; search of all stations
   worker/              Web Worker and the testable EngineHost
   geo/                 geodesy, offline place search and nearest place, time zones
-  i18n/                interface strings (es.ts; index.ts chooses the language), names, number/time formatting
+  i18n/                interface strings (es.ts, en.ts; index.ts chooses the language), names, number/time formatting
   state/               settings in localStorage
   ui/                  React components (cards, sheets, map)
 scripts/               data update and build scripts (Node)
@@ -107,12 +114,20 @@ public/                static data served with the site
   overridden with the `BASE_PATH` environment variable at build time. The workflow sets it
   from the repository name, so renaming the repository needs no code change.
 - **Default location:** `DEFAULT_LOCATION` in `src/config/app.ts`.
-- **Language:** all interface text is in `src/i18n/es.ts`, except the credits, written whole per
-  language in `src/ui/Credits.tsx`. Components read the active strings as `ui` from
-  `src/i18n/index.ts`, which picks the language once per page load (Spanish by default); the
-  strings also carry the language's formatting rules (locale for `Intl`, list conjunction,
-  compass letters, thousands separator in kHz). To add a language, add a sibling file of type
-  `Strings` and register it in `index.ts`.
+- **Languages:** all interface text is in `src/i18n/es.ts` and `src/i18n/en.ts` (same keys,
+  checked by the type `Strings`), except the credits, written whole per language in
+  `src/ui/Credits.tsx`. Components read the active strings as `ui` from `src/i18n/index.ts`,
+  which picks the language once per page load from localStorage (`onda-corta:lang`, Spanish by
+  default); the switch stores it and reloads. The strings also carry the language's formatting
+  rules (locale for `Intl`, list conjunction, compass letters, thousands separator in kHz, lower
+  case for language and weekday names, the EiBi code of the "own language" filter). Names of
+  languages, countries, stations and target areas are in `src/i18n/names.ts` (Spanish) and
+  `names-en.ts` (English); place names come in both languages from `public/geo`. The few texts
+  stored with data (why a station is out of service or unconfirmed) are `Localized`, one string
+  per language. A saved location keeps what its label names (`LocationName`), not the text, so
+  it is shown in the language of each visit; locations saved before carried only a Spanish label
+  and are named again once (`src/geo/legacy-location-name.ts`). To add a language, add a sibling
+  file of type `Strings`, the name tables and credits, and register it in `index.ts`.
 - **Thresholds and assumptions:**
   - `QUALITY_THRESHOLDS_DB` and `NOISE_ENVIRONMENTS` in `src/propagation/reception.ts`;
   - antenna and power constants in `src/propagation/antenna.ts`.
@@ -185,12 +200,13 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/zip.test.ts` | ZIP reader for the HFCC download |
 | `tests/wrmi.test.ts` | WRMI's spreadsheet (cells, borders, merged boxes), grid and tables, extraction rules, merge into EiBi (confirm, correct, add, trim; tables older than EiBi's logs do not override them), update with fallback and season check, operator power (WRMI's nominal 100 kW), beam given by email, double-rhomboid pattern, on-air status of operator-listed entries |
 | `tests/format.test.ts` | Spanish formatting, local times, time zones, "Hasta las …" and "Cambia a … a las …" labels, language lists |
+| `tests/english.test.ts` | The English interface (loaded with the language stored): formatting, labels, names of languages, countries, stations and targets, the Argentine names kept in English, location labels, the time-zone place and the place search in English, no Spanish in the English strings |
 | `tests/geo.test.ts` | Distances, bearings, great circles, dateline; place search (word matching, small Argentine towns) |
 | `tests/antenna.test.ts` | Antenna assumptions, documented antenna patterns and types (directional, bidirectional, non-directional), power sources (schedule, site name, borrowed, class range), switching off each piece |
 | `tests/antenna-pattern.test.ts` | Antenna patterns against ITU-R BS.80-3 tables and BS.705-2 figures, slew, floor, integration step; documented gain uncertainty; the narrow-screen front-to-back correction (size, continuity, normalisation) |
 | `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names, and the broadcasters they are tied to |
 | `tests/settings.test.ts` | Stored preferences and validation; following the device by default, and settings saved before it |
-| `tests/nearest-place.test.ts` | Nearest-place tiles (edges, date line, poles), the nearest place against a full scan, labels, when a new position replaces the location |
+| `tests/nearest-place.test.ts` | Nearest-place tiles (edges, date line, poles), the nearest place against a full scan, labels, when a new position replaces the location, naming locations saved with only a Spanish label |
 | `tests/zone-location.test.ts` | The approximate location from the time zone: the place each zone is named after, older zone names (America/Buenos_Aires), no crossing of countries (Oslo, Bangkok), zones without a place |
 
 ## License

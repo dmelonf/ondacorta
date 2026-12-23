@@ -1,7 +1,7 @@
 /**
  * User preferences, stored only in this browser (localStorage). Nothing is sent anywhere.
  */
-import { APP, DEFAULT_LOCATION, type ReceiverLocation } from '../config/app';
+import { APP, DEFAULT_LOCATION, type LocationName, type PlaceName, type ReceiverLocation } from '../config/app';
 import type { NoiseEnvironment } from '../propagation/reception';
 import { isValidTimeZone } from '../i18n/format';
 
@@ -13,7 +13,8 @@ export interface Settings {
    * once the browser may give it, and until then its time zone. See src/hooks/useFollowDevice.ts.
    */
   followDevice: boolean;
-  language: 'all' | 'es';
+  /** All broadcasts, or only those in the interface language ("En castellano", "In English"). */
+  language: 'all' | 'own';
   includeOther: boolean;
   /** Also list stations that may not be on air or whose transmitter location is unknown. */
   includeUncertain: boolean;
@@ -46,7 +47,21 @@ function validLocation(l: unknown): ReceiverLocation | null {
     isValidTimeZone(x.timeZone);
   if (!valid) return null;
   const loc: ReceiverLocation = { label: x.label as string, lat: x.lat as number, lon: x.lon as number, timeZone: x.timeZone as string };
-  return x.approximate === true ? { ...loc, approximate: true } : loc;
+  if (x.approximate === true) loc.approximate = true;
+  const name = validName(x.name);
+  if (name) loc.name = name;
+  return loc;
+}
+
+function validName(n: unknown): LocationName | undefined {
+  if (!n || typeof n !== 'object') return undefined;
+  const x = n as Record<string, unknown>;
+  if (x.coords === 'device' || x.coords === 'custom') return { coords: x.coords };
+  const p = x.place as Record<string, unknown> | null | undefined;
+  if (!p || typeof p !== 'object' || typeof p.es !== 'string' || !p.es) return undefined;
+  if (typeof x.country !== 'string' || !/^[A-Z]{2}$/.test(x.country)) return undefined;
+  const place: PlaceName = typeof p.en === 'string' && p.en ? { es: p.es, en: p.en } : { es: p.es };
+  return x.near === true ? { place, country: x.country, near: true } : { place, country: x.country };
 }
 
 /**
@@ -62,14 +77,17 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> | null = safeStor
     const raw = storage?.getItem(KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const s = JSON.parse(raw) as Partial<Settings>;
-    const location = validLocation(s.location) ?? DEFAULT_LOCATION;
+    // The fallback is always the app's own, also when saved before it had a name.
+    const saved = validLocation(s.location);
+    const location = saved && !isDefaultLocation(saved) ? saved : DEFAULT_LOCATION;
     return {
       location,
       // The fallback follows the device. Saved before the location followed the device, Mar del
       // Plata was the default; and when the browser asked on opening, a refusal kept it with
       // followDevice false. Any other place was chosen and stays.
       followDevice: isDefaultLocation(location) || s.followDevice === true,
-      language: s.language === 'es' ? 'es' : 'all',
+      // 'es' was the Spanish filter, before the interface had another language.
+      language: (s.language as string) === 'es' || s.language === 'own' ? 'own' : 'all',
       includeOther: s.includeOther === true,
       includeUncertain: s.includeUncertain === true,
       includeUnlikely: s.includeUnlikely === true,

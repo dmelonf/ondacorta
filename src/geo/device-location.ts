@@ -4,22 +4,20 @@
  * sent anywhere. Loaded only when a new position has to be named, because the time-zone table is
  * large.
  */
-import { FOLLOW_DEVICE, type ReceiverLocation } from '../config/app';
-import { ui } from '../i18n';
-import { formatCoords } from '../i18n/format';
-import { isoCountryName } from '../i18n/names';
+import { FOLLOW_DEVICE, type LocationName, type ReceiverLocation } from '../config/app';
+import { withLabel } from '../i18n/names';
 import { normalizeLon } from './geodesy';
 import { nearestPlace, type NearestPlace } from './nearest-place';
 import { timeZoneFor } from './timezone';
 
 /**
- * "Heidelberg, Alemania" when the nearest place is within FOLLOW_DEVICE.placeKm, "Cerca de …" up to
- * FOLLOW_DEVICE.nearKm, and the coordinates when there is no place that close (open sea).
+ * The nearest place when it is within FOLLOW_DEVICE.placeKm ("Heidelberg, Alemania"), "Cerca de …"
+ * up to FOLLOW_DEVICE.nearKm, and the coordinates when there is no place that close (open sea).
  */
-export function deviceLabel(near: NearestPlace | null, lat: number, lon: number): string {
-  if (!near || near.km > FOLLOW_DEVICE.nearKm) return `${ui.myLocation} (${formatCoords(lat, lon)})`;
-  const place = `${near.name}, ${isoCountryName(near.country) ?? near.country}`;
-  return near.km <= FOLLOW_DEVICE.placeKm ? place : ui.location.near(place);
+export function deviceName(near: NearestPlace | null): LocationName {
+  if (!near || near.km > FOLLOW_DEVICE.nearKm) return { coords: 'device' };
+  const place = { place: near.name, country: near.country };
+  return near.km <= FOLLOW_DEVICE.placeKm ? place : { ...place, near: true };
 }
 
 /**
@@ -34,5 +32,5 @@ export async function deviceLocation(lat: number, lon: number): Promise<Receiver
   } catch {
     near = null; // offline: the coordinates are shown, and the name is looked up on a later visit
   }
-  return { ...p, label: deviceLabel(near, p.lat, p.lon), timeZone: timeZoneFor(p.lat, p.lon).zone ?? 'UTC' };
+  return withLabel({ ...p, timeZone: timeZoneFor(p.lat, p.lon).zone ?? 'UTC', name: deviceName(near) });
 }

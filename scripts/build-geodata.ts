@@ -3,7 +3,8 @@
  *
  *   public/geo/cities-<k>.json   place-search shards (by the first two letters of the normalised name)
  *   public/geo/near/<tile>.json  the same places by map tile, to name the device's position
- *   public/geo/index.json        shard list, tile list, admin-1 names and attribution
+ *   public/geo/index.json        shard list, tile list, admin-1 names (Spanish, and English where
+ *                                they differ) and attribution
  *   public/geo/zones.json        a place for each time zone, used as an approximate location before
  *                                the device's position may be read (src/geo/zone-location.ts)
  *   public/geo/world.json        land outlines as SVG path data (equirectangular, degrees)
@@ -13,7 +14,8 @@
  * Sources:
  *   GeoNames cities1000 + admin1CodesASCII (https://www.geonames.org/, CC BY 4.0)
  *   GeoNames alternateNamesV2: the Spanish names shown for places and divisions, chosen as
- *     described in scripts/lib/spanish-place-names.ts
+ *     described in scripts/lib/spanish-place-names.ts; the English version shows the GeoNames
+ *     names, with the exceptions in scripts/lib/english-place-names.ts
  *   GeoNames country dumps (EXTRA_COUNTRIES): every populated place of those countries, also the
  *     small towns and places without a recorded population that cities1000 leaves out
  *   Natural Earth land polygons via the world-atlas package (public domain data, ISC package)
@@ -32,6 +34,7 @@ import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
 import { NEAR_TILE_DEG, nearTileKey } from '../src/geo/near-tiles';
 import { normalizeForSearch, searchKeys, shardKeyFor } from '../src/geo/search-normalize';
+import { englishAdmin1Name, englishPlaceName } from './lib/english-place-names';
 import { spanishAdmin1Name, spanishPlaceName, type SpanishAlternate } from './lib/spanish-place-names';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -174,28 +177,35 @@ async function main(): Promise<void> {
     }
   }
 
-  // admin1: "AR.07\tBuenos Aires F.D.\tBuenos Aires F.D.\t3433955", shown in Spanish
-  const admin1 = new Map<string, string>();
+  // admin1: "AR.07\tBuenos Aires F.D.\tBuenos Aires F.D.\t3433955", in Spanish and in English
+  const admin1 = new Map<string, { es: string; en: string }>();
   for (const line of readFileSync(join(RAW, 'admin1CodesASCII.txt'), 'utf8').split('\n')) {
     const f = line.split('\t');
-    if (f.length >= 2) admin1.set(f[0], spanishAdmin1Name(f[0], f[1], spanish.get(f[3])));
+    if (f.length < 2) continue;
+    const es = spanishAdmin1Name(f[0], f[1], spanish.get(f[3]));
+    admin1.set(f[0], { es, en: englishAdmin1Name(f[0], f[1], es) });
   }
-  const adminNames: string[] = [];
-  const adminIndex = new Map<string, number>();
+  // Divisions are numbered by their Spanish and English names together: one Spanish name may stand
+  // for several English ones ("Santa Cruz" is also Świętokrzyskie). The places first get the number
+  // of the pair (`adminId`); the final numbers are given once every place is read (see below).
+  const adminPairs: { es: string; en: string }[] = [];
+  const pairIndex = new Map<string, number>();
   const adminId = (key: string): number => {
     const name = admin1.get(key);
     if (!name) return -1;
-    let id = adminIndex.get(name);
+    const pair = `${name.es}\t${name.en}`;
+    let id = pairIndex.get(pair);
     if (id === undefined) {
-      id = adminNames.length;
-      adminNames.push(name);
-      adminIndex.set(name, id);
+      id = adminPairs.length;
+      adminPairs.push(name);
+      pairIndex.set(pair, id);
     }
     return id;
   };
 
-  // name (in Spanish), admin, cc, lat, lon, pop(k), and the GeoNames name when it differs
-  type Rec = [string, number, string, number, number, number, string?];
+  // name (in Spanish), admin, cc, lat, lon, pop(k), the GeoNames name when it differs, and the
+  // English name when it differs from the GeoNames name (or, without one, from the Spanish name)
+  type Rec = [string, number, string, number, number, number, string?, string?];
   const shards = new Map<string, { keys: string[]; recs: Rec[] }>();
   const centers: Record<string, { pop: number; lat: number; lon: number }> = {};
   const add = (key: string, rec: Rec) => {
@@ -206,11 +216,21 @@ async function main(): Promise<void> {
     s.recs.push(rec);
   };
 
-  // Nearest-place tiles: name (in Spanish), country, lat, lon.
-  type NearRec = [string, string, number, number];
+  // Nearest-place tiles: name (in Spanish), country, lat, lon, and the English name when it differs.
+  type NearRec = [string, string, number, number, string?];
   const near = new Map<string, NearRec[]>();
   /** Candidate places for zones.json (the same places as the nearest-place index). */
-  const zonePlaces: { name: string; cc: string; lat: number; lon: number; pop: number; capital: boolean; names: string }[] = [];
+  const zonePlaces: {
+    name: string;
+    en: string;
+    cc: string;
+    lat: number;
+    lon: number;
+    pop: number;
+    capital: boolean;
+    names: string;
+  }[] = [];
+  let english = 0;
 
   let count = 0;
   const seen = new Set<string>();
@@ -223,8 +243,14 @@ async function main(): Promise<void> {
     const lat = Math.round(Number(latS) * 100) / 100;
     const lon = Math.round(Number(lonS) * 100) / 100;
     const shown = spanishPlaceName(id, name, cc, pop, spanish.get(id));
+    const en = englishPlaceName(id, name, cc, shown);
     const rec: Rec = [shown, adminId(`${cc}.${a1}`), cc, lat, lon, Math.round(pop / 1000)];
     if (shown !== name) rec.push(name);
+    if (en !== (rec[6] ?? shown)) {
+      if (rec.length === 6) rec.push(name);
+      rec.push(en);
+    }
+    if (en !== shown) english++;
     // Whole name and every tail starting at a later word ("bariloche" for San Carlos de Bariloche).
     const keys = new Set<string>([...searchKeys(shown), ...searchKeys(name), ...searchKeys(ascii)]);
     if (pop >= 300_000 && alternates) {
@@ -239,8 +265,8 @@ async function main(): Promise<void> {
       const tile = nearTileKey(lat, lon);
       let list = near.get(tile);
       if (!list) near.set(tile, (list = []));
-      list.push([shown, cc, lat, lon]);
-      zonePlaces.push({ name: shown, cc, lat, lon, pop, capital: featureCode === 'PPLC', names: `${name},${ascii},${alternates}` });
+      list.push(en === shown ? [shown, cc, lat, lon] : [shown, cc, lat, lon, en]);
+      zonePlaces.push({ name: shown, en, cc, lat, lon, pop, capital: featureCode === 'PPLC', names: `${name},${ascii},${alternates}` });
     }
     if (!centers[cc] || pop > centers[cc].pop) centers[cc] = { pop, lat, lon };
     count++;
@@ -254,6 +280,38 @@ async function main(): Promise<void> {
       const f = line.split('\t');
       // Feature class P (populated place), column 7; code in column 8.
       if (f.length >= 19 && f[6] === 'P' && !SKIP_FEATURE_CODES.has(f[7])) addPlace(f);
+    }
+  }
+
+  // Final division numbers: each Spanish name in the order the places first use it (as when only the
+  // Spanish names were kept, so the files change little), then the other English names of a Spanish
+  // name at the end.
+  const adminNames: string[] = [];
+  /** English names by number, where they differ from the Spanish ones. */
+  const adminNamesEn: Record<number, string> = {};
+  const finalId: number[] = [];
+  const bySpanish = new Map<string, number>();
+  const later: number[] = [];
+  const name = (pair: number) => {
+    const id = adminNames.length;
+    adminNames.push(adminPairs[pair].es);
+    if (adminPairs[pair].en !== adminPairs[pair].es) adminNamesEn[id] = adminPairs[pair].en;
+    finalId[pair] = id;
+  };
+  adminPairs.forEach((p, i) => {
+    if (bySpanish.has(p.es)) later.push(i);
+    else {
+      bySpanish.set(p.es, i);
+      name(i);
+    }
+  });
+  later.forEach(name);
+  const renumbered = new Set<Rec>();
+  for (const s of shards.values()) {
+    for (const r of s.recs) {
+      if (renumbered.has(r)) continue;
+      renumbered.add(r);
+      if (r[1] >= 0) r[1] = finalId[r[1]];
     }
   }
 
@@ -285,23 +343,25 @@ async function main(): Promise<void> {
   writeFileSync(
     join(OUT, 'index.json'),
     JSON.stringify({
-      formatVersion: 2,
+      formatVersion: 3,
       shards: shardKeys,
       near: { tileDeg: NEAR_TILE_DEG, tiles: nearKeys },
       admin1: adminNames,
+      admin1En: adminNamesEn,
       attribution: 'GeoNames (https://www.geonames.org/), CC BY 4.0',
       places: count,
     }),
   );
 
-  // zones.json: zone -> [name (in Spanish), country, lat, lon]; old names -> current zone.
+  // zones.json: zone -> [name (in Spanish), country, lat, lon, English name if it differs]; old
+  // names -> current zone.
   const zoneTab = new Map<string, { cc: string; lat: number; lon: number }>();
   for (const line of readFileSync(join(TZDB, 'zone.tab'), 'utf8').split('\n')) {
     if (!line || line.startsWith('#')) continue;
     const [cc, coords, zone] = line.split('\t');
     zoneTab.set(zone, { cc, ...iso6709(coords) });
   }
-  const zones: Record<string, [string, string, number, number]> = {};
+  const zones: Record<string, [string, string, number, number, string?]> = {};
   for (const [zone, ref] of [...zoneTab].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const close = zonePlaces.filter(
       (p) => p.cc === ref.cc && Math.abs(p.lat - ref.lat) <= 0.5 && kmBetween(ref, p) <= ZONE_PLACE_KM,
@@ -312,7 +372,7 @@ async function main(): Promise<void> {
       close.filter((p) => p.names.split(',').some((n) => normalizeForSearch(n) === city)).sort(byPop)[0] ??
       close.filter((p) => p.capital).sort(byPop)[0] ??
       close.sort(byPop)[0];
-    if (best) zones[zone] = [best.name, best.cc, best.lat, best.lon];
+    if (best) zones[zone] = best.en === best.name ? [best.name, best.cc, best.lat, best.lon] : [best.name, best.cc, best.lat, best.lon, best.en];
   }
   // An old name is kept only when it is not itself a zone of zone.tab: Europe/Oslo, now a link to
   // Europe/Berlin, must not become Berlin.
@@ -325,7 +385,7 @@ async function main(): Promise<void> {
   }
   const tzdbVersion = readFileSync(join(TZDB, 'version'), 'utf8').trim();
   const sortedAliases = Object.fromEntries(Object.entries(aliases).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
-  writeFileSync(join(OUT, 'zones.json'), JSON.stringify({ formatVersion: 1, tzdb: tzdbVersion, zones, aliases: sortedAliases }));
+  writeFileSync(join(OUT, 'zones.json'), JSON.stringify({ formatVersion: 2, tzdb: tzdbVersion, zones, aliases: sortedAliases }));
   const missing = [...zoneTab.keys()].filter((z) => !zones[z]);
 
   const centersOut: Record<string, [number, number]> = {};
@@ -362,7 +422,7 @@ async function main(): Promise<void> {
     JSON.stringify({ attribution: 'Natural Earth (public domain) via world-atlas', d: paths.join('') }),
   );
   console.log(
-    `GeoNames places: ${count}; shards: ${shardKeys.length}; nearest-place tiles: ${nearKeys.length}; world path chars: ${paths.join('').length}`,
+    `GeoNames places: ${count} (${english} with another name in English); divisions with another name in English: ${Object.keys(adminNamesEn).length} of ${adminNames.length}; shards: ${shardKeys.length}; nearest-place tiles: ${nearKeys.length}; world path chars: ${paths.join('').length}`,
   );
   console.log(
     `Time zones (tzdb ${tzdbVersion}): ${Object.keys(zones).length} with a place, ${Object.keys(sortedAliases).length} old names; without a place: ${missing.join(', ')}`,

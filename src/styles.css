@@ -80,6 +80,23 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 .topbar-actions .icon-button::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
 .topbar-actions .icon-button:hover { background: var(--md-secondary-container); filter: brightness(1.15); }
 .topbar-actions .icon-button:active { filter: brightness(1.25); }
+/* Language switch: an M3 outlined assist chip (32 px high in a 48 px touch target), named in the
+   language it offers ("English" on the Spanish page); "EN"/"ES" on narrow phones. */
+.lang-switch {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 8px 0;
+  padding: 0 12px 0 8px; border-radius: 8px; border: 1px solid var(--md-outline-variant);
+  background: transparent; color: var(--md-on-surface-variant);
+  font-size: 14px; font-weight: 500; letter-spacing: 0.01em; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.lang-switch::after { content: ''; position: absolute; inset: -8px -4px; }
+.lang-switch:hover { background: rgba(196, 198, 208, 0.08); }
+.lang-switch:active { background: rgba(196, 198, 208, 0.12); }
+.lang-short { display: none; }
+@media (max-width: 399px) {
+  .lang-long { display: none; }
+  .lang-short { display: inline; }
+}
 /* The logo is as tall as the "O" of the name: the cap height (1cap; 15.5px in the usual system
    fonts at 22px, for browsers without the unit) plus the small overshoot of round letters above
    the cap height and below the baseline (about 0.017em each). */
