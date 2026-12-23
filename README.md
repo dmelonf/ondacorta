@@ -8,7 +8,9 @@ The code and developer documentation are in English.
 - **Languages:** Spanish for everyone by default, whatever the browser's language. The switch in
   the top bar ("English"; "EN" on narrow phones) and in the footer ("Switch to English version")
   reloads the page in English, and "Español" / "Cambiar a español" switches back; the choice is
-  remembered on the device. In English the "En castellano" filter becomes "In English". Station,
+  remembered on the device. A link can open the English version directly:
+  https://dmelonf.github.io/ondacorta/?lang=en (the address of an English page always carries
+  `?lang=en`, so it can be shared as it is). In English the "En castellano" filter becomes "In English". Station,
   language, country and place names follow the language ("Munich, Germany"), except the islands
   Argentina claims in the South Atlantic, which keep their Argentine names and flag in both
   ("Puerto Argentino, Islas Malvinas"; see docs/DATA.md).
@@ -117,8 +119,9 @@ public/                static data served with the site
 - **Languages:** all interface text is in `src/i18n/es.ts` and `src/i18n/en.ts` (same keys,
   checked by the type `Strings`), except the credits, written whole per language in
   `src/ui/Credits.tsx`. Components read the active strings as `ui` from `src/i18n/index.ts`,
-  which picks the language once per page load from localStorage (`onda-corta:lang`, Spanish by
-  default); the switch stores it and reloads. The strings also carry the language's formatting
+  which picks the language once per page load: the one the address names (`?lang=en`, then
+  remembered), else the one in localStorage (`onda-corta:lang`), else Spanish. English pages
+  keep `?lang=en` in the address; the switch stores the choice and loads the other address. The strings also carry the language's formatting
   rules (locale for `Intl`, list conjunction, compass letters, thousands separator in kHz, lower
   case for language and weekday names, the EiBi code of the "own language" filter). Names of
   languages, countries, stations and target areas are in `src/i18n/names.ts` (Spanish) and
@@ -206,6 +209,7 @@ schedule stops, re-enable it in the Actions tab.
 | `tests/antenna-pattern.test.ts` | Antenna patterns against ITU-R BS.80-3 tables and BS.705-2 figures, slew, floor, integration step; documented gain uncertainty; the narrow-screen front-to-back correction (size, continuity, normalisation) |
 | `tests/site-power.test.ts` | Nominal transmitter powers read from EiBi site names, and the broadcasters they are tied to |
 | `tests/settings.test.ts` | Stored preferences and validation; following the device by default, and settings saved before it |
+| `tests/language-address.test.ts` | The language in the address: a `?lang=en` link opens and remembers English, English pages carry it, `?lang=es` overrides, unknown values are dropped, the switch loads the other address, also without storage |
 | `tests/nearest-place.test.ts` | Nearest-place tiles (edges, date line, poles), the nearest place against a full scan, labels, when a new position replaces the location, naming locations saved with only a Spanish label |
 | `tests/zone-location.test.ts` | The approximate location from the time zone: the place each zone is named after, older zone names (America/Buenos_Aires), no crossing of countries (Oslo, Bangkok), zones without a place |
 
