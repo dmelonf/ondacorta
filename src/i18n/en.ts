@@ -7,6 +7,21 @@ import type { Strings } from './es';
 /** "a geomagnetic storm" -> "A geomagnetic storm". */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** A time tomorrow after "from" or "until": "tomorrow at 07:00". */
+const pointTomorrow = (time: string) => `tomorrow at ${time}`;
+const TOMORROW_AT = /^tomorrow at (\S+)$/;
+
+/**
+ * When a forecast storm happens: "from 19:00 until tomorrow at 07:00", but "between 04:00 and
+ * 07:00 tomorrow" rather than repeating "tomorrow" when both times fall on that day.
+ */
+function stormWindow(from: string, to: string | null): string {
+  const a = TOMORROW_AT.exec(from);
+  const b = to === null ? null : TOMORROW_AT.exec(to);
+  if (a && b) return `between ${a[1]} and ${b[1]} tomorrow`;
+  return `from ${from}${to ? ` until ${to}` : ''}`;
+}
+
 export const en: Strings = {
   locale: 'en-GB',
   htmlLang: 'en',
@@ -21,8 +36,8 @@ export const en: Strings = {
     items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`,
   onDate: (date: string) => date,
   period: (from: string, to: string) => `${from} to ${to}`,
-  tagline: 'World radio on shortwave',
-  pageTitle: 'Stations on the air now',
+  tagline: 'Shortwave radio from around the world',
+  pageTitle: 'Stations on air now',
   myLocation: 'My location',
   change: 'Change',
   changeLocation: 'Change location',
@@ -52,12 +67,17 @@ export const en: Strings = {
   searchLabel: 'Search by country, station or language',
   languageGroup: 'Language',
   localTime: 'Local time',
-  pageTitleAt: (when: string) => `Stations on the air ${when}`,
+  pageTitleAt: (when: string) => `Stations on air ${when}`,
   countLikely: (n: number) =>
     n === 1 ? '1 shortwave station you can probably hear' : `${n} shortwave stations you can probably hear`,
   countAll: (n: number) => (n === 1 ? '1 shortwave station on the air' : `${n} shortwave stations on the air`),
-  countUncertain: (n: number) => ` and ${n} uncertain`,
-  sortedHint: 'sorted from best to worst estimated reception',
+  /**
+   * The listings counted apart (certainty.ts): irregular, long unconfirmed or contradicted ones, which may
+   * not be on the air, and those whose transmitter location is unknown, which have no estimate. The
+   * wording is the same for one and for several.
+   */
+  countUncertain: (n: number) => ` and ${n} that may not be on the air or whose reception can’t be estimated`,
+  sortedHint: 'ranked by estimated reception, best first',
   updating: 'updating…',
   showUnlikely: (n: number) =>
     n === 1 ? 'Also show 1 station unlikely to be heard' : `Also show ${n} stations unlikely to be heard`,
@@ -65,9 +85,9 @@ export const en: Strings = {
   stormNotice: (storm: string, kp: string, to: string | null) =>
     `There is ${storm} under way (Kp index ${kp})${to ? `; it is forecast to last until ${to}` : ''}. Reception may be worse than estimated, especially on paths that pass near the poles.`,
   stormForecast: (storm: string, kp: string, to: string | null) =>
-    `${cap(storm)} is forecast ${to ? `until ${to}` : 'for this time'} (forecast Kp index: up to ${kp}). Reception may be worse than estimated, especially on paths that pass near the poles.`,
+    `${cap(storm)} is forecast ${to ? `until ${to}` : 'for this time'} (predicted Kp index: up to ${kp}). Reception may be worse than estimated, especially on paths that pass near the poles.`,
   stormAhead: (storm: string, from: string, to: string | null, kp: string) =>
-    `${cap(storm)} is forecast from ${from}${to ? ` until ${to}` : ''} (forecast Kp index: up to ${kp}). During those hours reception may be worse than estimated, especially on paths that pass near the poles.`,
+    `${cap(storm)} is forecast ${stormWindow(from, to)} (predicted Kp index: up to ${kp}). During those hours reception may be worse than estimated, especially on paths that pass near the poles.`,
   stormKind: [
     'a geomagnetic storm',
     'a minor geomagnetic storm',
@@ -78,7 +98,7 @@ export const en: Strings = {
   ],
   pointToday: (time: string) => time,
   pointMidnight: 'midnight',
-  pointTomorrow: (time: string) => `tomorrow at ${time}`,
+  pointTomorrow,
   pointWeekday: (weekday: string, time: string) => `${weekday} at ${time}`,
   clearSearch: 'Clear search',
   copied: 'Frequency copied',
@@ -96,19 +116,19 @@ export const en: Strings = {
   irregular: 'Irregular schedule',
   unconfirmed: 'Unconfirmed',
   unconfirmedHelp: 'What does “Unconfirmed” mean?',
-  locationUnknown: 'Transmitter not located',
+  locationUnknown: 'Transmitter location unknown',
   approximate: 'approx.',
   modeData: 'Data',
 
   search: {
     scopeLabel: 'Show',
-    scopeNow: 'On the air now',
-    scopeAt: (when: string) => `On the air ${when}`,
+    scopeNow: 'On air now',
+    scopeAt: (when: string) => `On air ${when}`,
     scopeAll: 'All stations',
     title: 'All stations',
     count: (n: number) => (n === 1 ? '1 station found' : `${n} stations found`),
     countAll: (n: number) => (n === 1 ? '1 station' : `${n} stations in alphabetical order`),
-    localTimes: 'times in your local time',
+    localTimes: 'all times local',
     searchAll: 'Search all stations',
     noResults: 'No stations found with that name, country or language.',
     upcoming: 'Upcoming broadcasts',
@@ -133,15 +153,15 @@ export const en: Strings = {
       'EiBi, the schedule database we use, marks this broadcast as inactive: it considers it off the air for now.' +
       (lastHeard ? ` Last confirmed reception: ${lastHeard}.` : ''),
     irregularHelp: 'What does “Irregular schedule” mean?',
-    noLocationHelp: 'What does “Transmitter not located” mean?',
+    noLocationHelp: 'What does “Transmitter location unknown” mean?',
     lastReported: 'Last reported reception',
     lastFrequency: 'Last known frequency',
     transmitter: 'Transmitter',
     lastSchedule: (period: string) => `Last known schedule (${period})`,
     lastScheduleSource: (source: string) => `Source: ${source}.`,
     scheduleNote: (place: string) =>
-      `Local time in ${place}. The estimated reception is that of the next broadcast in each row; if it changes during the broadcast, the range is shown.`,
-    lastScheduleNote: (place: string) => `Local time in ${place} on those dates.`,
+      `All times are local to ${place}. For each row, the reception estimate is for the next scheduled broadcast. If reception varies during the broadcast, a range is shown.`,
+    lastScheduleNote: (place: string) => `All times are local to ${place} on those dates.`,
   },
 
   quality: {
@@ -169,7 +189,7 @@ export const en: Strings = {
     locating: 'Finding your location…',
     approximate: (place: string) => `${place} (approx.)`,
     approximateNote:
-      'For now this is an approximate location, based on your device’s time zone. To use the exact one, tap the button: your browser will ask for permission.',
+      'For now this is an approximate location, based on your device’s time zone. To use your exact location, tap the button; your browser will ask for permission.',
     near: (place: string) => `Near ${place}`,
     geoDenied: 'We don’t have permission to use your location. You can search for it or pick it on the map.',
     geoUnavailable: 'Your browser couldn’t give us your location.',
@@ -211,7 +231,7 @@ export const en: Strings = {
     scheduleNone: 'No more broadcasts of this programme in the next 24 hours.',
     languagesOn: (khz: string) => `Languages on ${khz} kHz`,
     languagesNote: (place: string) =>
-      `Which language the station broadcasts on this frequency in the next 24 hours, local time in ${place}.`,
+      `Broadcast languages on this frequency over the next 24 hours. All times are local to ${place}.`,
     fromSite: (site: string) => `from ${site}`,
     alternatives: 'Frequencies of this programme',
     best: 'best reception',
@@ -221,7 +241,7 @@ export const en: Strings = {
     transmitter: 'Transmitter',
     transmitterIn: 'Transmits from',
     differentCountry: (station: string, country: string) =>
-      `The flag is that of ${station}’s country; the transmitter is in another country (${country}).`,
+      `The flag shows the country of ${station}; the transmitter is in ${country}.`,
     distance: 'Distance',
     power: 'Power',
     powerUnknown: 'No data',
@@ -232,11 +252,11 @@ export const en: Strings = {
     mode: 'Reception mode',
     forecast: 'Forecast for the next 24 hours',
     forecastHint:
-      'The taller the bar, the better it would be heard at that hour. In the dark grey hours, the height shows how it would be heard if it were on the air.',
-    forecastOn: 'On the air',
-    forecastWeak: 'On the air, weak or unlikely signal',
-    forecastOff: 'Off the air',
-    forecastOffTitle: 'off the air',
+      'Taller bars indicate better predicted reception. Dark grey bars show the predicted reception if the station were broadcasting at that time.',
+    forecastOn: 'On air',
+    forecastWeak: 'On air, weak or unlikely signal',
+    forecastOff: 'Off air',
+    forecastOffTitle: 'off air',
     howEstimated: 'How is reception estimated?',
     howEstimatedText: [
       'We calculate how the signal travels from the transmitter to your location, bouncing off the ionosphere, the layer of the atmosphere that reflects shortwave. The calculation uses the VOACAP model, which takes into account the distance, the frequency, the time of day along the whole path, the Sun’s activity, absorption during the day, and natural and man-made radio noise.',
@@ -247,7 +267,7 @@ export const en: Strings = {
     snrBelow: (floor: string) => `less than ${floor} dB in 5 kHz (the signal is far below the noise)`,
     snrValue: (snr: string, snrHz: string, lower: string, upper: string) =>
       `${snr} dB in 5 kHz (${snrHz} dB-Hz); deciles −${lower} / +${upper} dB`,
-    reliability: 'Probability of exceeding the audible minimum',
+    reliability: 'Probability of exceeding the audibility threshold',
     reliabilityValue: (percent: string, fair: string, threshold: string) =>
       `${percent}% (“${fair}” threshold: ${threshold} dB in 5 kHz)`,
     signal: 'Estimated received power',

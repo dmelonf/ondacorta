@@ -58,6 +58,25 @@ describe('English interface', () => {
     expect(f.switchLabel(english, ms('2025-06-10T21:30:00Z'), now, AR)).toBe('Switches to English at 18:30');
   });
 
+  it('says when a forecast storm happens, naming its day once', () => {
+    const BER = 'Europe/Berlin';
+    const now = ms('2026-12-20T12:00:00Z'); // 13:00 in Heidelberg
+    const ahead = (start: string, end: string | null) =>
+      f.stormLabel({ kind: 'ahead', startMs: ms(start), endMs: end ? ms(end) : null, maxKp: 5 }, now, BER);
+    expect(ahead('2026-12-21T03:00:00Z', '2026-12-21T06:00:00Z')).toBe(
+      'A minor geomagnetic storm is forecast between 04:00 and 07:00 tomorrow (predicted Kp index: up to 5.0). ' +
+        'During those hours reception may be worse than estimated, especially on paths that pass near the poles.',
+    );
+    expect(ahead('2026-12-20T18:00:00Z', '2026-12-21T06:00:00Z')).toContain('is forecast from 19:00 until tomorrow at 07:00 (');
+    expect(ahead('2026-12-20T18:00:00Z', '2026-12-20T21:00:00Z')).toContain('is forecast from 19:00 until 22:00 (');
+    expect(ahead('2026-12-21T03:00:00Z', null)).toContain('is forecast from tomorrow at 04:00 (');
+  });
+
+  it('says why listings are counted apart', () => {
+    expect(i18n.ui.countUncertain(1)).toBe(' and 1 that may not be on the air or whose reception can’t be estimated');
+    expect(i18n.ui.countUncertain(2)).toBe(' and 2 that may not be on the air or whose reception can’t be estimated');
+  });
+
   it('keeps the capitals of language and weekday names', () => {
     expect(n.languageList(['E', 'F'], {})).toBe('English and French');
     expect(n.languageList(['S', 'Q', 'AY'], {}, true)).toBe('Spanish, Quechua and Aymara');
