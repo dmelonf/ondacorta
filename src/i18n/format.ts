@@ -1,10 +1,13 @@
-/** Spanish (Argentina) formatting of numbers, times, distances and coordinates. */
+/** Formatting of numbers, times, distances and coordinates in the interface language (src/i18n). */
 import { geomagneticScale, type StormNotice } from '../spaceweather';
-import { es } from './es';
+import { ui } from './index';
 
-const L = es.locale;
+const L = ui.locale;
 
-const khzFmt = new Intl.NumberFormat(L, { useGrouping: 'always', maximumFractionDigits: 1 } as Intl.NumberFormatOptions);
+const khzFmt = new Intl.NumberFormat(L, {
+  useGrouping: ui.khzGrouping ? 'always' : false,
+  maximumFractionDigits: 1,
+} as Intl.NumberFormatOptions);
 const intFmt = new Intl.NumberFormat(L, { maximumFractionDigits: 0 });
 const dec1Fmt = new Intl.NumberFormat(L, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const dec2Fmt = new Intl.NumberFormat(L, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -32,8 +35,9 @@ export function formatKm(km: number): string {
 }
 
 export function formatCoords(lat: number, lon: number): string {
-  const la = `${dec2Fmt.format(Math.abs(lat))}° ${lat < 0 ? 'S' : 'N'}`;
-  const lo = `${dec2Fmt.format(Math.abs(lon))}° ${lon < 0 ? 'O' : 'E'}`;
+  const c = ui.compass;
+  const la = `${dec2Fmt.format(Math.abs(lat))}° ${lat < 0 ? c.S : c.N}`;
+  const lo = `${dec2Fmt.format(Math.abs(lon))}° ${lon < 0 ? c.W : c.E}`;
   return `${la} · ${lo}`;
 }
 
@@ -109,13 +113,13 @@ function weekday(ms: number, tz: string): string {
 
 /** "Hasta las 19:00", "Hasta la medianoche", "Hasta mañana a las 02:00", "Hasta el sábado a las 10:00", "Las 24 horas". */
 export function endLabel(endUtc: number | null, nowMs: number, tz: string): string {
-  if (endUtc === null) return es.allDay;
+  if (endUtc === null) return ui.allDay;
   const days = dayNumber(endUtc, tz) - dayNumber(nowMs, tz);
   const hhmm = formatTime(endUtc, tz);
-  if (days <= 0) return `${es.until} ${hhmm}`;
-  if (days === 1 && hhmm === '00:00') return es.untilMidnight;
-  if (days === 1) return `${es.untilTomorrow} ${hhmm}`;
-  return es.untilWeekday(weekday(endUtc, tz), hhmm);
+  if (days <= 0) return `${ui.until} ${hhmm}`;
+  if (days === 1 && hhmm === '00:00') return ui.untilMidnight;
+  if (days === 1) return `${ui.untilTomorrow} ${hhmm}`;
+  return ui.untilWeekday(weekday(endUtc, tz), hhmm);
 }
 
 /**
@@ -125,20 +129,20 @@ export function endLabel(endUtc: number | null, nowMs: number, tz: string): stri
 export function switchLabel(language: string, startUtc: number, nowMs: number, tz: string): string {
   const days = dayNumber(startUtc, tz) - dayNumber(nowMs, tz);
   const hhmm = formatTime(startUtc, tz);
-  if (days <= 0) return es.switchesTo(language, es.atTime(hhmm));
-  if (days === 1 && hhmm === '00:00') return es.switchesTo(language, es.atMidnight);
-  if (days === 1) return es.switchesTo(language, es.atTomorrow(hhmm));
-  return es.switchesTo(language, es.atWeekday(weekday(startUtc, tz), hhmm));
+  if (days <= 0) return ui.switchesTo(language, ui.atTime(hhmm));
+  if (days === 1 && hhmm === '00:00') return ui.switchesTo(language, ui.atMidnight);
+  if (days === 1) return ui.switchesTo(language, ui.atTomorrow(hhmm));
+  return ui.switchesTo(language, ui.atWeekday(weekday(startUtc, tz), hhmm));
 }
 
 /** A time after "desde"/"hasta": "las 19:00", "la medianoche", "mañana a las 07:00", "el lunes a las 04:00". */
 function pointInTime(ms: number, nowMs: number, tz: string): string {
   const days = dayNumber(ms, tz) - dayNumber(nowMs, tz);
   const hhmm = formatTime(ms, tz);
-  if (days <= 0) return es.pointToday(hhmm);
-  if (days === 1 && hhmm === '00:00') return es.pointMidnight;
-  if (days === 1) return es.pointTomorrow(hhmm);
-  return es.pointWeekday(weekday(ms, tz), hhmm);
+  if (days <= 0) return ui.pointToday(hhmm);
+  if (days === 1 && hhmm === '00:00') return ui.pointMidnight;
+  if (days === 1) return ui.pointTomorrow(hhmm);
+  return ui.pointWeekday(weekday(ms, tz), hhmm);
 }
 
 /**
@@ -151,22 +155,22 @@ function pointInTime(ms: number, nowMs: number, tz: string): string {
 export function stormLabel(storm: StormNotice, nowMs: number, tz: string): string {
   const to = storm.endMs === null ? null : pointInTime(storm.endMs, nowMs, tz);
   // A forecast is qualified by its highest Kp, a storm under way by its current one.
-  const kind = (kp: number) => es.stormKind[geomagneticScale(kp)];
+  const kind = (kp: number) => ui.stormKind[geomagneticScale(kp)];
   if (storm.kind === 'ahead') {
-    return es.stormAhead(kind(storm.maxKp), pointInTime(storm.startMs, nowMs, tz), to, formatDec1(storm.maxKp));
+    return ui.stormAhead(kind(storm.maxKp), pointInTime(storm.startMs, nowMs, tz), to, formatDec1(storm.maxKp));
   }
   return storm.kp.kind === 'predicted'
-    ? es.stormForecast(kind(storm.maxKp), formatDec1(storm.maxKp), to)
-    : es.stormNotice(kind(storm.kp.kp), formatDec1(storm.kp.kp), to);
+    ? ui.stormForecast(kind(storm.maxKp), formatDec1(storm.maxKp), to)
+    : ui.stormNotice(kind(storm.kp.kp), formatDec1(storm.kp.kp), to);
 }
 
 /** "hoy a las 22:00" / "mañana a las 07:00" relative to now, in the location's time zone. */
 export function relativeDayTime(ms: number, nowMs: number, tz: string): string {
   const days = dayNumber(ms, tz) - dayNumber(nowMs, tz);
   const hhmm = formatTime(ms, tz);
-  if (days === 0) return es.atToday(hhmm);
-  if (days === 1) return es.atTomorrow(hhmm);
-  return es.atWeekday(weekday(ms, tz), hhmm);
+  if (days === 0) return ui.atToday(hhmm);
+  if (days === 1) return ui.atTomorrow(hhmm);
+  return ui.atWeekday(weekday(ms, tz), hhmm);
 }
 
 /** "2025-07" → "julio de 2025". */
@@ -202,7 +206,7 @@ export function isValidTimeZone(tz: string): boolean {
 
 /** Weekdays (1 = Monday … 7 = Sunday) as a row of a schedule: "Todos los días", "Lunes a viernes", "Martes y jueves". */
 export function weekdaysLabel(days: readonly number[]): string {
-  const S = es.search;
+  const S = ui.search;
   const set = [...new Set(days)].sort((a, b) => a - b);
   if (set.length === 7) return S.allDays;
   if (set.length === 0) return '';
@@ -216,9 +220,7 @@ export function weekdaysLabel(days: readonly number[]): string {
       if (n === set.length) return S.dayRange(names[start], names[((start - 2 + n) % 7) + 1]);
     }
   }
-  const list = set.map((d, i) => (i === 0 ? names[d] : names[d].toLocaleLowerCase(L)));
-  if (list.length === 1) return list[0];
-  return `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}`;
+  return ui.list(set.map((d, i) => (i === 0 ? names[d] : names[d].toLocaleLowerCase(L))));
 }
 
 /** "7 de enero" (a calendar date given as an ISO day, or an instant in a time zone). */
@@ -234,9 +236,7 @@ export function formatIsoDate(iso: string): string {
 
 /** Specific dates of a schedule row: "Solo el 2 de enero", "Solo el 2 de enero y el 6 de febrero". */
 export function datesLabel(starts: readonly number[], tz: string): string {
-  const parts = starts.map((ms) => `el ${formatDayMonth(ms, tz)}`);
-  const list = parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
-  return es.search.onlyDates(list);
+  return ui.search.onlyDates(ui.list(starts.map((ms) => ui.onDate(formatDayMonth(ms, tz)))));
 }
 
 /**
@@ -244,14 +244,14 @@ export function datesLabel(starts: readonly number[], tz: string): string {
  * "Jueves, 14:00–15:00", "7 de enero, 14:00–15:00"; "Ahora, las 24 horas" for a round-the-clock one.
  */
 export function broadcastWhen(start: number, end: number, allDay: boolean, nowMs: number, tz: string): string {
-  const S = es.search;
+  const S = ui.search;
   if (start <= nowMs && nowMs < end) {
     if (allDay) return S.nowAllDay;
     const until = endLabel(end, nowMs, tz);
     return S.nowUntil(until.charAt(0).toLocaleLowerCase(L) + until.slice(1));
   }
   const days = dayOffset(start, nowMs, tz);
-  const window = allDay ? es.allDay.toLocaleLowerCase(L) : timeWindow(formatTime(start, tz), formatTime(end, tz));
+  const window = allDay ? ui.allDay.toLocaleLowerCase(L) : timeWindow(formatTime(start, tz), formatTime(end, tz));
   let day: string;
   if (days <= 0) day = S.today;
   else if (days === 1) day = S.tomorrow;
@@ -269,6 +269,6 @@ export function timeWindow(start: string, end: string): string {
 
 /** A period of dates: "del 1 de mayo al 17 de julio de 2024", "del 3 de noviembre de 2024 al 2 de marzo de 2025". */
 export function formatPeriod(fromIso: string, toIso: string): string {
-  if (fromIso.slice(0, 4) === toIso.slice(0, 4)) return `del ${formatDayMonth(fromIso)} al ${formatIsoDate(toIso)}`;
-  return `del ${formatIsoDate(fromIso)} al ${formatIsoDate(toIso)}`;
+  if (fromIso.slice(0, 4) === toIso.slice(0, 4)) return ui.period(formatDayMonth(fromIso), formatIsoDate(toIso));
+  return ui.period(formatIsoDate(fromIso), formatIsoDate(toIso));
 }

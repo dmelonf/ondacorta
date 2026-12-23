@@ -3,7 +3,7 @@ import type { ReceiverLocation } from '../config/app';
 import { flagForItu } from '../data/codes/countries';
 import type { ScheduleData } from '../data/types';
 import { distanceKm, greatCirclePoints } from '../geo/geodesy';
-import { es } from '../i18n/es';
+import { ui } from '../i18n';
 import { dayOffset, formatDec1, formatInt, formatKhz, formatKm, formatMonth, formatTime, meterBand } from '../i18n/format';
 import { countryName, languageList, stationDisplayName, targetName } from '../i18n/names';
 import type { NoiseEnvironment } from '../propagation/reception';
@@ -18,7 +18,7 @@ import { Icon, InfoTip, Sheet, SignalBars, qualityText } from './primitives';
 import { modeLabel, unconfirmedReason } from './StationCard';
 import { WorldMap, fitView } from './WorldMap';
 
-const D = es.details;
+const D = ui.details;
 
 export function DetailsSheet({
   programme,
@@ -132,15 +132,15 @@ export function DetailsSheet({
   return (
     <Sheet open={open} title={<span><span aria-hidden="true">{flagForItu(station.country)} </span>{name}</span>} onClose={onClose} labelledBy="details-title">
       <div className="detail-top">
-        <button type="button" className="freq" onClick={() => onCopy(tx.khz)} aria-label={`${formatKhz(tx.khz)} kHz. ${es.copyHint}`}>
+        <button type="button" className="freq" onClick={() => onCopy(tx.khz)} aria-label={`${formatKhz(tx.khz)} kHz. ${ui.copyHint}`}>
           <span>{formatKhz(tx.khz)}</span>
           <span className="unit">kHz</span>
           <span className="copy-icon"><Icon name="copy" size={18} /></span>
         </button>
         <div className="meta">
-          <span className="chip">{es.band} · {modeLabel(entry.mode)}</span>
+          <span className="chip">{ui.band} · {modeLabel(entry.mode)}</span>
           <SignalBars quality={est?.quality ?? null} />
-          <span>{es.estimatedReception}: {qualityText(est?.quality ?? null)}</span>
+          <span>{ui.estimatedReception}: {qualityText(est?.quality ?? null)}</span>
         </div>
         {(entry.mode === 'USB' || entry.mode === 'LSB') && <p className="status-note">{D.sideband(entry.mode)}</p>}
         {isStandby && <p className="status-note">{D.statusStandby}</p>}
@@ -211,17 +211,17 @@ export function DetailsSheet({
               const wholeWindow = r.start <= timeMs && r.end >= timeMs + 24 * 3600_000;
               const otherSite = r.siteId !== entry.siteId && r.siteId >= 0 ? data.sites[r.siteId]?.name : undefined;
               const status = !r.locationKnown
-                ? es.locationUnknown
+                ? ui.locationUnknown
                 : r.onAir === 'irregular'
-                  ? es.irregular
+                  ? ui.irregular
                   : r.onAir === 'scheduled'
                     ? null
-                    : es.unconfirmed;
+                    : ui.unconfirmed;
               const why = r.locationKnown ? unconfirmedReason(data, r.entryId, r.onAir) : null;
               return (
                 <li key={`${r.start}-${r.entryId}`} className={r.start <= timeMs && timeMs < r.end ? 'on-air' : undefined}>
                   {wholeWindow ? (
-                    es.allDay
+                    ui.allDay
                   ) : (
                     <>
                       {tomorrow && <span className="schedule-day">{D.scheduleTomorrow} </span>}
@@ -234,7 +234,7 @@ export function DetailsSheet({
                     <span className="status-tag">
                       {' '}
                       · {status}
-                      {why && <InfoTip label={es.unconfirmedHelp} text={why} />}
+                      {why && <InfoTip label={ui.unconfirmedHelp} text={why} />}
                     </span>
                   )}
                 </li>
@@ -249,7 +249,7 @@ export function DetailsSheet({
         <ul className="schedule-list">
           {schedule.continuous.map((khz) => (
             <li key={`c-${khz}`} className="on-air">
-              {es.allDay} · {formatKhz(khz)} kHz
+              {ui.allDay} · {formatKhz(khz)} kHz
             </li>
           ))}
           {schedule.rows.map((r) => {
@@ -304,7 +304,7 @@ export function DetailsSheet({
               <dt>{D.distance}</dt>
               <dd>
                 {formatKm(est?.path === 'long' && est ? est.distanceKm : distanceKm({ lat: site.lat, lon: site.lon }, location))}
-                {site.precision !== 'site' ? ` (${es.approximate})` : ''}
+                {site.precision !== 'site' ? ` (${ui.approximate})` : ''}
               </dd>
             </>
           )}
@@ -333,8 +333,8 @@ export function DetailsSheet({
           )}
           <dt>{D.mode}</dt>
           <dd>
-            {es.bandLong}
-            {band ? `, ${es.meterBand(band)}` : ''} · {modeLabel(entry.mode)}
+            {ui.bandLong}
+            {band ? `, ${ui.meterBand(band)}` : ''} · {modeLabel(entry.mode)}
           </dd>
         </dl>
         {txCountryDiffers && <p style={{ marginTop: 10 }}>{D.differentCountry(name, countryName(site.country))}</p>}
@@ -344,16 +344,9 @@ export function DetailsSheet({
         <details className="disclosure">
           <summary>{D.howEstimated}</summary>
           <div className="disclosure-body">
-            <p>
-              Calculamos cómo viaja la señal desde el transmisor hasta tu ubicación rebotando en la ionosfera, la capa de la
-              atmósfera que refleja la onda corta. El cálculo usa el modelo VOACAP, que tiene en cuenta la distancia, la
-              frecuencia, la hora del día en todo el trayecto, la actividad del Sol, la absorción durante el día y el ruido
-              radioeléctrico natural y de las ciudades.
-            </p>
-            <p>
-              Es un pronóstico estadístico (lo que pasa en un día típico del mes), no una medición. Una antena externa, un
-              lugar sin ruido eléctrico o una tormenta solar pueden cambiar mucho el resultado.
-            </p>
+            {D.howEstimatedText.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
           </div>
         </details>
       </section>
@@ -366,54 +359,55 @@ export function DetailsSheet({
               <dl className="kv">
                 <dt>{D.snr}</dt>
                 <dd>
-                  {est.snrDb < SNR_DISPLAY_FLOOR_DB ? (
-                    <>menos de {formatDec1(SNR_DISPLAY_FLOOR_DB)} dB en 5 kHz (la señal queda muy por debajo del ruido)</>
-                  ) : (
-                    <>
-                      {formatDec1(est.snrDb)} dB en 5 kHz ({formatDec1(est.snrDbHz)} dB-Hz); deciles −{formatDec1(est.snrLowerDecileDb)} / +
-                      {formatDec1(est.snrUpperDecileDb)} dB
-                    </>
-                  )}
+                  {est.snrDb < SNR_DISPLAY_FLOOR_DB
+                    ? D.snrBelow(formatDec1(SNR_DISPLAY_FLOOR_DB))
+                    : D.snrValue(
+                        formatDec1(est.snrDb),
+                        formatDec1(est.snrDbHz),
+                        formatDec1(est.snrLowerDecileDb),
+                        formatDec1(est.snrUpperDecileDb),
+                      )}
                 </dd>
                 <dt>{D.reliability}</dt>
-                <dd>{formatInt(est.reliability * 100)} % (umbral “{es.quality.fair}”: {QUALITY_THRESHOLDS_DB.fair} dB en 5 kHz)</dd>
+                <dd>{D.reliabilityValue(formatInt(est.reliability * 100), ui.quality.fair, String(QUALITY_THRESHOLDS_DB.fair))}</dd>
                 <dt>{D.signal}</dt>
                 <dd>
-                  {est.snrDb < SNR_DISPLAY_FLOOR_DB ? '—' : `${formatDec1(est.signalDbw)} dBW`} · ruido {formatDec1(est.noiseDbw)} dBW/Hz
+                  {est.snrDb < SNR_DISPLAY_FLOOR_DB ? '—' : `${formatDec1(est.signalDbw)} dBW`} · {D.noise(formatDec1(est.noiseDbw))}
                 </dd>
                 <dt>{D.field}</dt>
                 <dd>{est.snrDb < SNR_DISPLAY_FLOOR_DB ? '—' : `${formatDec1(est.fieldDbuV)} dBµV/m`}</dd>
                 <dt>{D.muf}</dt>
-                <dd>{formatDec1(est.mufMHz)} MHz · frecuencia por debajo de la MUF el {formatInt(est.mufDay * 100)} % de los días</dd>
+                <dd>{D.mufValue(formatDec1(est.mufMHz), formatInt(est.mufDay * 100))}</dd>
                 <dt>{D.mode2}</dt>
                 <dd>
-                  {est.mode || '—'} · {D.hops(est.hops)} · ángulo de salida {formatDec1(est.takeoffDeg)}° · {est.path === 'long' ? D.longPath : D.shortPath}
+                  {est.mode || '—'} · {D.hops(est.hops)} · {D.takeoff(formatDec1(est.takeoffDeg))} · {est.path === 'long' ? D.longPath : D.shortPath}
                 </dd>
                 <dt>{D.antenna}</dt>
                 <dd>
                   {assumptions?.antenna.kind === 'directional'
-                    ? `Direccional, ${formatInt(assumptions.antenna.gainDbi)} dBi, rumbo ${
+                    ? D.antennaDirectional(
+                        formatInt(assumptions.antenna.gainDbi),
                         assumptions.antenna.azimuthCandidatesDeg
-                          ? assumptions.antenna.azimuthCandidatesDeg.map(formatInt).join('° o ')
-                          : formatInt(assumptions.antenna.azimuthDeg ?? 0)
-                      }° (${
+                          ? assumptions.antenna.azimuthCandidatesDeg.map(formatInt)
+                          : [formatInt(assumptions.antenna.azimuthDeg ?? 0)],
                         assumptions.antenna.azimuthCandidatesDeg
-                          ? 'las fuentes no coinciden'
+                          ? D.azimuthDisputed
                           : assumptions.antenna.basis === 'source'
-                            ? 'dato de la fuente'
-                            : 'deducido de la zona de destino'
-                      }); ganancia hacia vos ${formatDec1(est.txGainDbi)} dBi`
-                    : `No direccional, ${formatInt(assumptions?.antenna.gainDbi ?? 0)} dBi`}
+                            ? D.azimuthFromSource
+                            : D.azimuthFromTarget,
+                        formatDec1(est.txGainDbi),
+                      )
+                    : D.antennaOmni(formatInt(assumptions?.antenna.gainDbi ?? 0))}
                 </dd>
                 {rank && (
                   <>
-                    <dt>{es.info.solar}</dt>
+                    <dt>{ui.info.solar}</dt>
                     <dd>
                       R12 ≈ {formatInt(rank.solar.r12)}
-                      {rank.solar.f107 ? ` (flujo solar 10,7 cm: ${formatInt(rank.solar.f107)})` : ''}
-                      {rank.solar.basis === 'assumed' ? ` · ${es.info.solarAssumed}` : ''}
+                      {rank.solar.f107 ? D.solarFlux(formatInt(rank.solar.f107)) : ''}
+                      {rank.solar.basis === 'assumed' ? ` · ${ui.info.solarAssumed}` : ''}
                       {rank.kp !== null
-                        ? ` · Kp ${formatDec1(rank.kp.kp)}${rank.kp.kind === 'predicted' ? ` (${es.info.kpPredicted})` : ''}`
+                        ? ` · Kp ${formatDec1(rank.kp.kp)}${rank.kp.kind === 'predicted' ? ` (${ui.info.kpPredicted})` : ''}`
                         : ''}
                     </dd>
                   </>
@@ -471,7 +465,7 @@ function barFill(segs: Segment[]): string {
 }
 
 function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: string; nowMs: number }) {
-  if (!hours) return <div className="progress" role="progressbar" aria-label={es.loading} />;
+  if (!hours) return <div className="progress" role="progressbar" aria-label={ui.loading} />;
   if (!hours.length) return <p>—</p>;
   const h = (snr: number | null) => (snr === null ? 3 : Math.max(3, Math.min(84, ((snr + 3) / 48) * 84)));
   const at = (x: ForecastHour, f: number) => formatTime(x.timeMs + f * 3600_000, tz);

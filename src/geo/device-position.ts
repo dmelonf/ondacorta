@@ -1,4 +1,4 @@
-import { es } from '../i18n/es';
+import { ui } from '../i18n';
 
 /**
  * The device's position from the browser (Geolocation API). Coarse position (no GPS needed);
@@ -37,5 +37,5 @@ export async function geolocationPermission(): Promise<PermissionState | 'unknow
 
 /** A device location labelled with its coordinates (no place nearby, or the place tiles could not be loaded). */
 export function isCoordinateLabel(label: string): boolean {
-  return label.startsWith(`${es.myLocation} (`);
+  return label.startsWith(`${ui.myLocation} (`);
 }

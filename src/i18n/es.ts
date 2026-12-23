@@ -1,9 +1,30 @@
 /**
  * Spanish (Argentina) interface strings. All user-facing text lives here so the interface can be
- * localized later by adding a sibling file with the same keys.
+ * localized by adding a sibling file with the same keys (src/i18n/index.ts chooses one).
  */
 export const es = {
   locale: 'es-AR',
+  /** Locale of the browser's country and language names (Intl.DisplayNames). */
+  namesLocale: 'es-419',
+  /** Frequencies with a thousands separator: "9.650", "13.760". */
+  khzGrouping: true,
+  /** Compass letters of coordinates: "45,00° S · 30,00° O". */
+  compass: { N: 'N', S: 'S', E: 'E', W: 'O' },
+  /**
+   * "a, b y c". "y" becomes "e" before an /i/ sound: "francés e inglés", "árabe e hindi" (but
+   * "y hielo").
+   */
+  list: (items: readonly string[]) => {
+    if (items.length <= 1) return items[0] ?? '';
+    const last = items[items.length - 1];
+    return `${items.slice(0, -1).join(', ')} ${/^(i|hi(?!e))/i.test(last) ? 'e' : 'y'} ${last}`;
+  },
+  /** A date in a list of dates: "el 2 de enero". */
+  onDate: (date: string) => `el ${date}`,
+  /** A period of dates: "del 1 de mayo al 17 de julio de 2024". */
+  period: (from: string, to: string) => `del ${from} al ${to}`,
+  /** Shown under the logo in the information sheet. */
+  tagline: 'Radios del mundo en onda corta',
   pageTitle: 'Emisoras disponibles ahora',
   myLocation: 'Mi ubicación',
   change: 'Cambiar',
@@ -72,6 +93,8 @@ export const es = {
   pointWeekday: (weekday: string, time: string) => `el ${weekday} a las ${time}`,
   clearSearch: 'Borrar búsqueda',
   copied: 'Frecuencia copiada',
+  /** A frequency read aloud by a screen reader. */
+  khzSpoken: (khz: string) => `${khz} kilohercios`,
   copyHint: 'Tocá la frecuencia para copiarla',
   disclaimer:
     'La recepción es estimada y puede variar según la antena, el entorno y las condiciones de propagación.',
@@ -198,6 +221,7 @@ export const es = {
     tomorrow: 'Mañana',
     show: 'Ver emisoras',
     showingFor: 'Mostrando emisoras para',
+    timeHint: 'Hora local de tu ubicación (formato 24 horas).',
   },
 
   // Station details
@@ -237,18 +261,37 @@ export const es = {
     forecastOff: 'Fuera del aire',
     forecastOffTitle: 'fuera del aire',
     howEstimated: '¿Cómo se estima la recepción?',
+    howEstimatedText: [
+      'Calculamos cómo viaja la señal desde el transmisor hasta tu ubicación rebotando en la ionosfera, la capa de la atmósfera que refleja la onda corta. El cálculo usa el modelo VOACAP, que tiene en cuenta la distancia, la frecuencia, la hora del día en todo el trayecto, la actividad del Sol, la absorción durante el día y el ruido radioeléctrico natural y de las ciudades.',
+      'Es un pronóstico estadístico (lo que pasa en un día típico del mes), no una medición. Una antena externa, un lugar sin ruido eléctrico o una tormenta solar pueden cambiar mucho el resultado.',
+    ],
     technical: 'Datos técnicos',
     snr: 'Relación señal/ruido estimada (mediana)',
+    snrBelow: (floor: string) => `menos de ${floor} dB en 5 kHz (la señal queda muy por debajo del ruido)`,
+    snrValue: (snr: string, snrHz: string, lower: string, upper: string) =>
+      `${snr} dB en 5 kHz (${snrHz} dB-Hz); deciles −${lower} / +${upper} dB`,
     reliability: 'Probabilidad de superar el mínimo audible',
+    reliabilityValue: (percent: string, fair: string, threshold: string) =>
+      `${percent} % (umbral “${fair}”: ${threshold} dB en 5 kHz)`,
     signal: 'Potencia recibida estimada',
+    noise: (dbwHz: string) => `ruido ${dbwHz} dBW/Hz`,
     field: 'Intensidad de campo estimada',
     muf: 'Frecuencia máxima utilizable (MUF)',
+    mufValue: (mhz: string, percent: string) => `${mhz} MHz · frecuencia por debajo de la MUF el ${percent} % de los días`,
     mode2: 'Modo de propagación',
+    takeoff: (deg: string) => `ángulo de salida ${deg}°`,
     path: 'Trayecto',
     shortPath: 'camino corto',
     longPath: 'camino largo',
     azimuth: 'Rumbo desde el transmisor',
     antenna: 'Antena del transmisor (supuesta)',
+    antennaDirectional: (gain: string, azimuths: readonly string[], basis: string, towardYou: string) =>
+      `Direccional, ${gain} dBi, rumbo ${azimuths.join('° o ')}° (${basis}); ganancia hacia vos ${towardYou} dBi`,
+    azimuthDisputed: 'las fuentes no coinciden',
+    azimuthFromSource: 'dato de la fuente',
+    azimuthFromTarget: 'deducido de la zona de destino',
+    antennaOmni: (gain: string) => `No direccional, ${gain} dBi`,
+    solarFlux: (sfu: string) => ` (flujo solar 10,7 cm: ${sfu})`,
     sources: 'Fuente de los datos',
     lastHeard: 'Última escucha confirmada',
     approxSite: 'Ubicación aproximada (solo se conoce el país)',
@@ -283,6 +326,10 @@ export const es = {
     solar: 'Actividad solar usada en el cálculo',
     solarAssumed: 'Valor supuesto (sin datos recientes)',
     kpPredicted: 'previsto',
+    seasonLine: (code: string, from: string, to: string) => `Temporada ${code}: del ${from} al ${to}.`,
+    solarFlux: (sfu: string) => ` (flujo solar de 10,7 cm ≈ ${sfu})`,
+    scheduleWarning:
+      'Los horarios pueden cambiar sin aviso. Si escuchás algo distinto de lo que figura acá, confiá en lo que escuchás.',
     privacy:
       'Privacidad: no usamos cuentas, cookies de seguimiento ni analíticas. Tus preferencias se guardan solo en este dispositivo.',
     notices: 'Licencias y avisos completos (en inglés)',
@@ -296,6 +343,8 @@ export const es = {
       'Radios digitales (DRM), señales horarias, estaciones de servicio, piratas y otras rarezas. La mayoría no se escucha bien en una radio portátil común.',
     noiseLabel: 'Ruido eléctrico en tu zona',
     noise: { quiet: 'Campo, muy tranquilo', rural: 'Rural', residential: 'Barrio residencial', city: 'Ciudad' },
+    noiseHint:
+      'El ruido eléctrico (cargadores, LED, motores) tapa las señales débiles. En un barrio típico se usa “Barrio residencial”.',
     includeUnlikely: 'Incluir emisoras con recepción improbable',
     includeUncertain: 'Mostrar también emisoras inciertas',
     includeUncertainHint:
@@ -318,4 +367,15 @@ export const es = {
   meterBand: (m: number) => `banda de ${m} metros`,
 } as const;
 
-export type Strings = typeof es;
+/** The same shape with any text: the type every language's strings must have. */
+type Widen<T> = T extends string
+  ? string
+  : T extends boolean
+    ? boolean
+    : T extends (...args: infer A) => infer R
+      ? (...args: A) => Widen<R>
+      : T extends readonly (infer U)[]
+        ? readonly Widen<U>[]
+        : { readonly [K in keyof T]: Widen<T[K]> };
+
+export type Strings = Widen<typeof es>;

@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { APP, INITIAL_VISIBLE, MORE_STEP, STORM_LOOKAHEAD_H, STORM_MIN_KP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
 import { useFollowDevice } from './hooks/useFollowDevice';
 import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
-import { es } from './i18n/es';
+import { ui } from './i18n';
 import { formatTime, relativeDayTime, stormLabel } from './i18n/format';
 import { countryName, isSpanish, languageList, stationDisplayName } from './i18n/names';
 import { normalizeForSearch } from './geo/search-normalize';
@@ -184,7 +184,7 @@ export default function App() {
 
   const onCopy = useCallback(async (khz: number) => {
     const ok = await copyText(String(khz));
-    setToast(ok ? `${es.copied}: ${khz} kHz` : `${khz} kHz`);
+    setToast(ok ? `${ui.copied}: ${khz} kHz` : `${khz} kHz`);
   }, []);
 
   const outdated = useMemo(() => {
@@ -195,10 +195,10 @@ export default function App() {
   }, [data, meta, now]);
 
   const title = allMode
-    ? es.search.title
+    ? ui.search.title
     : laterMs === null
-      ? es.pageTitle
-      : es.pageTitleAt(relativeDayTime(laterMs, now, loc.timeZone));
+      ? ui.pageTitle
+      : ui.pageTitleAt(relativeDayTime(laterMs, now, loc.timeZone));
   const loading = !result && !dataError && !rankError;
   const shown = filtered.slice(0, visible);
 
@@ -211,25 +211,25 @@ export default function App() {
             <span className="brand-name">{APP.name}</span>
           </a>
           <div className="topbar-actions">
-            <button type="button" className="icon-button" onClick={() => setSheet('advanced')} aria-label={es.advanced.title} title={es.advanced.title}>
+            <button type="button" className="icon-button" onClick={() => setSheet('advanced')} aria-label={ui.advanced.title} title={ui.advanced.title}>
               <Icon name="tune" size={22} />
             </button>
-            <button type="button" className="icon-button" onClick={() => setSheet('info')} aria-label={es.info.button} title={es.info.button}>
+            <button type="button" className="icon-button" onClick={() => setSheet('info')} aria-label={ui.info.button} title={ui.info.button}>
               <Icon name="info" size={22} />
             </button>
           </div>
         </div>
         <div className="location-bar">
           <span aria-hidden="true">📍</span>
-          <span className="visually-hidden">{es.myLocation}: </span>
+          <span className="visually-hidden">{ui.myLocation}: </span>
           <span className="location-label">
-            {locating ? es.location.locating : loc.approximate ? es.location.approximate(loc.label) : loc.label}
+            {locating ? ui.location.locating : loc.approximate ? ui.location.approximate(loc.label) : loc.label}
           </span>
           <span className="dot" aria-hidden="true">·</span>
-          <button type="button" className="link-button" onClick={() => setSheet('location')} aria-label={es.changeLocation}>
-            {es.change}
+          <button type="button" className="link-button" onClick={() => setSheet('location')} aria-label={ui.changeLocation}>
+            {ui.change}
           </button>
-          {!locating && <span className="local-time">{es.localTime}: {formatTime(now, loc.timeZone)}</span>}
+          {!locating && <span className="local-time">{ui.localTime}: {formatTime(now, loc.timeZone)}</span>}
         </div>
       </header>
 
@@ -238,19 +238,19 @@ export default function App() {
           <h1 id="main-title">{title}</h1>
           {laterMs !== null && !allMode && (
             <button type="button" className="later-pill" onClick={() => setLaterMs(null)}>
-              <Icon name="back" size={16} /> {es.backToNow}
+              <Icon name="back" size={16} /> {ui.backToNow}
             </button>
           )}
           {allMode && data && (
             <p className="subtitle" aria-live="polite">
-              {query.trim() ? es.search.count(matches.length) : es.search.countAll(matches.length)}, {es.search.localTimes}
+              {query.trim() ? ui.search.count(matches.length) : ui.search.countAll(matches.length)}, {ui.search.localTimes}
             </p>
           )}
           {!allMode && result && !dataError && (
             <p className="subtitle" aria-live="polite">
-              {showUnlikely ? es.countAll(filtered.length) : es.countLikely(filtered.length - uncertainCount)}
-              {!showUnlikely && uncertainCount > 0 ? es.countUncertain(uncertainCount) : ''}, {es.sortedHint}
-              {busy ? ` · ${es.updating}` : ''}
+              {showUnlikely ? ui.countAll(filtered.length) : ui.countLikely(filtered.length - uncertainCount)}
+              {!showUnlikely && uncertainCount > 0 ? ui.countUncertain(uncertainCount) : ''}, {ui.sortedHint}
+              {busy ? ` · ${ui.updating}` : ''}
             </p>
           )}
           {/* Storms are flagged, not modelled: the model predicts monthly medians (see STORM_MIN_KP). */}
@@ -258,14 +258,14 @@ export default function App() {
         </section>
 
         <div className="filters">
-          <div className="segmented" role="group" aria-label={es.languageGroup}>
+          <div className="segmented" role="group" aria-label={ui.languageGroup}>
             <button type="button" aria-pressed={settings.language === 'all'} onClick={() => updateSettings({ language: 'all' })}>
               {settings.language === 'all' && <Icon name="check" size={18} />}
-              {es.allLanguages}
+              {ui.allLanguages}
             </button>
             <button type="button" aria-pressed={settings.language === 'es'} onClick={() => updateSettings({ language: 'es' })}>
               {settings.language === 'es' && <Icon name="check" size={18} />}
-              {es.inSpanish}
+              {ui.inSpanish}
             </button>
           </div>
           <div className="filter-row">
@@ -275,49 +275,49 @@ export default function App() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={es.searchPlaceholder}
-                aria-label={es.searchLabel}
+                placeholder={ui.searchPlaceholder}
+                aria-label={ui.searchLabel}
                 autoComplete="off"
               />
               {query && (
-                <button type="button" className="icon-button clear" style={{ border: 0 }} onClick={() => setQuery('')} aria-label={es.clearSearch}>
+                <button type="button" className="icon-button clear" style={{ border: 0 }} onClick={() => setQuery('')} aria-label={ui.clearSearch}>
                   <Icon name="close" size={18} />
                 </button>
               )}
             </div>
-            <button type="button" className="later-button" onClick={() => setSheet('later')} aria-label={es.listenLater}>
-              <Icon name="clock" /> <span className="later-long">{es.listenLater}</span>
-              <span className="later-short" aria-hidden="true">{es.listenLaterShort}</span>
+            <button type="button" className="later-button" onClick={() => setSheet('later')} aria-label={ui.listenLater}>
+              <Icon name="clock" /> <span className="later-long">{ui.listenLater}</span>
+              <span className="later-short" aria-hidden="true">{ui.listenLaterShort}</span>
             </button>
           </div>
-          <div className="scope" role="group" aria-label={es.search.scopeLabel}>
+          <div className="scope" role="group" aria-label={ui.search.scopeLabel}>
             <button type="button" className="filter-chip" aria-pressed={!allMode} onClick={() => setScope('now')}>
               {!allMode && <Icon name="check" size={18} />}
-              {laterMs === null ? es.search.scopeNow : es.search.scopeAt(relativeDayTime(laterMs, now, loc.timeZone))}
+              {laterMs === null ? ui.search.scopeNow : ui.search.scopeAt(relativeDayTime(laterMs, now, loc.timeZone))}
             </button>
             <button type="button" className="filter-chip" aria-pressed={allMode} onClick={() => setScope('all')}>
               {allMode && <Icon name="check" size={18} />}
-              {es.search.scopeAll}
+              {ui.search.scopeAll}
             </button>
           </div>
         </div>
 
         {dataError && (
           <div className="status">
-            <p>{es.dataError}</p>
-            <button type="button" className="secondary" onClick={retry}>{es.retry}</button>
+            <p>{ui.dataError}</p>
+            <button type="button" className="secondary" onClick={retry}>{ui.retry}</button>
           </div>
         )}
-        {rankError && !dataError && !allMode && <div className="status"><p>{es.dataError}</p></div>}
+        {rankError && !dataError && !allMode && <div className="status"><p>{ui.dataError}</p></div>}
 
         {allMode && data && (
           <>
             {matches.length === 0 ? (
               <div className="status">
-                <p>{es.search.noResults}</p>
+                <p>{ui.search.noResults}</p>
                 {settings.language === 'es' && (
                   <button type="button" className="secondary" onClick={() => updateSettings({ language: 'all' })}>
-                    {es.tryAllLanguages}
+                    {ui.tryAllLanguages}
                   </button>
                 )}
               </div>
@@ -340,16 +340,16 @@ export default function App() {
             )}
             {matches.length > visible && (
               <button type="button" className="show-more" onClick={() => setVisible((v) => v + MORE_STEP)}>
-                {es.moreStations} ({matches.length - visible})
+                {ui.moreStations} ({matches.length - visible})
               </button>
             )}
           </>
         )}
 
         {(allMode ? !data && !dataError : loading) && (
-          <div aria-busy="true" aria-label={es.loading}>
-            <div className="progress" role="progressbar" aria-label={es.loading} />
-            <p className="status">{data ? es.loading : es.loadingData}</p>
+          <div aria-busy="true" aria-label={ui.loading}>
+            <div className="progress" role="progressbar" aria-label={ui.loading} />
+            <p className="status">{data ? ui.loading : ui.loadingData}</p>
           </div>
         )}
 
@@ -357,16 +357,16 @@ export default function App() {
           <>
             {filtered.length === 0 ? (
               <div className="status">
-                <p>{laterMs === null ? es.noResults : es.noResultsLater}</p>
+                <p>{laterMs === null ? ui.noResults : ui.noResultsLater}</p>
                 <div className="button-row status-actions">
                   {query.trim() && (
                     <button type="button" className="secondary" onClick={() => setScope('all')}>
-                      {es.search.searchAll}
+                      {ui.search.searchAll}
                     </button>
                   )}
                   {settings.language === 'es' && (
                     <button type="button" className="secondary" onClick={() => updateSettings({ language: 'all' })}>
-                      {es.tryAllLanguages}
+                      {ui.tryAllLanguages}
                     </button>
                   )}
                 </div>
@@ -388,12 +388,12 @@ export default function App() {
             )}
             {filtered.length > visible && (
               <button type="button" className="show-more" onClick={() => setVisible((v) => v + MORE_STEP)}>
-                {es.moreStations} ({filtered.length - visible})
+                {ui.moreStations} ({filtered.length - visible})
               </button>
             )}
             {filtered.length <= visible && !settings.includeUnlikely && (hiddenUnlikely > 0 || revealUnlikely) && (
               <button type="button" className="link-button unlikely-toggle" onClick={() => setRevealUnlikely((v) => !v)}>
-                {revealUnlikely ? es.hideUnlikely : es.showUnlikely(hiddenUnlikely)}
+                {revealUnlikely ? ui.hideUnlikely : ui.showUnlikely(hiddenUnlikely)}
               </button>
             )}
           </>
@@ -401,11 +401,11 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        <p>{es.disclaimer}</p>
-        {outdated && <p className="notice">{es.info.outdated}</p>}
+        <p>{ui.disclaimer}</p>
+        {outdated && <p className="notice">{ui.info.outdated}</p>}
         <div className="footer-links">
-          <button type="button" className="link-button" onClick={() => setSheet('info')}>{es.info.button}</button>
-          <button type="button" className="link-button" onClick={() => setSheet('advanced')}>{es.advanced.title}</button>
+          <button type="button" className="link-button" onClick={() => setSheet('info')}>{ui.info.button}</button>
+          <button type="button" className="link-button" onClick={() => setSheet('advanced')}>{ui.advanced.title}</button>
         </div>
       </footer>
 

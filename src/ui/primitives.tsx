@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { es } from '../i18n/es';
+import { ui } from '../i18n';
 import { qualityBars, type QualityLevel } from '../propagation/reception';
 
 /**
@@ -32,8 +32,8 @@ export function SignalBars({ quality }: { quality: QualityLevel | null }) {
 }
 
 export function qualityText(q: QualityLevel | null): string {
-  if (!q) return es.quality.unknown;
-  return es.quality[q];
+  if (!q) return ui.quality.unknown;
+  return ui.quality[q];
 }
 
 type IconName = 'info' | 'close' | 'search' | 'clock' | 'pin' | 'copy' | 'chevron' | 'locate' | 'plus' | 'minus' | 'back' | 'check' | 'tune';
@@ -130,7 +130,7 @@ export function Sheet({
           <div className="sheet-handle" aria-hidden="true" />
           <div className="sheet-header">
             <h2 id={id}>{title}</h2>
-            <button type="button" className="icon-button" onClick={onClose} aria-label={es.location.close}>
+            <button type="button" className="icon-button" onClick={onClose} aria-label={ui.location.close}>
               <Icon name="close" />
             </button>
           </div>

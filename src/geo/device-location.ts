@@ -5,7 +5,7 @@
  * large.
  */
 import { FOLLOW_DEVICE, type ReceiverLocation } from '../config/app';
-import { es } from '../i18n/es';
+import { ui } from '../i18n';
 import { formatCoords } from '../i18n/format';
 import { isoCountryName } from '../i18n/names';
 import { normalizeLon } from './geodesy';
@@ -17,9 +17,9 @@ import { timeZoneFor } from './timezone';
  * FOLLOW_DEVICE.nearKm, and the coordinates when there is no place that close (open sea).
  */
 export function deviceLabel(near: NearestPlace | null, lat: number, lon: number): string {
-  if (!near || near.km > FOLLOW_DEVICE.nearKm) return `${es.myLocation} (${formatCoords(lat, lon)})`;
+  if (!near || near.km > FOLLOW_DEVICE.nearKm) return `${ui.myLocation} (${formatCoords(lat, lon)})`;
   const place = `${near.name}, ${isoCountryName(near.country) ?? near.country}`;
-  return near.km <= FOLLOW_DEVICE.placeKm ? place : es.location.near(place);
+  return near.km <= FOLLOW_DEVICE.placeKm ? place : ui.location.near(place);
 }
 
 /**

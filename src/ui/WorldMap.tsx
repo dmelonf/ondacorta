@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { DATA_PATHS } from '../config/app';
 import type { LatLon } from '../geo/geodesy';
-import { es } from '../i18n/es';
+import { ui } from '../i18n';
 import { Icon } from './primitives';
 
 let landPromise: Promise<string> | null = null;
@@ -180,7 +180,7 @@ export function WorldMap({
         viewBox={vb}
         preserveAspectRatio="xMidYMid slice"
         role={interactive ? 'application' : 'img'}
-        aria-label={interactive ? es.location.mapHint : es.details.mapCaption}
+        aria-label={interactive ? ui.location.mapHint : ui.details.mapCaption}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -203,10 +203,10 @@ export function WorldMap({
       </svg>
       {interactive && (
         <div className="map-tools">
-          <button type="button" onClick={() => zoomBy(2)} aria-label={es.location.zoomIn}>
+          <button type="button" onClick={() => zoomBy(2)} aria-label={ui.location.zoomIn}>
             <Icon name="plus" size={18} />
           </button>
-          <button type="button" onClick={() => zoomBy(0.5)} aria-label={es.location.zoomOut}>
+          <button type="button" onClick={() => zoomBy(0.5)} aria-label={ui.location.zoomOut}>
             <Icon name="minus" size={18} />
           </button>
         </div>

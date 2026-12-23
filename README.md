@@ -73,7 +73,7 @@ src/
   ranking/             selection, grouping by programme, ranking by SNR; search of all stations
   worker/              Web Worker and the testable EngineHost
   geo/                 geodesy, offline place search and nearest place, time zones
-  i18n/                Spanish strings (es.ts), names, number/time formatting
+  i18n/                interface strings (es.ts; index.ts chooses the language), names, number/time formatting
   state/               settings in localStorage
   ui/                  React components (cards, sheets, map)
 scripts/               data update and build scripts (Node)
@@ -107,8 +107,12 @@ public/                static data served with the site
   overridden with the `BASE_PATH` environment variable at build time. The workflow sets it
   from the repository name, so renaming the repository needs no code change.
 - **Default location:** `DEFAULT_LOCATION` in `src/config/app.ts`.
-- **Language:** all interface text is in `src/i18n/es.ts`. Number and date formats use `es-AR`
-  through `Intl`. To localise, add a sibling file with the same keys and select it at start-up.
+- **Language:** all interface text is in `src/i18n/es.ts`, except the credits, written whole per
+  language in `src/ui/Credits.tsx`. Components read the active strings as `ui` from
+  `src/i18n/index.ts`, which picks the language once per page load (Spanish by default); the
+  strings also carry the language's formatting rules (locale for `Intl`, list conjunction,
+  compass letters, thousands separator in kHz). To add a language, add a sibling file of type
+  `Strings` and register it in `index.ts`.
 - **Thresholds and assumptions:**
   - `QUALITY_THRESHOLDS_DB` and `NOISE_ENVIRONMENTS` in `src/propagation/reception.ts`;
   - antenna and power constants in `src/propagation/antenna.ts`.

@@ -6,8 +6,6 @@
  */
 export const APP = {
   name: 'Onda Corta',
-  /** Short tagline shown under the logo in the information sheet. */
-  tagline: 'Radios del mundo en onda corta',
   /** Bump when the localStorage schema changes. */
   storageVersion: 1,
 } as const;

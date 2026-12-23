@@ -8,8 +8,9 @@
 import { ISO_NAME_ES, ITU_NAME_ES, ITU_TO_ISO } from '../data/codes/countries';
 import { RE_MODE_MARKER } from '../data/classify';
 import type { LanguageInfo } from '../data/types';
+import { ui } from './index';
 
-const LOCALE = 'es-419';
+const LOCALE = ui.namesLocale;
 
 /** Curated Spanish names for EiBi language codes (most frequent first). */
 const LANG_ES: Record<string, string> = {
@@ -88,11 +89,7 @@ export function languageList(codes: string[], table: Record<string, LanguageInfo
     const n = languageName(c, table[c]);
     return i === 0 && !midSentence ? n : lowerFirst(n);
   });
-  if (names.length <= 1) return names[0] ?? '';
-  const last = names[names.length - 1];
-  // "y" becomes "e" before an /i/ sound: "francés e inglés", "árabe e hindi" (but "y hielo").
-  const and = /^(i|hi(?!e))/i.test(last) ? 'e' : 'y';
-  return `${names.slice(0, -1).join(', ')} ${and} ${last}`;
+  return ui.list(names);
 }
 
 export function isSpanish(codes: string[]): boolean {

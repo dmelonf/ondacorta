@@ -6,14 +6,14 @@ import { devicePosition } from '../geo/device-position';
 import { normalizeLon } from '../geo/geodesy';
 import { searchPlaces, type Place } from '../geo/place-search';
 import { timeZoneFor, zoneChoices } from '../geo/timezone';
-import { es } from '../i18n/es';
+import { ui } from '../i18n';
 import { formatCoords } from '../i18n/format';
 import { isoCountryName } from '../i18n/names';
 import { isDefaultLocation } from '../state/settings';
 import { Icon, Sheet } from './primitives';
 import { WorldMap } from './WorldMap';
 
-const T = es.location;
+const T = ui.location;
 
 interface Draft {
   label: string;

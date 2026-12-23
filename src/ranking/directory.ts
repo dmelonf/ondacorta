@@ -24,6 +24,7 @@ import { suspendedStations, suspensionFor, type SuspendedStation, type Suspensio
 import type { ReceptionMode, ScheduleData, ScheduleEntry } from '../data/types';
 import { normalizeForSearch } from '../geo/search-normalize';
 import { localDateParts } from '../i18n/format';
+import { ui } from '../i18n';
 import { countryName, isSpanish, languageList, stationDisplayName } from '../i18n/names';
 import { cachedDaySpec, occurrencesBetween, type TimedEntry } from '../schedule/occurrence';
 import { listingFlags, locationUsable, onAirStatus, type OnAirStatus } from './certainty';
@@ -196,7 +197,7 @@ export function searchStations(data: ScheduleData, query: string, opts: SearchOp
     const active = entries.some((e) => !isInactiveEntry(data, e) && !suspensionFor(data, e));
     out.push({ group: g, entries, byName, active });
   }
-  const collator = new Intl.Collator('es', { sensitivity: 'base' });
+  const collator = new Intl.Collator(ui.locale, { sensitivity: 'base' });
   if (!q) return out.sort((a, b) => collator.compare(a.group.name, b.group.name));
   return out.sort(
     (a, b) =>

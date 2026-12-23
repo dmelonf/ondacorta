@@ -6,7 +6,7 @@ import { memo, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { flagForItu } from '../data/codes/countries';
 import type { ScheduleData } from '../data/types';
 import { useSlotEstimates, type SlotItem } from '../hooks/usePredictions';
-import { es } from '../i18n/es';
+import { ui } from '../i18n';
 import { broadcastWhen, datesLabel, formatDayMonth, formatKhz, formatMonth, formatPeriod, timeWindow, weekdaysLabel } from '../i18n/format';
 import { countryName, isSpanish, languageList } from '../i18n/names';
 import type { NoiseEnvironment } from '../propagation/reception';
@@ -21,7 +21,7 @@ import type { SlotEstimate } from '../worker/protocol';
 import { Icon, InfoTip, Sheet, SignalBars, qualityText } from './primitives';
 import { modeLabel, unconfirmedReason } from './StationCard';
 
-const S = es.search;
+const S = ui.search;
 
 /** Broadcasts shown on a card. */
 const CARD_SLOTS = 3;
@@ -96,10 +96,10 @@ function Quality({ est, row }: { est: SlotEstimate | null | undefined; row: Sche
   if (!row.next) return null;
   const text = row.locationKnown ? qualityLabel(est) : qualityText(null);
   return (
-    <span className="quality" title={es.estimatedReception}>
+    <span className="quality" title={ui.estimatedReception}>
       <SignalBars quality={est?.best ?? null} />
       <span className="quality-label">
-        <span className="visually-hidden">{es.estimatedReception}: </span>
+        <span className="visually-hidden">{ui.estimatedReception}: </span>
         {text || '…'}
       </span>
     </span>
@@ -123,7 +123,7 @@ function daysText(r: ScheduleRow, tz: string): string {
  */
 function rowStatus(data: ScheduleData, r: ScheduleRow): { label: string; help: string; why: string } | null {
   if (!r.locationKnown && r.status !== 'suspended' && r.status !== 'inactive') {
-    return { label: es.locationUnknown, help: S.noLocationHelp, why: es.details.statusNoLocation };
+    return { label: ui.locationUnknown, help: S.noLocationHelp, why: ui.details.statusNoLocation };
   }
   switch (r.status) {
     case 'suspended': {
@@ -136,10 +136,10 @@ function rowStatus(data: ScheduleData, r: ScheduleRow): { label: string; help: s
       return { label: S.inactive, help: S.inactiveHelp, why: S.inactiveReason(e?.lastHeard ? formatMonth(e.lastHeard) : null) };
     }
     case 'irregular':
-      return { label: es.irregular, help: S.irregularHelp, why: es.details.statusIrregular };
+      return { label: ui.irregular, help: S.irregularHelp, why: ui.details.statusIrregular };
     case 'unconfirmed':
     case 'conflict':
-      return { label: es.unconfirmed, help: es.unconfirmedHelp, why: unconfirmedReason(data, r.entryId, r.status) ?? '' };
+      return { label: ui.unconfirmed, help: ui.unconfirmedHelp, why: unconfirmedReason(data, r.entryId, r.status) ?? '' };
     case 'scheduled':
       return null;
   }
@@ -158,7 +158,7 @@ function StatusTag({ data, row }: { data: ScheduleData; row: ScheduleRow }) {
 
 function FreqButton({ khz, onCopy }: { khz: number; onCopy: (khz: number) => void }) {
   return (
-    <button type="button" className="freq freq-small" onClick={() => onCopy(khz)} aria-label={`${formatKhz(khz)} kHz. ${es.copyHint}`}>
+    <button type="button" className="freq freq-small" onClick={() => onCopy(khz)} aria-label={`${formatKhz(khz)} kHz. ${ui.copyHint}`}>
       <span>{formatKhz(khz)}</span>
       <span className="unit">kHz</span>
     </button>
@@ -272,7 +272,7 @@ function Slot({
         {best.mode !== 'AM' && <span className="chip">{modeLabel(best.mode)}</span>}
         {langs && <span>{langs}</span>}
         {days && <span className="sep">{days}</span>}
-        {others > 0 && <span className="sep">{es.alsoOn(others)}</span>}
+        {others > 0 && <span className="sep">{ui.alsoOn(others)}</span>}
         <StatusTag data={data} row={best} />
       </div>
     </li>
@@ -328,7 +328,7 @@ export function ScheduleSheet({
       (a, b) =>
         first(b[0].languages) - first(a[0].languages) ||
         Number(isSpanish(b[0].languages)) - Number(isSpanish(a[0].languages)) ||
-        name(a[0].languages).localeCompare(name(b[0].languages), 'es'),
+        name(a[0].languages).localeCompare(name(b[0].languages), ui.locale),
     );
   }, [rows, data, match]);
 
@@ -377,7 +377,7 @@ export function ScheduleSheet({
               return (
                 <li key={r.key} className={onAir ? 'on-air' : undefined}>
                   <div className="slot-head">
-                    <span className="slot-when">{r.allDay ? es.allDay : timeWindow(r.start, r.end)}</span>
+                    <span className="slot-when">{r.allDay ? ui.allDay : timeWindow(r.start, r.end)}</span>
                     <Quality est={it ? quality(it) : null} row={r} />
                   </div>
                   <div className="meta">

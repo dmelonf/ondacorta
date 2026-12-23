@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import type { ScheduleData } from '../data/types';
 import { flagForItu } from '../data/codes/countries';
-import { es } from '../i18n/es';
+import { ui } from '../i18n';
 import { endLabel, formatKhz, formatMonth, switchLabel } from '../i18n/format';
 import { countryName, languageList, stationDisplayName } from '../i18n/names';
 import { listingFlags, type OnAirStatus } from '../ranking/certainty';
@@ -29,14 +29,14 @@ export function unconfirmedReason(data: ScheduleData, entryId: number, onAir: On
   const entry = data.entries[entryId];
   if (onAir === 'unconfirmed') {
     const reported = listingFlags(data).reportedInactive.get(entryId);
-    if (reported) return es.details.statusReported(reported);
-    return entry.lastHeard ? es.details.statusUnconfirmed(formatMonth(entry.lastHeard)) : es.details.statusRegistration;
+    if (reported) return ui.details.statusReported(reported);
+    return entry.lastHeard ? ui.details.statusUnconfirmed(formatMonth(entry.lastHeard)) : ui.details.statusRegistration;
   }
   if (onAir === 'conflict') {
     const others = (listingFlags(data).conflicts.get(entryId) ?? []).map((id) =>
       stationDisplayName(data.stations[data.entries[id].stationId].name),
     );
-    return es.details.statusConflict([...new Set(others)].join(' y '));
+    return ui.details.statusConflict([...new Set(others)].join(' y '));
   }
   return null;
 }
@@ -59,7 +59,7 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
     <li>
       <article
         className="card"
-        aria-label={`${name}, ${formatKhz(best.khz)} kilohercios`}
+        aria-label={`${name}, ${ui.khzSpoken(formatKhz(best.khz))}`}
       >
         <div className="card-head">
           <div className="station">
@@ -68,10 +68,10 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
             </span>
             <span className="station-name">{name}</span>
           </div>
-          <div className="quality" title={es.estimatedReception}>
+          <div className="quality" title={ui.estimatedReception}>
             <SignalBars quality={quality} />
             <span className="quality-label">
-              <span className="visually-hidden">{es.estimatedReception}: </span>
+              <span className="visually-hidden">{ui.estimatedReception}: </span>
               {qualityText(quality)}
             </span>
           </div>
@@ -82,7 +82,7 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
             type="button"
             className="freq"
             onClick={() => onCopy(best.khz)}
-            aria-label={`${formatKhz(best.khz)} kHz. ${es.copyHint}`}
+            aria-label={`${formatKhz(best.khz)} kHz. ${ui.copyHint}`}
           >
             <span>{formatKhz(best.khz)}</span>
             <span className="unit">kHz</span>
@@ -94,23 +94,23 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
 
         <div className="meta">
           <span className="chip">
-            {es.band} · {modeLabel(entry.mode)}
+            {ui.band} · {modeLabel(entry.mode)}
           </span>
           {langs && <span>{langs}</span>}
           {/* Separators are drawn by CSS (.sep::before) and hidden at the start of a wrapped line. */}
           <span className={[langs ? 'sep' : '', best.next ? 'lang-change' : ''].join(' ').trim() || undefined}>{end}</span>
           {(best.onAir !== 'scheduled' || !best.locationKnown) && (
             <span className="sep status-tag">
-              {!best.locationKnown ? es.locationUnknown : best.onAir === 'irregular' ? es.irregular : es.unconfirmed}
-              {best.locationKnown && unconfirmed && <InfoTip label={es.unconfirmedHelp} text={unconfirmed} />}
+              {!best.locationKnown ? ui.locationUnknown : best.onAir === 'irregular' ? ui.irregular : ui.unconfirmed}
+              {best.locationKnown && unconfirmed && <InfoTip label={ui.unconfirmedHelp} text={unconfirmed} />}
             </span>
           )}
         </div>
 
         <div className="more-row">
-          <span className="alt-hint">{alts > 0 ? es.alsoOn(alts) : ''}</span>
+          <span className="alt-hint">{alts > 0 ? ui.alsoOn(alts) : ''}</span>
           <button type="button" className="more-link" onClick={() => onOpen(programme)}>
-            {es.moreInfo}
+            {ui.moreInfo}
             <Icon name="chevron" size={16} />
           </button>
         </div>
