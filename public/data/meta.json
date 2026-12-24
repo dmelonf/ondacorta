@@ -5,8 +5,8 @@
     "season": "B26",
     "seasonStart": "2026-10-25T01:00:00.000Z",
     "seasonEnd": "2027-03-28T01:00:00.000Z",
-    "updatedAt": "2026-12-23T12:31:24.554Z",
-    "lastAttempt": "2026-12-23T12:31:24.554Z",
+    "updatedAt": "2026-12-24T12:39:55.448Z",
+    "lastAttempt": "2026-12-24T12:39:55.448Z",
     "sources": [
       "eibi",
       "wrmi",
@@ -81,14 +81,14 @@
     ],
     "hfcc": {
       "status": "ok",
-      "updatedAt": "2026-12-23T12:31:24.554Z",
-      "lastAttempt": "2026-12-23T12:31:24.554Z",
+      "updatedAt": "2026-12-24T12:39:55.448Z",
+      "lastAttempt": "2026-12-24T12:39:55.448Z",
       "matched": 2927
     },
     "wrmi": {
       "status": "ok",
-      "updatedAt": "2026-12-23T12:31:24.554Z",
-      "lastAttempt": "2026-12-23T12:31:24.554Z",
+      "updatedAt": "2026-12-24T12:39:55.448Z",
+      "lastAttempt": "2026-12-24T12:39:55.448Z",
       "season": "B26",
       "effective": "2026-11-01",
       "added": 13,
@@ -99,12 +99,12 @@
       "superseded": 3,
       "expired": 0,
       "azimuths": 14,
-      "changes": 0
+      "changes": 1
     }
   },
   "spaceWeather": {
     "status": "ok",
-    "updatedAt": "2026-12-23T12:31:29.037Z",
-    "lastAttempt": "2026-12-23T12:31:29.037Z"
+    "updatedAt": "2026-12-24T12:40:00.175Z",
+    "lastAttempt": "2026-12-24T12:40:00.175Z"
   }
 }
