@@ -13,9 +13,9 @@ export function Logo({ size = 30, wordmark = false }: { size?: number; wordmark?
   return (
     <svg {...box} aria-hidden="true">
       <path d="M3 25.5 Q16 20.5 29 25.5" fill="none" stroke="#80d5ca" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M6 23.6 Q10.5 7 15.6 22.3 Q20.7 7 25.8 23.6" fill="none" stroke="#e2e2e9" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="6" cy="23.6" r="2" fill="#80d5ca" />
-      <circle cx="25.8" cy="23.6" r="2.3" fill="#ffb951" />
+      <path d="M6.2 23.6 Q11.3 7 16.4 22.3 Q21.5 7 26 23.6" fill="none" stroke="#e2e2e9" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="26" cy="23.6" r="2" fill="#80d5ca" />
+      <circle cx="6.2" cy="23.6" r="2.3" fill="#ffb951" />
     </svg>
   );
 }
