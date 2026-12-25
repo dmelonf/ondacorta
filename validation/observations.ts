@@ -61,10 +61,10 @@ interface Config {
 const CONFIGS: Config[] = [
   { id: 'B', operator: false },
   { id: 'C', operator: true },
-  { id: 'C0', operator: true, choices: { elevation: 'ground', back: 'floor', gain: 'stated', tci611Ftbr: 'narrow-screen' } },
+  { id: 'C0', operator: true, choices: { elevation: 'ground', back: 'floor', gain: 'stated', tci611Ftbr: 'narrow-screen', minimumSheetFtbr: 14 } },
   { id: 'elev-ground', operator: true, choices: { elevation: 'ground' } },
-  { id: '516-ftbr20', operator: true, choices: { tci516Ftbr: 20 } },
-  { id: '516-ftbr25', operator: true, choices: { tci516Ftbr: 25 } },
+  { id: 'ftbr14', operator: true, choices: { minimumSheetFtbr: 14 } },
+  { id: 'ftbr25', operator: true, choices: { minimumSheetFtbr: 25 } },
   { id: '516-datasheet', operator: true, choices: { tci516: 'datasheet' } },
   { id: '516-warped', operator: true, choices: { tci516: 'warped' } },
   { id: 'back-floor', operator: true, choices: { back: 'floor' } },
@@ -313,10 +313,10 @@ async function main() {
             n: ih.length,
             detected: ih.filter((i) => rows[i].obsDb >= DETECTED_DB).length,
             obsDb: ih.map((i) => round(rows[i].obsDb, 1)),
-            medianSnrDb: Object.fromEntries(['B', 'C', '516-ftbr20', '516-ftbr25'].map((c) => [c, round(median(ih.map((i) => pred[c].snr[i])), 1)])),
+            medianSnrDb: Object.fromEntries(['B', 'C', 'ftbr14', 'ftbr25'].map((c) => [c, round(median(ih.map((i) => pred[c].snr[i])), 1)])),
           };
         }),
-        spearmanRho: Object.fromEntries(['B', 'C', '516-ftbr25'].map((c) => [c, round(spearman(idx.map((i) => pred[c].snr[i]), idx.map((i) => rows[i].obsDb)), 3)])),
+        spearmanRho: Object.fromEntries(['B', 'C', 'ftbr14', 'ftbr25'].map((c) => [c, round(spearman(idx.map((i) => pred[c].snr[i]), idx.map((i) => rows[i].obsDb)), 3)])),
       });
     }
 
@@ -343,7 +343,7 @@ async function main() {
     const c = s.configs as Record<string, { spearmanRho: number; detectionAuc: number; medianSnrDb: number }>;
     const d = s.differences as Record<string, { rho: number; rhoCi95: number[] | null; auc: number; aucCi95: number[] | null }>;
     console.log(
-      `${s.id.padEnd(16)} n ${String(s.n).padStart(4)} det ${String(s.detected).padStart(4)} | ρ B ${c.B.spearmanRho} C ${c.C.spearmanRho} (Δ ${d['C−B'].rho} ${JSON.stringify(d['C−B'].rhoCi95)}) | AUC B ${c.B.detectionAuc} C ${c.C.detectionAuc} (Δ ${d['C−B'].auc} ${JSON.stringify(d['C−B'].aucCi95)}) | med SNR B ${c.B.medianSnrDb} C ${c.C.medianSnrDb} ftbr25 ${c['516-ftbr25'].medianSnrDb}`,
+      `${s.id.padEnd(16)} n ${String(s.n).padStart(4)} det ${String(s.detected).padStart(4)} | ρ B ${c.B.spearmanRho} C ${c.C.spearmanRho} (Δ ${d['C−B'].rho} ${JSON.stringify(d['C−B'].rhoCi95)}) | AUC B ${c.B.detectionAuc} C ${c.C.detectionAuc} (Δ ${d['C−B'].auc} ${JSON.stringify(d['C−B'].aucCi95)}) | med SNR B ${c.B.medianSnrDb} C ${c.C.medianSnrDb} ftbr14 ${c.ftbr14.medianSnrDb} ftbr25 ${c.ftbr25.medianSnrDb}`,
     );
   }
   console.log(`${obs.length} observations of WRMI frequencies; ${rows.length} matched to an entry on air, ${unscheduled} not; written to ${OUT}`);

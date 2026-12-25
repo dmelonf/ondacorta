@@ -15,6 +15,9 @@
  *      ours (Bt) on the same designations, and the engine (Bt − B) from the antennas.
  *
  * Then C − A = (C − D) + (D − Bt) + (Bt − A): engine and tabulation, information, antenna code.
+ * The identity holds cell by cell, so it holds for means over one set of cells: the decomposition
+ * uses means over a common mask (cells where any configuration is at least "fair"). Medians do not
+ * add, and the pairs' own masks (either of the two at least "fair") differ from pair to pair.
  * Nothing is tuned.
  *
  *   npx tsx validation/configurations.ts --voacapl BIN --itshfbc DIR --dgains BIN [--workers 8] [--quick]
@@ -22,13 +25,13 @@
  * Writes validation/out/configurations.json (statistics) and configurations-cells.json (every
  * cell, for the figures and the report).
  */
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { distanceKm, initialBearing } from '../src/geo/geodesy';
 import { BANDWIDTH_DB, QUALITY_THRESHOLDS_DB, SNR_DISPLAY_FLOOR_DB, qualityFromSnr, type QualityLevel } from '../src/propagation/reception';
 import { ionoMonthFileName, parseIonoMonth, VoacapPredictor, type GainDbiFn, type VoacapFrequencyResult } from '../src/propagation/voacap';
 import { EPOCHS, RECEIVERS, SYSTEM, TX, loadSchedule, wrmiTransmissions, type Place } from './lib/cases';
+import { voacapNativeFile, writeNativeFile } from './lib/voacap-native';
 import { antennaDir, fixFreq, p2pDeck, parseP2p, referenceVersion, runDeck, runPool, type13File, voacaplEnv, workerTrees, type P2pOutput } from './lib/voacapl';
 
 const argv = process.argv;
@@ -41,68 +44,6 @@ const WORKERS = Number(arg('workers') ?? 8);
 const DGAINS = arg('dgains');
 const OUT = resolve('validation/out');
 const POWER_KW = 100;
-
-/** VOACAP antenna file (types 5 and 7) for an HFCC designation; null for any other type. */
-function voacapNativeFile(designation: string): { name: string; type: number; params: string[] } | null {
-  const num = '([\\d.]+)';
-  let m = new RegExp(`^LPH${num}/${num}/${num}/${num}/${num}/${num}/${num}$`).exec(designation);
-  if (m) {
-    // BS.705-2: N/L/h1/hN/l1/lN/Z with l1, lN the half-lengths of the shortest and longest
-    // elements (as antenna-pattern.ts reads them). VOACAP's type 5 takes the full lengths (it
-    // halves them in antinit2), then the distance between the shortest and longest elements'
-    // centres (the boom), their heights and the feeder impedance.
-    const [n, boom, h1, hN, l1, lN, z] = m.slice(1).map(Number);
-    return {
-      name: `LPH${n}`,
-      type: 5,
-      params: [
-        `${String(n).padStart(4)}    [ 6] # Elements....:`,
-        `${(2 * l1).toFixed(2).padStart(6)}  [ 7] Shortest Elem.:`,
-        `${(2 * lN).toFixed(2).padStart(6)}  [ 8] Longest  Elem.:`,
-        `${boom.toFixed(2).padStart(6)}  [ 9] S/L Center Dis:`,
-        `${h1.toFixed(2).padStart(6)}  [10] Shrtest Height:`,
-        `${hN.toFixed(2).padStart(6)}  [11] Longest Height:`,
-        `${z.toFixed(1).padStart(6)}  [12] Feeder Impedan:`,
-      ],
-    };
-  }
-  m = new RegExp(`^RH${num}/${num}/${num}$`).exec(designation);
-  if (m) {
-    // BS.705-2: RH l/γ/h, leg length, half the obtuse angle, height.
-    const [l, gamma, h] = m.slice(1).map(Number);
-    return {
-      name: `RH${l}`,
-      type: 7,
-      params: [`${l.toFixed(2).padStart(6)}  [ 6] Rhombus Length:`, `${h.toFixed(2).padStart(6)}  [ 7] Ht. abv Ground:`, `${gamma.toFixed(2).padStart(6)}  [ 8] 1/2 obtuse ang:`],
-    };
-  }
-  return null;
-}
-
-/** Write the file without gains, compute VOACAP's D_Gains with dgains, append them. */
-function writeNativeFile(dir: string, file: string, designation: string): number[] {
-  const f = voacapNativeFile(designation);
-  if (!f) throw new Error(`${designation}: not a VOACAP type 5 or 7 designation`);
-  const n = 5 + f.params.length;
-  const head = [
-    `${designation.slice(0, 16).padEnd(16)}:HFCC ${designation} (VOACAP type ${String(f.type).padStart(2, '0')})`,
-    `${String(n).padStart(2)}    ${n} parameters`,
-    '  0.00  [ 1] Max Gain dBi..:',
-    `${String(f.type).padStart(4)}    [ 2] Antenna Type..:`,
-    // Ground of BS.705-2 and of antenna-pattern.ts: relative permittivity 4, 0.01 S/m.
-    '   4    [ 3] Dielectric....:',
-    '.01000  [ 4] Conductivity..:',
-    '10.000  [ 5] Operating Freq:',
-    ...f.params,
-  ].join('\n');
-  const path = join(dir, file);
-  writeFileSync(path, `${head}\n`);
-  const out = execFileSync(DGAINS!, [path], { encoding: 'utf8' });
-  const lines = out.split('\n').filter((l) => l.startsWith('D_Gains'));
-  if (lines.length !== 3) throw new Error(`dgains: unexpected output for ${designation}`);
-  writeFileSync(path, `${head}\n${lines.join('\n')}\n`);
-  return lines.flatMap((l) => l.slice(10).match(/.{6}/g)!.map(Number));
-}
 
 type Cfg = 'A' | 'Bt' | 'D' | 'B' | 'C';
 const VOACAP_CFGS = ['A', 'Bt', 'D'] as const;
@@ -187,7 +128,7 @@ class Diff {
       snrDb: st(this.snr),
       snrDbUseful: st(this.snrUseful),
       reliabilityPpUseful: st(this.relUseful.map((x) => 100 * x)),
-      levelsUseful: { upPc: pc(this.up), downPc: pc(this.down), upTwoOrMorePc: pc(this.up2), downTwoOrMorePc: pc(this.down2) },
+      levelsUseful: { upPc: pc(this.up), downPc: pc(this.down), changedPc: pc(this.up + this.down), upTwoOrMorePc: pc(this.up2), downTwoOrMorePc: pc(this.down2) },
     };
   }
 }
@@ -234,7 +175,7 @@ async function main() {
     const desig = s.antenna.pattern!.designation;
     if (!native.has(desig)) {
       const file = `${voacapNativeFile(desig)!.name.toLowerCase()}.0${voacapNativeFile(desig)!.type}`;
-      native.set(desig, { file: `oc/${file}`, dGains: writeNativeFile(dir, file, desig) });
+      native.set(desig, { file: `oc/${file}`, dGains: writeNativeFile(DGAINS, dir, file, desig) });
     }
     const beamB = s.antenna.pattern!.azimuthDeg ?? 0;
     const beamC = o.antenna.pattern!.azimuthDeg ?? 0;
@@ -305,6 +246,18 @@ async function main() {
     if (!d) groups.set(g, (d = new Diff()));
     return d;
   };
+  /** Exact decomposition of C − A: sums of each term over the common mask, per group. */
+  const TERMS = [['C', 'A'], ['C', 'D'], ['D', 'Bt'], ['Bt', 'A']] as const;
+  const decomp = new Map<string, { n: number; sums: number[]; terms: number[][] }>();
+  const addDecomp = (g: string, c: Record<Cfg, Cell>) => {
+    let e = decomp.get(g);
+    if (!e) decomp.set(g, (e = { n: 0, sums: TERMS.map(() => 0), terms: TERMS.map(() => []) }));
+    e.n++;
+    TERMS.forEach(([x, y], k) => {
+      e!.sums[k] += c[x].snr - c[y].snr;
+      e!.terms[k].push(c[x].snr - c[y].snr);
+    });
+  };
   /** TGAIN of A against our B pattern at A's own take-off angle (the antenna code alone). */
   const gainAtAngle = new Map<number, number[]>();
   const cells: unknown[] = [];
@@ -328,6 +281,8 @@ async function main() {
         const p = `${x}-${y}`;
         for (const g of [`all|${p}`, `tx${j.t.tx}|${p}`, `tx${j.t.tx} ${beam}|${p}`, `beam ${beam}|${p}`, `band ${band}|${p}`, `epoch ${j.epoch.month}/${j.epoch.ssn}|${p}`]) diffOf(g).add(c[x], c[y]);
       }
+      if (Math.max(c.A.snr, c.B.snr, c.C.snr, c.D.snr, c.Bt.snr) >= QUALITY_THRESHOLDS_DB.fair)
+        for (const g of ['all', `tx${j.t.tx}`, `beam ${beam}`, `tx${j.t.tx} ${beam}`]) addDecomp(g, c);
       if (c.A.tangle !== null && c.A.tgain !== null && c.A.mode === c.Bt.mode) {
         const a = gainAtAngle.get(j.t.tx) ?? [];
         a.push(c.A.tgain - j.t.gainB(bearing, c.A.tangle, j.t.fMHz));
@@ -365,6 +320,24 @@ async function main() {
     pairs: Object.fromEntries(PAIRS.map(([x, y, what]) => [`${x}-${y}`, what])),
     groups: Object.fromEntries([...groups].map(([g, d]) => [g, d.summary()])),
     voacapGainMinusOursAtVoacapAngle: Object.fromEntries([...gainAtAngle].map(([tx, a]) => [`tx${tx}`, stat(a)])),
+    decomposition: {
+      note: 'Means of C − A and of its three terms over the common mask (cells where any of A, B, C, D, Bt is at least "fair"): they add exactly. p05/p95: percentiles of each term over the same cells.',
+      groups: Object.fromEntries(
+        [...decomp].map(([g, e]) => [
+          g,
+          {
+            n: e.n,
+            ...Object.fromEntries(
+              TERMS.map(([x, y], k) => {
+                const s = [...e.terms[k]].sort((p, q) => p - q);
+                const r = (v: number) => Math.round(v * 100) / 100;
+                return [`${x}-${y}`, { mean: r(e.sums[k] / e.n), median: r(s[Math.floor(s.length / 2)]), p05: r(s[Math.floor(0.05 * (s.length - 1))]), p95: r(s[Math.floor(0.95 * (s.length - 1))]) }];
+              }),
+            ),
+          },
+        ]),
+      ),
+    },
   };
   mkdirSync(OUT, { recursive: true });
   const file = join(OUT, `configurations${QUICK ? '-quick' : ''}.json`);
@@ -375,9 +348,13 @@ async function main() {
     const s = groups.get(`all|${x}-${y}`)!.summary();
     console.log(
       `${`${x}−${y}`.padEnd(6)} SNR useful: mean ${f(s.snrDbUseful?.mean)} median ${f(s.snrDbUseful?.median)} rms ${f(s.snrDbUseful?.rms)} p05 ${f(s.snrDbUseful?.p05)} p95 ${f(s.snrDbUseful?.p95)}; ` +
-        `levels up ${s.levelsUseful.upPc} % down ${s.levelsUseful.downPc} % (≥2: ${s.levelsUseful.upTwoOrMorePc}/${s.levelsUseful.downTwoOrMorePc}); useful ${s.usefulCells}/${s.cells}`,
+        `levels up ${s.levelsUseful.upPc} % down ${s.levelsUseful.downPc} % changed ${s.levelsUseful.changedPc} % (≥2: ${s.levelsUseful.upTwoOrMorePc}/${s.levelsUseful.downTwoOrMorePc}); useful ${s.usefulCells}/${s.cells}`,
     );
   }
+  const dc = summary.decomposition.groups.all as Record<string, { mean: number }> & { n: number };
+  console.log(
+    `decomposition (means over ${dc.n} cells where any configuration is at least fair): C−A ${dc['C-A'].mean} = C−D ${dc['C-D'].mean} + D−Bt ${dc['D-Bt'].mean} + Bt−A ${dc['Bt-A'].mean}`,
+  );
   console.log(`wrote ${file}`);
 }
 

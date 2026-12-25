@@ -43,7 +43,7 @@ d = json.loads((OUT / "observations.json").read_text())
 per = {(p["rx"], p["tx"]): p for p in d["perTx"]}
 TXS = [11, 8, 12, 5]
 HOURS = [0, 1, 2, 3]
-SERIES = [("B", "B: schedule's antenna", SCHEDULE, "-"), ("C", "C: WRMI's assignment (FTBR 14 dB)", WRMI, "-"), ("516-ftbr20", "FTBR 20 dB", VARIANT[0], "--"), ("516-ftbr25", "FTBR 25 dB", VARIANT[1], "--")]
+SERIES = [("B", "B: schedule's antenna", SCHEDULE, "-"), ("C", "C: WRMI's assignment (FTBR 20 dB)", WRMI, "-"), ("ftbr14", "FTBR 14 dB", VARIANT[0], "--"), ("ftbr25", "FTBR 25 dB", VARIANT[1], "--")]
 
 fig, axes = plt.subplots(2, len(TXS), figsize=(7.2, 4.0), sharex=True, constrained_layout=True)
 rng = np.random.default_rng(1)

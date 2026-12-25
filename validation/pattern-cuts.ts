@@ -23,12 +23,12 @@ const DEFAULT = { ...ANTENNA_MODEL_CHOICES };
 const LP = ['TCI 515-3', 'TCI 516-6', 'TCI 527-6'];
 const RH = ['WYFR rhombic type 1', 'WYFR rhombic type 2'];
 const VARIANTS: { id: string; label: string; choices: Partial<typeof ANTENNA_MODEL_CHOICES>; models: string[] }[] = [
+  { id: 'ftbr14', label: 'FTBR 14 dB', choices: { minimumSheetFtbr: 14 }, models: ['TCI 515-3', 'TCI 516-6'] },
+  { id: 'ftbr25', label: 'FTBR 25 dB', choices: { minimumSheetFtbr: 25 }, models: ['TCI 515-3', 'TCI 516-6'] },
   { id: 'elev-ground', label: 'ground elevation form', choices: { elevation: 'ground' }, models: [...LP, ...RH] },
-  { id: '516-ftbr25', label: 'FTBR 25 dB', choices: { tci516Ftbr: 25 }, models: ['TCI 516-6'] },
   { id: 'back-floor', label: 'back radiation as a floor', choices: { back: 'floor' }, models: LP },
   { id: '611-narrow', label: 'narrow-screen FTBR', choices: { tci611Ftbr: 'narrow-screen' }, models: ['TCI 611 HR 2/4/1'] },
   { id: 'rh-main-lobe', label: 'main lobe only', choices: { rhombic: 'main-lobe' }, models: RH },
-  { id: '516-ftbr20', label: 'FTBR 20 dB', choices: { tci516Ftbr: 20 }, models: ['TCI 516-6'] },
   { id: '516-datasheet', label: 'TCI data sheet (21°)', choices: { tci516: 'datasheet' }, models: ['TCI 516-6'] },
   { id: '516-warped', label: 'data-sheet pattern at 14°', choices: { tci516: 'warped' }, models: ['TCI 516-6'] },
   { id: 'rh-page-figures', label: "WRMI page's figures", choices: { rhombic: 'page-figures' }, models: RH },

@@ -78,14 +78,14 @@ const CONFIGS: Config[] = [
   { id: 'C', label: "WRMI's assignments, default model choices", operator: true },
   {
     id: 'C0',
-    label: 'checkpoint model (ground elevation form, back floor, stated gains, 611 narrow-screen)',
+    label: 'checkpoint model (ground elevation form, back floor, stated gains, 611 narrow-screen, 515/516 front-to-back 14 dB)',
     operator: true,
-    choices: { elevation: 'ground', back: 'floor', gain: 'stated', tci611Ftbr: 'narrow-screen' },
+    choices: { elevation: 'ground', back: 'floor', gain: 'stated', tci611Ftbr: 'narrow-screen', minimumSheetFtbr: 14 },
     models: [...LOG_PERIODICS, ...RHOMBICS, 'TCI 611 HR 2/4/1'],
   },
   { id: 'elev-ground', label: 'ground elevation form (every lobe of one equivalent height)', operator: true, choices: { elevation: 'ground' }, models: [...LOG_PERIODICS, ...RHOMBICS] },
-  { id: '516-ftbr20', label: '516-6 front-to-back ratio 20 dB', operator: true, choices: { tci516Ftbr: 20 }, models: ['TCI 516-6'] },
-  { id: '516-ftbr25', label: '516-6 front-to-back ratio 25 dB', operator: true, choices: { tci516Ftbr: 25 }, models: ['TCI 516-6'] },
+  { id: 'ftbr14', label: "515-3 and 516-6 front-to-back ratio 14 dB (the data sheet's minimum)", operator: true, choices: { minimumSheetFtbr: 14 }, models: ['TCI 516-6', 'TCI 515-3'] },
+  { id: 'ftbr25', label: '515-3 and 516-6 front-to-back ratio 25 dB', operator: true, choices: { minimumSheetFtbr: 25 }, models: ['TCI 516-6', 'TCI 515-3'] },
   { id: '516-datasheet', label: "516-6 with TCI's 516 data-sheet elevation figures (21°, 10–33°)", operator: true, choices: { tci516: 'datasheet' }, models: ['TCI 516-6'] },
   { id: '516-warped', label: "516-6 with the data-sheet elevation pattern moved to WRMI's 14°", operator: true, choices: { tci516: 'warped' }, models: ['TCI 516-6'] },
   { id: 'back-floor', label: 'log periodics: back radiation as a floor in every direction', operator: true, choices: { back: 'floor' }, models: LOG_PERIODICS },
@@ -209,6 +209,10 @@ interface Stats {
   /** Share of the weight (area × hours) inside the mask. */
   weight: number;
   signedMean: number;
+  /** Weighted signed quantiles: 5th percentile, median, 95th percentile. */
+  p05: number;
+  median: number;
+  p95: number;
   mae: number;
   rms: number;
   medianAbs: number;
@@ -244,11 +248,23 @@ function stats(dAll: number[], wAll: number[]): Stats | null {
     }
     return Math.abs(d[idx[idx.length - 1]]);
   };
+  const signed = [...d.keys()].sort((i, j) => d[i] - d[j]);
+  const qs = (p: number) => {
+    let c = 0;
+    for (const i of signed) {
+      c += w[i];
+      if (c >= p * sw) return d[i];
+    }
+    return d[signed[signed.length - 1]];
+  };
   const r = (x: number, k = 3) => Math.round(x * 10 ** k) / 10 ** k;
   return {
     n,
     weight: r(sw, 1),
     signedMean: r(s / sw),
+    p05: r(qs(0.05)),
+    median: r(qs(0.5)),
+    p95: r(qs(0.95)),
     mae: r(sa / sw),
     rms: r(Math.sqrt(s2 / sw)),
     medianAbs: r(q(0.5)),
@@ -430,11 +446,12 @@ async function main() {
   );
 
   const get = (config: string, tx: number, day: DayId, hour: number) => results.get(`${config}|${tx}|${day}|${hour}`);
-  const compare = (base: string, other: string, sel: { tx: number; day: DayId; hours: number[] }[], weights: Float64Array = cosLat) => {
+  /** `fallback`: the configuration that stands for `other` where it was not computed (a variant on a transmitter it does not concern). */
+  const compare = (base: string, other: string, sel: { tx: number; day: DayId; hours: number[] }[], weights: Float64Array = cosLat, fallback?: string) => {
     const acc = new Accumulator();
     for (const s of sel)
       for (const h of s.hours) {
-        const a = get(base, s.tx, s.day, h), b = get(other, s.tx, s.day, h);
+        const a = get(base, s.tx, s.day, h), b = get(other, s.tx, s.day, h) ?? (fallback ? get(fallback, s.tx, s.day, h) : undefined);
         if (a && b) acc.add(a.grid, b.grid, (i) => weights[i]);
       }
     return acc.result();
@@ -520,6 +537,8 @@ async function main() {
       label: c.label,
       transmitters: these,
       decOnAir: compare('C', c.id, these.map((tx) => ({ tx, day: 'dec' as const, hours: onAirHours(tx, 'dec') }))),
+      // All 13 transmitters: the others are unchanged (their difference is zero, inside the mask).
+      decOnAirFleet: compare('C', c.id, everyTx('dec', 'on'), cosLat, 'C'),
       perTx: these.map((tx) => ({
         transmitter: tx,
         decOnAir: compare('C', c.id, [{ tx, day: 'dec', hours: onAirHours(tx, 'dec') }]),
@@ -581,9 +600,9 @@ type Result = ReturnType<Accumulator['result']>;
 function printSummary(out: {
   overall: Record<string, Result>;
   perTx: { transmitter: number; khz: number; antennaB: string; antennaC: string; onAirHoursDec: number; decOnAir: Result; generic?: { entries: number; antennaBg: string; onAir: { dec: number[] }; decOnAir: Result } }[];
-  variants: { id: string; decOnAir: Result }[];
+  variants: { id: string; decOnAir: Result; decOnAirFleet: Result }[];
 }) {
-  const f = (s: Stats | null) => (s ? `mean ${s.signedMean.toFixed(1)}, MAE ${s.mae.toFixed(1)}, RMS ${s.rms.toFixed(1)}, med ${s.medianAbs.toFixed(1)}, P90 ${s.p90Abs.toFixed(1)}, P95 ${s.p95Abs.toFixed(1)}, max ${s.maxAbs.toFixed(1)}` : '—');
+  const f = (s: Stats | null) => (s ? `mean ${s.signedMean.toFixed(1)}, median ${s.median.toFixed(1)} (${s.p05.toFixed(1)}, ${s.p95.toFixed(1)}), MAE ${s.mae.toFixed(1)}, RMS ${s.rms.toFixed(1)}, med ${s.medianAbs.toFixed(1)}, P90 ${s.p90Abs.toFixed(1)}, P95 ${s.p95Abs.toFixed(1)}, max ${s.maxAbs.toFixed(1)}` : '—');
   console.log('\nB → C, all transmitters, useful mask:');
   for (const [k, v] of Object.entries(out.overall)) {
     console.log(`  ${k}: SNR ${f(v.snrDb.useful)}`);
@@ -604,6 +623,8 @@ function printSummary(out: {
   for (const v of out.variants) {
     console.log(`  ${v.id}: SNR ${f(v.decOnAir.snrDb.useful)}`);
     console.log(`  ${' '.repeat(v.id.length)}  rel pp ${f(v.decOnAir.reliabilityPp.useful)}; levels up ${v.decOnAir.levelChanges.upPc} % down ${v.decOnAir.levelChanges.downPc} %`);
+    const w = v.decOnAirFleet;
+    console.log(`  ${' '.repeat(v.id.length)}  all 13: SNR ${f(w.snrDb.useful)}; levels up ${w.levelChanges.upPc} % down ${w.levelChanges.downPc} %`);
   }
 }
 

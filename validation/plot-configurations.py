@@ -1,7 +1,8 @@
-"""Figures of validation 8.2 (validation/configurations.ts): for each transmitter, the median
-SNR difference between Onda Corta now (C) and standard VOACAP (A), split into its three terms
-(antenna code Bt − A, information D − Bt, engine and tabulation C − D); and, for two circuits,
-the median SNR hour by hour under A, B, C and D.
+"""Figures of validation 8.2 (validation/configurations.ts): for each transmitter, the mean SNR
+difference between Onda Corta now (C) and standard VOACAP (A), split exactly into its three terms
+(antenna code Bt − A, information D − Bt, engine and tabulation C − D), all over one common set of
+cells (any configuration at least "fair"), so that the means add; and, for two circuits, the
+median SNR hour by hour under A, B, C and D.
 
     python validation/plot-configurations.py   → validation/out/figures/config-*.png
 
@@ -47,23 +48,25 @@ txs = summary["transmitters"]
 FLOOR = -40
 
 
-def useful(x, y):
-    return max(x, y) >= 9
+def common(c):
+    """The common mask: any of the five configurations at least "fair" (9 dB in 5 kHz)."""
+    return max(c[k]["snr"] for k in ("A", "B", "C", "D", "Bt")) >= 9
 
 
 def decomposition():
-    """Median and 5–95 % of each term over useful cells, per transmitter."""
+    """Mean and 5–95 % of each term over the common mask, per transmitter: the means add exactly."""
     terms = [("Bt", "A", "antenna code (Bt − A)", VOACAP), ("D", "Bt", "information (D − Bt)", WRMI), ("C", "D", "engine and tabulation (C − D)", "#a8a8a8")]
     fig, ax = plt.subplots(figsize=(7.2, 4.2), constrained_layout=True)
     rows = []
     for t in txs:
-        sel = [c for c in cells if c["tx"] == t["tx"]]
+        sel = [c for c in cells if c["tx"] == t["tx"] and common(c)]
         stats = []
         for x, y, _, _ in terms:
-            d = np.array([c[x]["snr"] - c[y]["snr"] for c in sel if useful(c[x]["snr"], c[y]["snr"])])
-            stats.append((np.median(d), np.percentile(d, 5), np.percentile(d, 95)))
-        tot = np.array([c["C"]["snr"] - c["A"]["snr"] for c in sel if useful(c["C"]["snr"], c["A"]["snr"])])
-        rows.append((t, stats, (np.median(tot), np.percentile(tot, 5), np.percentile(tot, 95))))
+            d = np.array([c[x]["snr"] - c[y]["snr"] for c in sel])
+            stats.append((np.mean(d), np.percentile(d, 5), np.percentile(d, 95)))
+        tot = np.array([c["C"]["snr"] - c["A"]["snr"] for c in sel])
+        rows.append((t, stats, (np.mean(tot), np.percentile(tot, 5), np.percentile(tot, 95))))
+        assert abs(sum(s[0] for s in stats) - np.mean(tot)) < 1e-9
     n = len(rows)
     for i, (t, stats, tot) in enumerate(rows):
         y0 = n - 1 - i
@@ -77,7 +80,7 @@ def decomposition():
     ax.axvline(0, color=MUTED, lw=0.8)
     ax.set_yticks(range(n))
     ax.set_yticklabels([f"TX {t['tx']}, {t['khz']} kHz\n{t['designationB'].split('/')[0]} → {t['operatorModel'].replace('WYFR rhombic', 'rhombic')}" for t, _, _ in rows][::-1], fontsize=6.5)
-    ax.set_xlabel("Median SNR difference over useful cells (dB in 5 kHz); bars: 5th–95th percentile")
+    ax.set_xlabel("Mean SNR difference (dB in 5 kHz) over cells where any configuration reaches fair; bars: 5th–95th percentile")
     ax.set_xlim(-16, 16)
     ax.grid(axis="y", visible=False)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, fontsize=7)
