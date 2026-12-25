@@ -205,7 +205,7 @@ export const TRANSMITTER_FACTS: readonly TransmitterFact[] = [
     khz: [7400],
     possiblyInactive: {
       es: 'El registro de licencias de radio de Finlandia (Traficom) no tiene una licencia de onda corta para esta emisora.',
-      en: 'Finland’s register of radio licences (Traficom) has no shortwave licence for this station.',
+      en: 'Finland’s register of radio licenses (Traficom) has no shortwave license for this station.',
     },
     power: { kw: 0.015, sigmaDb: 6, basis: 'estimated' },
   },

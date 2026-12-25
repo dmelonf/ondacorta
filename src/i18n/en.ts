@@ -240,16 +240,16 @@ export const en: Strings = {
     hops: (n: number) => (n === 1 ? '1 hop' : `${n} hops`),
     scheduleNote: (place: string) => `Next 24 hours, local time in ${place}.`,
     scheduleTomorrow: 'tomorrow',
-    scheduleNone: 'No more broadcasts of this programme in the next 24 hours.',
+    scheduleNone: 'No more broadcasts of this program in the next 24 hours.',
     languagesOn: (khz: string) => `Languages on ${khz} kHz`,
     languagesNote: (place: string) =>
       `Broadcast languages on this frequency over the next 24 hours. All times are local to ${place}.`,
     fromSite: (site: string) => `from ${site}`,
-    alternatives: 'Frequencies of this programme',
+    alternatives: 'Frequencies of this program',
     best: 'best reception',
     standby: 'Alternative frequencies',
     standbyNote:
-      'If you can’t hear the programme on its usual frequencies, try these alternatives. The estimated reception assumes they are on air.',
+      'If you can’t hear the program on its usual frequencies, try these alternatives. The estimated reception assumes they are on air.',
     transmitter: 'Transmitter',
     transmitterIn: 'Transmits from',
     differentCountry: (station: string, country: string) =>
@@ -264,7 +264,7 @@ export const en: Strings = {
     mode: 'Reception mode',
     forecast: 'Forecast for the next 24 hours',
     forecastHint:
-      'Taller bars indicate better predicted reception. Dark grey bars show the predicted reception if the station were broadcasting at that time.',
+      'Taller bars indicate better predicted reception. Dark gray bars show the predicted reception if the station were broadcasting at that time.',
     forecastOn: 'On air',
     forecastWeak: 'On air, weak or unlikely signal',
     forecastOff: 'Off air',
@@ -303,7 +303,7 @@ export const en: Strings = {
     azimuth: 'Bearing from the transmitter',
     antenna: 'Transmitter antenna (assumed)',
     antennaDirectional: (gain: string, azimuths: readonly string[], basis: string, towardYou: string) =>
-      `Directional, ${gain} dBi, bearing ${azimuths.join('° or ')}° (${basis}); gain towards you ${towardYou} dBi`,
+      `Directional, ${gain} dBi, bearing ${azimuths.join('° or ')}° (${basis}); gain toward you ${towardYou} dBi`,
     azimuthDisputed: 'the sources disagree',
     azimuthFromSource: 'from the source',
     azimuthFromTarget: 'inferred from the target area',
@@ -320,10 +320,10 @@ export const en: Strings = {
       'The station is listed on many frequencies. It is not confirmed that it uses this frequency at the time shown.',
     statusReported: (why: string) => `${why} It may not be on air.`,
     statusConflict: (others: string) =>
-      `The same transmitter, frequency and time are also listed for ${others}. A transmitter carries only one programme at a time, so only one of them can be on air.`,
+      `The same transmitter, frequency and time are also listed for ${others}. A transmitter carries only one program at a time, so only one of them can be on air.`,
     statusNoLocation: 'The transmitter’s location is unknown, so we can’t estimate reception.',
     statusStandby:
-      'Alternative frequency: listed for this programme, but normally not used. The estimated reception is what it would be if it were on air.',
+      'Alternative frequency: listed for this program, but normally not used. The estimated reception is what it would be if it were on air.',
     sideband: (mode: 'USB' | 'LSB') =>
       `Transmits in ${mode === 'USB' ? 'upper' : 'lower'} sideband (${mode}): set your radio to SSB and choose ${mode}; in AM it sounds distorted.`,
     noEstimateLocation: 'Without the transmitter’s location, the signal’s path can’t be calculated.',
@@ -353,8 +353,8 @@ export const en: Strings = {
       'Schedules may change without notice. If you hear something different from what is listed here, trust what you hear.',
     privacy:
       'Privacy: no accounts, tracking cookies or analytics. Your preferences are stored only on this device.',
-    notices: 'Full licences and notices',
-    codeLicense: 'Code licence (MIT)',
+    notices: 'Full licenses and notices',
+    codeLicense: 'Code license (MIT)',
   },
 
   advanced: {
@@ -365,7 +365,7 @@ export const en: Strings = {
     noiseLabel: 'Electrical noise where you are',
     noise: { quiet: 'Countryside, very quiet', rural: 'Rural', residential: 'Residential area', city: 'City' },
     noiseHint:
-      'Electrical noise (chargers, LED lights, motors) drowns out weak signals. In a typical neighbourhood, choose “Residential area”.',
+      'Electrical noise (chargers, LED lights, motors) drowns out weak signals. In a typical neighborhood, choose “Residential area”.',
     includeUnlikely: 'Include stations unlikely to be heard',
     includeUncertain: 'Also show uncertain stations',
     includeUncertainHint:

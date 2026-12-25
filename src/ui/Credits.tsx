@@ -98,7 +98,7 @@ function CreditsEn() {
         power and bearing of the transmissions from Okeechobee (Florida). Data used with the express permission of WRMI.
       </li>
       <li>
-        <strong>Additional technical data on transmitters:</strong> licences and records of <a href="https://opendata.traficom.fi/" rel="noopener noreferrer">Traficom</a> (Finland, licence{' '}
+        <strong>Additional technical data on transmitters:</strong> licenses and records of <a href="https://opendata.traficom.fi/" rel="noopener noreferrer">Traficom</a> (Finland, license{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>), the <a href="https://www.gov.br/mcom/pt-br/acesso-a-informacao/dados-abertos" rel="noopener noreferrer">Ministério das Comunicações</a> (Brazil), <a href="https://mintic.gov.co/portal/715/articles-77536_plan_am.pdf" rel="noopener noreferrer">MinTIC</a> (Colombia) and the <a href="https://www.ift.org.mx/sites/default/files/conocenos/pleno/sesiones/acuerdoliga/pift140716398completo.pdf" rel="noopener noreferrer">IFT</a> (Mexico); information published by{' '}
         <a href="https://www.jb.com.br/ciencia-e-tecnologia/2024/03/1049075-parque-de-transmissoes-criado-ha-50-anos-democratiza-a-comunicacao.html" rel="noopener noreferrer">EBC</a>, <a href="https://hcjb.org/wp-content/uploads/2025/07/Rendicion-de-cuentas-2024-Version-Narrativa.pdf" rel="noopener noreferrer">HCJB</a>, <a href="https://www.dxing.info/profiles/Voz_Missionaria.pdf" rel="noopener noreferrer">Rádio Voz Missionária</a>, <a href="https://www.hagcm.org/_files/ugd/22d1db_7c995d70d0a744c4816791791016444a.pdf" rel="noopener noreferrer">Bible Voice Broadcasting</a>, <a href="https://realmix.fi/" rel="noopener noreferrer">RealMix</a> and{' '}
         <a href="https://rbsk6120.radio.am/" rel="noopener noreferrer">Radio Blacksmith Knoll</a>. Additional sources: <a href="https://en.wikipedia.org/" rel="noopener noreferrer">Wikipedia</a>, <a href="https://www.radioworld.com/?p=44820" rel="noopener noreferrer">Radio World</a>, <a href="https://swling.com/blog/" rel="noopener noreferrer">SWLing Post</a>,{' '}
@@ -121,7 +121,7 @@ function CreditsEn() {
         <a href="https://its.ntia.gov/software/high-frequency/voacap-propagation-model/" rel="noopener noreferrer">NTIA/ITS</a>, USA),
         based on the{' '}
         <a href="https://github.com/VE3NEA/DVOACAP" rel="noopener noreferrer">DVOACAP</a> version by Alex Shovkoplyas (VE3NEA), ported to
-        TypeScript. DVOACAP code under the MIT licence.
+        TypeScript. DVOACAP code under the MIT license.
       </li>
       <li>
         <strong>Ionospheric and radio noise maps:</strong> CCIR and NTIA/ITS coefficients included in the VOACAP
@@ -132,7 +132,7 @@ function CreditsEn() {
         Recommendation ITU-R BS.705-2, <a href="https://www.itu.int/rec/R-REC-BS.705/en" rel="noopener noreferrer">itu.int</a>.
       </li>
       <li>
-        <strong>Location search data: GeoNames</strong>, <a href="https://www.geonames.org/" rel="noopener noreferrer">geonames.org</a>, licence{' '}
+        <strong>Location search data: GeoNames</strong>, <a href="https://www.geonames.org/" rel="noopener noreferrer">geonames.org</a>, license{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>.
       </li>
       <li>
