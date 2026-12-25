@@ -76,6 +76,7 @@ export default function CoverageSheet({
   onClose: () => void;
   data: ScheduleData;
   entryId: number;
+  /** The time the map opens at. Read once: the app's minute tick must not reload an open map. */
   timeMs: number;
   location: ReceiverLocation;
   noise: NoiseEnvironment;
@@ -83,11 +84,15 @@ export default function CoverageSheet({
   const entry = data.entries[entryId];
   const station = data.stations[entry.stationId];
   const site = entry.siteId >= 0 ? data.sites[entry.siteId] : null;
+  // The day and hour of the map are those at which the sheet was opened. timeMs changes with the
+  // app's minute tick; following it would reload the setup, reset the region and leave the map
+  // "loading" when nothing else changes.
+  const [openedAtMs] = useState(timeMs);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'loading' });
   const [region, setRegion] = useState<RegionId>('world');
   const [quantity, setQuantity] = useState<Quantity>('snr');
-  const [hour, setHour] = useState(() => new Date(timeMs).getUTCHours());
+  const [hour, setHour] = useState(() => new Date(openedAtMs).getUTCHours());
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<CoverageGridResult | null>(null);
   const [landD, setLandD] = useState('');
@@ -101,7 +106,7 @@ export default function CoverageSheet({
     let alive = true;
     void loadLand().then((d) => alive && setLandD(d));
     setStatus({ kind: 'loading' });
-    requestCoverageSetup(entryId, timeMs)
+    requestCoverageSetup(entryId, openedAtMs)
       .then((r) => {
         if (!alive) return;
         if (!r.setup) return setStatus({ kind: 'none' });
@@ -112,7 +117,7 @@ export default function CoverageSheet({
     return () => {
       alive = false;
     };
-  }, [entryId, timeMs]);
+  }, [entryId, openedAtMs]);
 
   const grid = useMemo(() => gridSpec(region), [region]);
   const hourInfo = setup?.hours[hour] ?? null;
@@ -264,7 +269,7 @@ export default function CoverageSheet({
     : '';
   const powerText = a ? C.power(formatInt(a.power.kw), a.power.assumed) : '';
   const siteText = site ? `${site.name}, ${countryName(site.country)}` : '';
-  const hourStart = setup ? setup.dayStartMs + hour * HOUR : timeMs;
+  const hourStart = setup ? setup.dayStartMs + hour * HOUR : openedAtMs;
   const utc = (ms: number) => formatTime(ms, 'UTC');
   const whenText = C.when(formatDate(hourStart, 'UTC'), utc(hourStart), utc(hourStart + HOUR), utc(hourStart + HOUR / 2));
   const captionText = C.caption(ui.advanced.noise[noise], formatInt(grid.stepDeg));
