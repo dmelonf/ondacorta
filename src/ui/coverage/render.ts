@@ -21,8 +21,8 @@ const COLOURS = {
   sea: '#191c20',
   land: '#32353a',
   // Coastlines: a light line on a dark casing, visible on the dark sea and on the lightest bands.
-  coast: 'rgba(236, 237, 242, 0.95)',
-  coastCasing: 'rgba(17, 19, 24, 0.8)',
+  coast: 'rgba(226, 226, 233, 0.85)',
+  coastCasing: 'rgba(17, 19, 24, 0.4)',
   graticule: 'rgba(142, 144, 153, 0.22)',
   transmitter: '#ffb951',
   receiver: '#e2e2e9',
@@ -229,10 +229,10 @@ export function drawMap(ctx: CanvasRenderingContext2D, ox: number, oy: number, p
     const px = 1 / Math.sqrt(p.sx * p.sy); // one CSS pixel in map units
     ctx.lineJoin = 'round';
     ctx.strokeStyle = COLOURS.coastCasing;
-    ctx.lineWidth = 2.4 * px;
+    ctx.lineWidth = 1.8 * px;
     land((path) => ctx.stroke(path));
     ctx.strokeStyle = COLOURS.coast;
-    ctx.lineWidth = 0.9 * px;
+    ctx.lineWidth = 0.8 * px;
     land((path) => ctx.stroke(path));
   }
 

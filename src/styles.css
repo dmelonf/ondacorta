@@ -220,6 +220,7 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 .station-name { font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
 .quality { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .quality-label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--md-on-surface-variant); white-space: nowrap; }
+.quality-main { display: inline-flex; align-items: center; gap: 6px; }
 .quality .probability { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--probability); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .freq-row { display: flex; align-items: baseline; margin: 2px 0 0 56px; }

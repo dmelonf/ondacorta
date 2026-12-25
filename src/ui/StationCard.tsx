@@ -73,10 +73,14 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
             <span className="station-name">{name}</span>
           </div>
           <div className="quality" title={ui.estimatedReception}>
-            <SignalBars quality={quality} />
-            <span className="quality-label">
-              <span className="visually-hidden">{ui.estimatedReception}: </span>
-              {qualityText(quality)}
+            {/* Bars and label on one line, the probability under it: two lines that fit beside the
+                station's name, centred on it. */}
+            <span className="quality-main">
+              <SignalBars quality={quality} />
+              <span className="quality-label">
+                <span className="visually-hidden">{ui.estimatedReception}: </span>
+                {qualityText(quality)}
+              </span>
             </span>
             {percent !== null && (
               <span className="probability" title={ui.details.reliabilityValue(percent, ui.quality.fair, String(QUALITY_THRESHOLDS_DB.fair))}>
