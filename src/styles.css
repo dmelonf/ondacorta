@@ -279,10 +279,11 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
   display: flex; flex-direction: column; align-items: flex-start; font-size: 12px;
 }
 .reception-quality { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.reception-quality .quality-label { font-size: 13px; line-height: 16px; }
 /* "99 % probabilidad" on one line, the number a little larger. */
 .reception-probability { display: flex; align-items: baseline; gap: 4px; color: var(--probability); white-space: nowrap; }
-.reception-percent { font-size: 14px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.reception-caption { font-size: 12px; line-height: 16px; opacity: 0.85; }
+.reception-percent { font-size: 15px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.reception-caption { font-size: 13px; line-height: 16px; opacity: 0.85; }
 /* A broadcast in the search: the bars beside two lines, the quality and "Probabilidad …". */
 .reception.reception-lines { flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
 /* Wider screens: the rows have room to spare, so the reception sits in a column of its own
@@ -299,8 +300,8 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
   .reception-row > .more-link { align-self: center; }
   .reception-row .reception { align-self: center; justify-self: start; margin-top: 0; font-size: 13px; }
   .reception-row .reception-quality { margin-bottom: 4px; }
-  .reception-row .reception-quality .quality-label { font-size: 13px; line-height: 16px; }
-  .reception-row .reception-percent { font-size: 16px; line-height: 20px; }
+  .reception-row .reception-quality .quality-label { font-size: 14px; line-height: 18px; }
+  .reception-row .reception-percent { font-size: 18px; line-height: 22px; }
 }
 .more-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-left: 56px; min-height: 40px; }
 .alt-hint { color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; min-width: 0; white-space: nowrap; }
