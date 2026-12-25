@@ -554,7 +554,9 @@ aperiodic curtain (672 with m = 2, 18 with m = 1).
   renormalisation, 0.3 dB, at a level boundary). One of the 9 is a one-dipole curtain (All India
   Radio, 11865 kHz, Heidelberg, 12 UTC: Débil → Regular).
 
-**WRMI's antennas: investigated, not used.** WRMI's technical page describes its 23 antennas:
+**WRMI's antennas from its technical page: investigated, not used.** (WRMI has since supplied
+which antenna each transmitter uses: "Operator antennas", below.) WRMI's technical page
+describes its 23 antennas:
 nine TCI 516-6 log periodics (stated 14.5 dBi, take-off 14°, half-power width 68°), two TCI
 527-6-100 and one TCI 515-3 log periodics, a TCI 611 curtain (2/4/1, 11.65–21.9 MHz) and five
 double rhomboids in two types, with their orientations and, for the double rhomboids, their
@@ -605,6 +607,198 @@ and compared with the patterns the model uses for WRMI's transmissions by
   terms for a bent dipole (in φ). Taken as written, it puts the maximum at 72° elevation and
   does not reproduce BS.705-2's own Fig. 87. A bent dipole, its bisector at azimuth 0, does:
   maximum at 0° and 180° azimuth and 51° elevation, 5.1 dBi against 5.3 dBi.
+
+### Operator antennas
+
+*On in the app (`TX_MODEL_PIECES.operatorAntennas`) since the model choices below were settled
+(December 2026); the validation is in docs/VALIDATION.md.*
+
+**Assignments.** WRMI supplied, and its engineers verified (December 2026), the antenna and
+azimuth each of its 13 transmitters at Okeechobee uses in season B26
+(`src/data/operator-antennas.ts`; the correspondence itself is not published). All run at
+100 kW nominal.
+
+| TX | kHz | Azimuth | Antenna |
+|---|---|---|---|
+| 2 | 7730 | 44° | WYFR rhombic (double rhomboid), type 1 |
+| 3 | 5800 | 160° | TCI 527 log periodic |
+| 4 | 5050 | 160° | TCI 527 log periodic |
+| 5 | 7570 | 285° | TCI 516 log periodic |
+| 6 | 9395 | 355° | TCI 516 log periodic |
+| 7 | 17790 | 142° | WYFR rhombic, type 2 (142° supersedes the 160° first reported) |
+| 8 | 5950 | 355° | TCI 516 log periodic |
+| 9 | 15770 | 44° | TCI 611 curtain, 2 × 4 |
+| 10 | 9955 | 160° | TCI 527 log periodic |
+| 11 | 9455 | 315° | TCI 516 log periodic |
+| 12 | 5850 | 315° | TCI 516 log periodic |
+| 13 | 7780 | 222° | TCI 516 log periodic |
+| 14 | 5010 | 181° | TCI 515 log periodic |
+
+The assignment goes with the physical transmission, not with the station: every scheduled entry
+at the site (within 2 km, `WRMI_SITE_KM`) on an assigned frequency, whatever programme it
+carries, takes the assigned antenna and azimuth in place of the schedule's (HFCC's designation,
+or the generic antenna for the 12 of the 87 B26 entries that HFCC does not document). The
+schedule logic (which entries are on air) is unchanged. In other seasons the schedule's antennas
+apply again.
+
+**Sources, in order of precedence.** For each figure: what WRMI states for its installation (its
+technical page; for the rhombics, its engineers), then the manufacturer's data sheet for what
+WRMI does not state (half-power elevations, front-to-back ratio, the change with frequency), then
+an assumption of ours. Each model records the source of every figure (`sources`, `notes` in
+`src/propagation/antenna-models.ts`). TCI's data sheets are used only for scalar specifications,
+with attribution; no plotted pattern is digitised or reproduced, and the sheets themselves are
+not redistributed.
+
+**Log periodics (TCI 515-3, 516-6, 527-6)** (`src/propagation/spec-pattern.ts`). They have no ITU
+designation with dimensions, so BS.705-2 cannot compute them. The model starts from a horizontal
+half-wave dipole at an equivalent height over BS.705-2's average ground (Fresnel coefficients, as
+in `antenna-pattern.ts`), times an end-fire factor along the boom. Three parameters are fixed by
+three figures, solved exactly at the take-off angle: the height by the take-off angle, the
+end-fire exponent q by the azimuth half-power beamwidth, and the back fraction b by the
+front-to-back ratio.
+
+*Elevation: single-lobed.* Below the take-off angle the ground reflection alone sets the pattern,
+and the equivalent height reproduces TCI's lower half-power elevations to within 1.5° for the 516
+and 527 at the data sheet's take-off angles (and 20.7° against 20° for the 515). Above it, a
+single equivalent height also has further lobes of nearly the same strength: for the 516-6 at
+14°, a null near 29° and a second lobe near 47° only 2 dB down (12.5 dBi for TX 12 at
+5850 kHz). These are the image of one point source, not of the antenna. TCI's 515/516 data sheet
+states "negligible side and back lobes" and side lobes below −13 dB, and its plotted 516
+elevation patterns (to 40°) are single-lobed. So the pattern is the product of an elevation
+profile and an azimuth factor:
+
+- **Elevation profile E(θ).** Below the take-off angle θ0 it is the ground factor, relative to its
+  maximum. Above θ0 it is a Gaussian, exp(−ln 2 · ((θ − θ0)/(θu − θ0))²), with the upper half-power
+  elevation θu the data sheet gives. Where the take-off angle comes from WRMI (516-6: 14°), it is
+  the data sheet's upper half-width (33° − 21° = 12°) above it, so θu = 26°.
+- **Azimuth factor.** At each elevation, the end-fire factor times the dipole's free-space
+  pattern, relative to the boresight at that elevation.
+
+The full ground form (every lobe) is kept as a sensitivity case (`ANTENNA_MODEL_CHOICES.elevation
+= 'ground'`).
+
+*Back radiation: a back lobe.* The end-fire factor is
+`T = (1 − b)·((1 + cos ψ)/2)^q + b·((1 − cos ψ)/2)^q` (ψ the angle from the boom). This is a back
+lobe mirroring the front one, at the front-to-back ratio, because the data sheets state the back
+radiation (front-to-back ratio) apart from the side lobes. The earlier form, `+ b`, puts the
+back level in every direction off the beam, sides and high angles included. It is kept as a
+sensitivity case (`back = 'floor'`). It lowers the 527's directivity by about 1 dB and the 516's
+by 0.03 dB.
+
+*Frequency.* The 527-6 figures are TCI's table (16.5–18.2 dBi, 20°–12° from 5.95 to 30 MHz),
+interpolated in log f. Below its lowest frequency, 5.95 MHz, where WRMI uses it (TX 3, 5800 kHz;
+TX 4, 5050 kHz), the 5.95 MHz figures are held and flagged as an extrapolation.
+
+**The 516-6 take-off angle.** WRMI states 14°. TCI's data sheet covers the 516-2, -3 and -3A,
+not the -6, and gives 21° with half-power elevations of 10° and 33°. A lower take-off angle does
+not by itself imply a narrower elevation beam or a higher directivity. So the variants are kept
+(`ANTENNA_MODEL_CHOICES.tci516`; figures at 5850 kHz, the gain as the next paragraph limits it):
+
+| Variant | Take-off | Half-power elevations | Directivity | Gain used | Basis |
+|---|---|---|---|---|---|
+| `operator` (default) | 14° | 6.8°–26.1° | 14.50 dBi | 14.5 dBi | WRMI's angle; the ground below it, TCI's upper half-width above |
+| `datasheet` | 21° | 10.2°–33.1° | 13.93 dBi | 13.9 dBi | TCI's 516 figures |
+| `warped` | 14° | 3.1°–26.1° | 13.89 dBi | 13.9 dBi | TCI's pattern moved to WRMI's angle |
+| ground form (sensitivity) | 14° | 6.8°–21.6° | 12.96 dBi | 13.0 dBi | every lobe of one equivalent height |
+
+The lower half-power elevation of the `warped` variant, 3°, is below what the ground reflection
+allows a horizontal radiator with its maximum at 14° (about 7°). It is kept as a bound.
+
+**The 516-6 front-to-back ratio.** TCI gives "14 dB minimum", used as the value by default
+(`tci516Ftbr`). 20 and 25 dB are sensitivity cases. Behind the 516s, which point away from
+South America for TX 8 and TX 12 (355° and 315°), the ratio sets the signal there; the effect
+on the predictions is in docs/VALIDATION.md.
+
+**Gain: no more power out than in.** The stated gains are kept where the modelled shape can
+radiate them, and otherwise lowered to its directivity (`ANTENNA_MODEL_CHOICES.gain =
+'admissible'`). The directivity is integrated over the upper hemisphere above the real ground,
+without the planning floor: it is the gain the shape would have with no loss at all, ground
+absorption included. A stated gain above it implies more power radiated than fed in. With the
+single-lobe shape:
+
+| Antenna | Stated | Directivity of the shape | Used |
+|---|---|---|---|
+| 516-6, WRMI's 14° | 14.5 dBi | 14.49–14.50 dBi | stated (within 0.01 dB) |
+| 527-6 (5.95, 12, 25 MHz) | 16.5, 17.5, 18.2 dBi | 16.6, 17.4, 18.7 dBi | stated, or 0.13 dB lower at 12 MHz |
+| 515-3 | 12.0 dBi | 10.5 dBi | 10.5 dBi |
+| 516 data sheet (21°, 10°–33°) | 14.5 dBi | 13.9 dBi | 13.9 dBi (variant) |
+
+- **The 515.** Its stated 12 dBi exceeds what any beam of its widths can reach. A Gaussian beam
+  of 54° in elevation and 90° in azimuth at 45° elevation, with no back or side radiation at all,
+  has a directivity of about 10.3 dBi.
+- **The 516 at TCI's 21°.** The same holds: such a beam reaches about 14.0 dBi against 14.5.
+- **What it is not.** Neither is a matter of the model's tails.
+- **Earlier result superseded.** With the ground form and the back floor (the checkpoint model),
+  the directivities were 1.2–2.5 dB below the stated gains. The second lobe and the floor caused
+  most of that.
+- **Sensitivity case.** The stated gain kept regardless is `gain = 'stated'`.
+
+**TCI 611 curtain (TX 9).** A 2 × 4 horizontal curtain with an aperiodic screen is a BS.705-2
+type, so its BS.705-2 pattern is used: AHR 2/4/1.0. WRMI gives its range, 11.65–21.9 MHz, not
+its design frequency. The geometric centre, 15.97 MHz, is assumed, with 14.94 and 17.95 MHz as
+sensitivity cases. At 15770 kHz the model gives 19.1 dBi at 7.3° and 47.8° azimuth beamwidth,
+against TCI's 19.7 dBi, 7° and 49° over perfect ground. With two dipoles per row it is a narrow
+screen ("Front-to-back ratio of narrow screens", above). For that class the measured correction
+lowers the front-to-back ratio, from BS.705-2's 19.7 dB to 13.7 dB. It does so by raising the
+radiation behind the screen, which is diffraction round the screen's edges as BS.705-2 describes
+it. TCI states "20 dB typical" for the 611, so BS.705-2's own ratio is used by default
+(`tci611Ftbr = 'bs705'`). The correction is a sensitivity case (`'narrow-screen'`).
+
+**WYFR rhombics (TX 2, type 1; TX 7, type 2).** Main lobe as WRMI's engineers give it: about
+18 dBi at about 10°, azimuth half-power beamwidth about 15°.
+
+*Main lobe.* It is modelled with the same aperture as a travelling-wave radiator (end-fire factor
+along the azimuth, no element factor), single-lobed in elevation as for the log periodics. No
+upper half-power elevation is stated, so the ground's own first lobe is used: 4.9°–15.2°.
+
+*Secondary lobes.* WRMI's engineers describe considerable secondary lobes, without figures.
+Their directions and levels are taken from the nominal geometry on WRMI's technical page: type 1
+`DRH168/36/223/29.6/55`, type 2 `DRH94/52.2/160/37.7/43`. These lobes are very sensitive to the
+geometry ("WRMI's antennas from its technical page", above). So the secondary-lobe pattern is the
+power average over 32 perturbed geometries, each relative to its own maximum. The geometries
+follow a Halton sequence, with legs ±5 %, angles ±1° and height ±5 m (an assumed spread). Lobes
+that move with small errors average out; those that persist remain.
+
+*Composite.* The pattern is the larger of the main lobe and that average, the average taken
+outside the main lobe's basin, both anchored at the gain (`ANTENNA_MODEL_CHOICES.rhombic =
+'composite'`). The spread over the ensemble is a sensitivity, not added as a σ.
+
+*Strongest secondary lobes.* In the checkpoint model they were 17.3–17.6 dBi at 31.5–32° and
+16.7–17.3 dBi at 61–62° elevation along the beam, within 1 dB of the main lobe. They came from
+the main-lobe model, not from the geometry: they were the further lobes of the single equivalent
+height, which the single-lobe form removes. The geometry's own strongest secondary lobes are
+now the strongest in the composite:
+
+- **Type 1 at 7730 kHz:** 11.8 dBi at 32° along the beam (6.2 dB down), then about 8 dB down at
+  23–25° off the beam.
+- **Type 2 at 17790 kHz:** 14.9 dBi at 15.5° elevation 27° off the beam (3.1 dB down), and
+  13–13.5 dBi at 5°–18.5°.
+
+At 17790 kHz the published type 2 geometry has its maximum 27° off the long diagonal, at 5.4°
+elevation, with a null on the diagonal at 10°. That disagrees with the main lobe WRMI's engineers
+give. The geometry's main-lobe basin, the off-axis lobe, is left out, but the lobes beside it
+remain. For TX 7 they are the least certain part of the model.
+
+*Gain.* Both composites can radiate the stated 18 dBi: their directivities are 21.2 dBi
+(type 1, 7730 kHz) and 18.65 dBi (type 2, 17790 kHz), so 18 dBi is kept. That bounds the
+efficiency at 48 % and 86 %. A terminated rhombic dissipates part of its power in the
+termination, which BS.705-2's directivity does not count. For type 2 the bound leaves little
+room for that.
+
+*Variants.*
+- `main-lobe`: no secondary lobes; directivity 24.0 dBi.
+- `page-figures`: the main lobe of WRMI's technical page per type (type 1: 20 dBi, 8°, 10°).
+- `geometry`: the ensemble alone, scaled to the gain.
+- The ground form of the main lobe: its lobes at 31.5° and 61° return, and the type 2 composite's
+  directivity falls to 17.1 dBi.
+
+At 17790 kHz the type 2 geometry, 43 m high, also puts the first ground-reflection lobe near
+5.6°, not at the 10° stated: the nominal height and the stated take-off angle do not agree at
+that frequency. The stated take-off angle is used, and WRMI was not asked further.
+
+**Counted once.** The operator pattern goes into VOACAP like a documented one (the gain at each
+mode's take-off angle). The generic antenna's gain is not added on top, and the power is
+unchanged; a test checks both (`tests/operator-antennas.test.ts`).
 
 ### Solar activity
 
@@ -712,6 +906,11 @@ do not change.
     most curtains; back and side lobes lie below the generic −3 dBi floor; and quadrants and
     single dipoles radiate little at low angles. Increases come from large curtains (HR 8/4,
     up to 22 dBi) near their beam and from tropical arrays on short paths.
+  - **WRMI's antennas** (the last step, `operatorAntennas`; rerun on 25 December 2026 with the
+    same date and hours, 1,786 listings): 32 listings change, all on WRMI frequencies, 30 by
+    more than 1 dB and 18 by more than 3 dB. The median change is −2.7 dB. The extremes are
+    +11.1 dB (7780 kHz at Heidelberg, 09 UTC, behind the 516 at 222°) and −9.0 dB (9955 kHz at
+    Mar del Plata, 00 UTC, where the 527 at 17.2 dBi replaces a 22.5 dBi rhombic).
 - `scripts/diagnose-cli.ts` prints every step of the estimate for chosen stations (schedule
   status, site and its precision, antenna and power assumptions, the VOACAP reference result and
   the final SNR), including listings hidden by default.

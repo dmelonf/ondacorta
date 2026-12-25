@@ -40,7 +40,14 @@ export const TX_MODEL_PIECES = {
    * fallbacks below them (borrowed or class power, beam from the target area).
    */
   citedFacts: true,
+  /**
+   * The antennas a site's operator assigns to its transmitters, frequency by frequency
+   * (src/data/operator-antennas.ts: WRMI's 13 transmitters), with the patterns modelled from their
+   * published figures (antenna-models.ts), in place of the schedule's antenna and azimuth; off:
+   * the schedule's.
+   */
+  operatorAntennas: true,
 };
 
-/** Every piece on: the model the app uses. */
+/** The model the app uses. */
 export const ALL_TX_MODEL_PIECES: Readonly<typeof TX_MODEL_PIECES> = { ...TX_MODEL_PIECES };

@@ -32,6 +32,7 @@ import { antennaPatternForCode, type AntennaPattern } from '../data/codes/antenn
 import type { PowerFact } from '../data/transmitter-facts';
 import { txPattern, type PatternSpec } from './tx-gain';
 import { TX_MODEL_PIECES } from './model-pieces';
+import { operatorAntennaModel } from './antenna-models';
 
 export interface AntennaModel {
   kind: 'directional' | 'omni';
@@ -189,6 +190,25 @@ export interface TransmissionContext {
   antennaClass?: AntennaPattern;
   /** Beam azimuths of a cited fact whose sources disagree (two or more; azimuthDeg is then absent). */
   azimuthCandidatesDeg?: readonly number[];
+  /**
+   * The antenna the site's operator assigns to this transmitter (src/data/operator-antennas.ts):
+   * the model id (antenna-models.ts), the source and the operator's transmitter number. azimuthDeg
+   * is then the operator's.
+   */
+  operatorAntenna?: { model: string; source: string; transmitter: number };
+}
+
+/** The pattern of an operator antenna (antenna-models.ts) as a PatternSpec, or null for an unknown model. */
+function operatorPatternSpec(id: string): PatternSpec | null {
+  const m = operatorAntennaModel(id);
+  if (!m) return null;
+  if (m.kind === 'designation')
+    return {
+      designation: m.designation,
+      designMHz: m.designMHz,
+      ...(m.narrowScreenFtbr !== undefined ? { narrowScreenFtbr: m.narrowScreenFtbr } : {}),
+    };
+  return { designation: m.name, model: m.id };
 }
 
 export function inferAntenna(ctx: TransmissionContext): AntennaModel {
@@ -207,6 +227,20 @@ export function inferAntenna(ctx: TransmissionContext): AntennaModel {
   // The documented antenna's own pattern, pointed at azimuthDeg (or averaged over azimuth), when
   // its type is modelled; otherwise the generic model is kept.
   const documented = (m: AntennaModel, azimuthDeg?: number, slewDeg?: number): AntennaModel => {
+    if (ctx.operatorAntenna && ctx.freqMHz) {
+      const base = operatorPatternSpec(ctx.operatorAntenna.model);
+      const spec: PatternSpec | null = base ? { ...base, ...(azimuthDeg !== undefined ? { azimuthDeg } : {}) } : null;
+      const p = spec ? txPattern(spec, ctx.freqMHz) : null;
+      if (!spec || !p) return m;
+      const { beamwidthDeg: _bw, floorDb: _floor, ...rest } = m;
+      return {
+        ...rest,
+        designation: spec.designation,
+        gainDbi: p.maxGainDbi,
+        maxElevationDeg: p.maxElevationDeg,
+        pattern: { ...spec, freqMHz: ctx.freqMHz },
+      };
+    }
     if (!TX_MODEL_PIECES.documentedPatterns || !ctx.antennaDesignation || !ctx.freqMHz) return m;
     // Without the azimuth average, an unoriented antenna is pointed where the source says (HFCC: 0).
     const az = azimuthDeg ?? (TX_MODEL_PIECES.orientationAverage ? undefined : Math.max(0, ctx.azimuthDeg ?? 0));

@@ -9,7 +9,9 @@
  *     --threshold 6 --json out.json
  *
  * Steps are cumulative, so the changes of a programme add up to its total change. A piece that
- * only adds an uncertainty changes the reliability, not the median SNR or the level.
+ * only adds an uncertainty changes the reliability, not the median SNR or the level. The last
+ * step, operatorAntennas, replaces the schedule's antennas of WRMI's transmitters by WRMI's
+ * assignments (src/data/operator-antennas.ts).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -34,6 +36,7 @@ const STEPS: { piece: Piece; label: string }[] = [
   { piece: 'narrowScreenFtbr', label: 'narrow FTBR' },
   { piece: 'siblingPower', label: 'borrowed' },
   { piece: 'operatorPowerRange', label: 'operator kW' },
+  { piece: 'operatorAntennas', label: 'WRMI ant.' },
 ];
 const LEVELS: QualityLevel[] = ['unlikely', 'weak', 'fair', 'good', 'veryGood', 'excellent'];
 

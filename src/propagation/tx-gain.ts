@@ -53,6 +53,7 @@ import {
   type AntennaPatternAtFrequency,
 } from './antenna-pattern';
 import { TX_MODEL_PIECES } from './model-pieces';
+import { choicesKey, figureModelPattern, operatorAntennaModel } from './antenna-models';
 
 /** R.m.s. difference between measured and calculated front-to-back ratios, BS.705-2 Part 2 Fig. 54 (dB). */
 export const SCREEN_BACK_SIGMA_DB = 2.9;
@@ -91,12 +92,20 @@ export interface PatternSpec {
    * not given for the type: the pattern is then averaged over azimuth.
    */
   azimuthDeg?: number;
+  /**
+   * An antenna modelled from its published figures (antenna-models.ts, a figure model), by id;
+   * `designation` is then its name.
+   */
+  model?: string;
+  /** Overrides TX_MODEL_PIECES.narrowScreenFtbr for this antenna (an operator antenna's choice). */
+  narrowScreenFtbr?: boolean;
 }
 
 export interface TxPattern {
   /** Identifies the pattern (designation, frequencies, slew, azimuth), for caching VOACAP runs. */
   key: string;
-  geometry: AntennaGeometry;
+  /** The BS.705-2 geometry; undefined for an antenna modelled from its figures (spec.model). */
+  geometry?: AntennaGeometry;
   /** Highest gain (dBi) and its elevation (deg); for an averaged pattern, of the azimuthal mean. */
   maxGainDbi: number;
   maxElevationDeg: number;
@@ -160,10 +169,11 @@ const CACHE_MAX = 4000;
 
 /** The documented antenna's gain at an operating frequency, or null when its type is not modelled. */
 export function txPattern(spec: PatternSpec, fMHz: number): TxPattern | null {
+  if (spec.model !== undefined) return figureTxPattern(spec, fMHz);
   const oriented = spec.azimuthDeg !== undefined;
   const slewDeg = spec.slewDeg ?? 0;
   const geometry = parseAntennaDesignation(spec.designation);
-  const narrow = !!geometry && TX_MODEL_PIECES.narrowScreenFtbr && narrowScreen(geometry);
+  const narrow = !!geometry && (spec.narrowScreenFtbr ?? TX_MODEL_PIECES.narrowScreenFtbr) && narrowScreen(geometry);
   const ftbrDb = narrow ? NARROW_SCREEN.ftbrReductionDb : 0;
   const key = [spec.designation, fMHz, spec.designMHz ?? '', slewDeg, oriented ? spec.azimuthDeg : 'mean', narrow ? `ftbr-${ftbrDb}` : '']
     .join('|');
@@ -214,6 +224,49 @@ export function txPattern(spec: PatternSpec, fMHz: number): TxPattern | null {
         gainDbi: (_bearing, el) => avg.mean(el),
         sigmaDb: (_bearing, el) => avg.sigma(el),
       };
+    }
+  }
+  if (cache.size >= CACHE_MAX) cache.clear();
+  cache.set(key, out);
+  return out;
+}
+
+/**
+ * An antenna modelled from its published figures (antenna-models.ts). No uncertainty is attached
+ * to its gain: the spread of the open choices is measured as a sensitivity (validation/), not
+ * calibrated, so it is not added to the day-to-day spread (docs/MODEL.md, "Operator antennas").
+ */
+function figureTxPattern(spec: PatternSpec, fMHz: number): TxPattern | null {
+  const m = operatorAntennaModel(spec.model!);
+  if (!m || m.kind !== 'figures') return null;
+  const oriented = spec.azimuthDeg !== undefined;
+  const key = ['model', spec.model, choicesKey(), fMHz, oriented ? spec.azimuthDeg : 'mean'].join('|');
+  if (cache.has(key)) return cache.get(key)!;
+  const mp = figureModelPattern(m, fMHz);
+  let out: TxPattern | null = null;
+  if (mp) {
+    const p = mp.pattern;
+    if (oriented) {
+      const az = spec.azimuthDeg!;
+      out = {
+        key,
+        maxGainDbi: p.maxGainDbi,
+        maxElevationDeg: p.maxElevationDeg,
+        oriented: true,
+        gainDbi: (bearing, el) => p.gainDbi(signedOffset(bearing, az), el),
+        sigmaDb: () => 0,
+      };
+    } else {
+      const avg = azimuthAverage(p);
+      let maxGainDbi = -Infinity, maxElevationDeg = 0;
+      for (let el = 0; el <= 90; el += AVG_EL_STEP) {
+        const g = avg.mean(el);
+        if (g > maxGainDbi) {
+          maxGainDbi = g;
+          maxElevationDeg = el;
+        }
+      }
+      out = { key, maxGainDbi, maxElevationDeg, oriented: false, gainDbi: (_b, el) => avg.mean(el), sigmaDb: (_b, el) => avg.sigma(el) };
     }
   }
   if (cache.size >= CACHE_MAX) cache.clear();

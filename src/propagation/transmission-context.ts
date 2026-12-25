@@ -2,6 +2,7 @@
  * The description of a scheduled transmission that the antenna and power models work from
  * (antenna.ts), built the same way by the prediction worker and the command-line tools.
  */
+import { OPERATOR_ANTENNA_TABLES, type OperatorAntennaTable } from '../data/operator-antennas';
 import { factsByEntry, type TransmitterFact } from '../data/transmitter-facts';
 import type { ScheduleData, ScheduleEntry, TransmitterSite } from '../data/types';
 import { WRMI_EMAIL, WRMI_SITE, WRMI_SITE_KM } from '../data/wrmi-facility';
@@ -38,6 +39,47 @@ function operatorPowers(site: TransmitterSite): { kw: readonly number[]; source:
     operatorCache.set(site, p);
   }
   return p;
+}
+
+/** The operator antenna tables that apply at a site in a season, computed once per site. */
+const antennaTableCache = new WeakMap<TransmitterSite, Map<string, OperatorAntennaTable | null>>();
+function operatorAntennaTable(site: TransmitterSite, season: string): OperatorAntennaTable | null {
+  let bySeason = antennaTableCache.get(site);
+  if (!bySeason) {
+    bySeason = new Map();
+    antennaTableCache.set(site, bySeason);
+  }
+  let t = bySeason.get(season);
+  if (t === undefined) {
+    t =
+      site.precision === 'site'
+        ? (OPERATOR_ANTENNA_TABLES.find((x) => x.season === season && distanceKm(site, x.site) <= x.siteKm) ?? null)
+        : null;
+    bySeason.set(season, t);
+  }
+  return t;
+}
+
+/**
+ * The antenna the site's operator assigns to the transmission's frequency
+ * (src/data/operator-antennas.ts), replacing the schedule's antenna and azimuth: it describes the
+ * physical transmitter, whatever programme it carries.
+ */
+function operatorAntennaContext(data: ScheduleData, site: TransmitterSite, e: ScheduleEntry): Partial<TransmissionContext> | null {
+  if (!TX_MODEL_PIECES.operatorAntennas || !data.season) return null;
+  const table = operatorAntennaTable(site, data.season.code);
+  const a = table?.assignments.find((x) => x.khz === Math.round(e.khz));
+  if (!table || !a) return null;
+  return {
+    azimuthDeg: a.azimuthDeg,
+    antennaCode: undefined,
+    antennaDesignation: undefined,
+    antennaDesignKhz: undefined,
+    antennaSlewDeg: undefined,
+    antennaClass: 'directional',
+    azimuthCandidatesDeg: undefined,
+    operatorAntenna: { model: a.model, source: table.source, transmitter: a.transmitter },
+  };
 }
 
 /**
@@ -97,5 +139,6 @@ export function transmissionContext(data: ScheduleData, e: ScheduleEntry): Trans
       : {}),
     ...(operator ? { operatorPowersKw: operator.kw, operatorPowerSource: operator.source } : {}),
     ...(fact ? citedContext(fact, e) : {}),
+    ...operatorAntennaContext(data, site, e),
   };
 }
