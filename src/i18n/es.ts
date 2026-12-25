@@ -281,9 +281,16 @@ export const es = {
     snrBelow: (floor: string) => `menos de ${floor} dB en 5 kHz (la señal queda muy por debajo del ruido)`,
     snrValue: (snr: string, snrHz: string, lower: string, upper: string) =>
       `${snr} dB en 5 kHz (${snrHz} dB-Hz); deciles −${lower} / +${upper} dB`,
-    reliability: 'Probabilidad de superar el mínimo audible',
-    reliabilityValue: (percent: string, fair: string, threshold: string) =>
-      `${percent} % (umbral “${fair}”: ${threshold} dB en 5 kHz)`,
+    reliability: 'Probabilidad de recepción',
+    /** VOACAP's reliability: the share of days of the month (percent, rounded) on which the SNR reaches "fair". */
+    reliabilityValue: (percent: number, fair: string, threshold: string) =>
+      `Según el modelo, a esta hora la recepción sería ${fair.toLowerCase()} o mejor ${
+        percent >= 95
+          ? 'casi todos los días del mes'
+          : percent < 5
+            ? 'menos de 1 de cada 20 días del mes'
+            : `aproximadamente ${Math.round(percent / 10)} de cada 10 días del mes`
+      }, suponiendo que la emisora esté transmitiendo (${percent} %; umbral “${fair}”: ${threshold} dB en 5 kHz).`,
     signal: 'Potencia recibida estimada',
     noise: (dbwHz: string) => `ruido ${dbwHz} dBW/Hz`,
     field: 'Intensidad de campo estimada',

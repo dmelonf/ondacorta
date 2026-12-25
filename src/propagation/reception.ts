@@ -24,8 +24,9 @@
  * the app's threshold). The power and antenna uncertainties are epistemic: the transmitter runs at
  * one power with one antenna, which we do not know exactly; they do not vary from day to day. The
  * app's reliability folds both into one probability (a degree of belief that the signal reaches
- * the threshold on a given day); it is not a fraction of days, and reliabilityVoacap is kept
- * separately for comparisons with VOACAP and for that reading (docs/MODEL.md).
+ * the threshold on a given day); it is not a fraction of days. The app shows reliabilityVoacap and
+ * VOACAP's own deciles; reliability and the widened deciles are kept for analysis and the
+ * coverage map's CSV (docs/MODEL.md).
  *
  * Absolute values depend on assumptions about the receiving antenna (isotropic, external-noise
  * limited) and the local man-made noise level, and on the transmitter power and antenna when the

@@ -34,7 +34,7 @@ export const coverageEs = {
   noMap: 'No se puede hacer el mapa: no se conoce la ubicación del transmisor.',
   legendSnr: 'Relación señal/ruido mediana, en 5 kHz',
   legendReliability: (fair: string, db: string) =>
-    `Probabilidad de que la señal llegue a “${fair}” (${db} dB en 5 kHz, 46 dB-Hz) en un día cualquiera del mes`,
+    `Porcentaje de días del mes en que la recepción sería “${fair}” o mejor (${db} dB en 5 kHz, 46 dB-Hz), según el modelo`,
   bandAtLeast: (label: string, from: string) => `${label}: ${from} o más`,
   bandBetween: (label: string, from: string, to: string) => `${label}: ${from} a ${to}`,
   bandBelow: (label: string, to: string) => `${label}: menos de ${to} (sin color)`,
@@ -48,7 +48,7 @@ export const coverageEs = {
   caption: (noise: string, step: string) =>
     `Estimación para un día típico del mes (mediana de VOACAP), con antena receptora isotrópica y ruido eléctrico “${noise}”. Cada cuadro es un punto calculado cada ${step}°; no se interpola entre puntos.`,
   tapHint: 'Tocá el mapa para ver los valores de un punto.',
-  tooltip: (snr: string, quality: string, percent: string) => `${snr} dB (${quality}) · probabilidad ${percent} %`,
+  tooltip: (snr: string, quality: string, percent: string) => `${snr} dB (${quality}) · ${percent} % de los días`,
   noValue: 'sin valor',
   downloadPng: 'Descargar imagen',
   downloadCsv: 'Descargar datos (CSV)',

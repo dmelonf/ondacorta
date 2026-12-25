@@ -125,7 +125,9 @@ export function shownNode(g: GridSpec, done: Uint8Array, row: number, col: numbe
 /** The grid as an image, one pixel per node (north up), in the colour of each node's band. */
 function cellImage(r: CoverageGridResult, quantity: Quantity): HTMLCanvasElement {
   const g = r.grid;
-  const v = quantity === 'snr' ? r.values.snrDb : r.values.reliability;
+  // The probability shown is VOACAP's reliability (a share of days of the month); the app's, with the
+  // power and antenna uncertainties folded in, goes only into the CSV.
+  const v = quantity === 'snr' ? r.values.snrDb : r.values.reliabilityVoacap;
   layer ??= document.createElement('canvas');
   if (layer.width !== g.nLon || layer.height !== g.nLat) {
     layer.width = g.nLon;

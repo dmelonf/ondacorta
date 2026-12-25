@@ -144,8 +144,9 @@ export function smallestRegionContaining(p: { lat: number; lon: number }): Regio
  * The numeric quantities kept for each node (Float32 arrays; NaN where VOACAP gives no result,
  * −Infinity for the SNR, signal and field where no mode propagates):
  *  - snrDb: monthly-median SNR in 5 kHz, as in the point predictions;
- *  - reliability: the app's probability of reaching "Regular" (9 dB in 5 kHz), with the power and
- *    antenna uncertainties folded in; reliabilityVoacap: the same from VOACAP's own deciles;
+ *  - reliabilityVoacap: VOACAP's reliability, the probability of reaching "Regular" (9 dB in
+ *    5 kHz) from its own deciles (the share of days of the month; the map shows it);
+ *    reliability: the same with the power and antenna uncertainties folded in (CSV only);
  *  - rel46, rel67, rel73: from VOACAP's own deciles, for 46, 67 and 73 dB-Hz;
  *  - lowerDecileDb, upperDecileDb: VOACAP's own decile deviations (dB);
  *  - signalDbw, fieldDbuV, noiseDbw, takeoffDeg, distanceKm, mufMHz, mufDay, txGainDbi;

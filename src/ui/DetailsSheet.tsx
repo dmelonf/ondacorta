@@ -376,12 +376,14 @@ export function DetailsSheet({
                     : D.snrValue(
                         formatDec1(est.snrDb),
                         formatDec1(est.snrDbHz),
-                        formatDec1(est.snrLowerDecileDb),
-                        formatDec1(est.snrUpperDecileDb),
+                        formatDec1(est.voacapLowerDecileDb),
+                        formatDec1(est.voacapUpperDecileDb),
                       )}
                 </dd>
+                {/* VOACAP's own deciles and reliability: day-to-day variability, a share of days. The
+                    app's widened ones (power and antenna uncertainty folded in) are kept for analysis. */}
                 <dt>{D.reliability}</dt>
-                <dd>{D.reliabilityValue(formatInt(est.reliability * 100), ui.quality.fair, String(QUALITY_THRESHOLDS_DB.fair))}</dd>
+                <dd>{D.reliabilityValue(Math.round(est.reliabilityVoacap * 100), ui.quality.fair, String(QUALITY_THRESHOLDS_DB.fair))}</dd>
                 <dt>{D.signal}</dt>
                 <dd>
                   {est.snrDb < SNR_DISPLAY_FLOOR_DB ? '—' : `${formatDec1(est.signalDbw)} dBW`} · {D.noise(formatDec1(est.noiseDbw))}

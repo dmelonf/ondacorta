@@ -329,7 +329,7 @@ export default function CoverageSheet({
       ['bandwidth', `${AM_BANDWIDTH_HZ} Hz (snr_dbhz = snr_db_5khz + ${BANDWIDTH_DB.toFixed(2)} dB)`],
       [
         'reliability',
-        `reliability_app: P(SNR >= ${QUALITY_THRESHOLDS_DB.fair} dB in 5 kHz) with the power and antenna uncertainties folded in; reliability_voacap: the same from VOACAP's deciles only; reliability_NNdbhz: P(SNR >= NN dB-Hz) from VOACAP's deciles only`,
+        `reliability_voacap (the map's probability): P(SNR >= ${QUALITY_THRESHOLDS_DB.fair} dB in 5 kHz) from VOACAP's deciles, the share of days of the month, given the power and antenna above; reliability_app: the same with the power and antenna uncertainties folded in (a degree of belief, not a share of days); reliability_NNdbhz: P(SNR >= NN dB-Hz) from VOACAP's deciles only`,
       ],
       ['grid', `${region}, step ${grid.stepDeg} deg, lat ${b.south}..${b.north}, lon ${b.west}..${b.east > 180 ? `${b.east - 360} (across 180)` : b.east}; empty field: no value (no propagating mode, or none computed)`],
     ];
@@ -351,7 +351,7 @@ export default function CoverageSheet({
     const c = ui.compass;
     const where = `${formatInt(Math.abs(lat))}° ${lat < 0 ? c.S : c.N} · ${formatInt(Math.abs(lon))}° ${lon < 0 ? c.W : c.E}`;
     const snr = result.values.snrDb[tip.node];
-    const rel = result.values.reliability[tip.node];
+    const rel = result.values.reliabilityVoacap[tip.node];
     if (Number.isNaN(snr)) return `${where}: ${C.noValue}`;
     const snrText = snr < SNR_DISPLAY_FLOOR_DB ? `< ${formatInt(SNR_DISPLAY_FLOOR_DB)}` : formatDec1(snr);
     return `${where}: ${C.tooltip(snrText, qualityText(qualityFromSnr(snr)), formatInt(rel * 100))}`;

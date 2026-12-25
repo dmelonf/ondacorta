@@ -267,9 +267,17 @@ export const en: Strings = {
     snrBelow: (floor: string) => `less than ${floor} dB in 5 kHz (the signal is far below the noise)`,
     snrValue: (snr: string, snrHz: string, lower: string, upper: string) =>
       `${snr} dB in 5 kHz (${snrHz} dB-Hz); deciles −${lower} / +${upper} dB`,
-    reliability: 'Probability of exceeding the audibility threshold',
-    reliabilityValue: (percent: string, fair: string, threshold: string) =>
-      `${percent}% (“${fair}” threshold: ${threshold} dB in 5 kHz)`,
+    reliability: 'Probability of reception',
+    reliabilityValue: (percent: number, fair: string, threshold: string) => {
+      const tenths = Math.round(percent / 10);
+      const days =
+        percent >= 95
+          ? 'on almost every day of the month'
+          : percent < 5
+            ? 'on fewer than 1 day in 20'
+            : `on about ${tenths} ${tenths === 1 ? 'day' : 'days'} out of 10 in the month`;
+      return `According to the model, reception at this hour would be ${fair.toLowerCase()} or better ${days}, assuming the station is on air (${percent}%; “${fair}” threshold: ${threshold} dB in 5 kHz).`;
+    },
     signal: 'Estimated received power',
     noise: (dbwHz: string) => `noise ${dbwHz} dBW/Hz`,
     field: 'Estimated field strength',

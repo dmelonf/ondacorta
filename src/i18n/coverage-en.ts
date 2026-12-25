@@ -32,7 +32,7 @@ export const coverageEn: CoverageStrings = {
   noMap: 'No map is possible: the transmitter’s location is unknown.',
   legendSnr: 'Median signal-to-noise ratio, in 5 kHz',
   legendReliability: (fair: string, db: string) =>
-    `Probability that the signal reaches “${fair}” (${db} dB in 5 kHz, 46 dB-Hz) on any day of the month`,
+    `Share of days in the month on which reception would be “${fair}” or better (${db} dB in 5 kHz, 46 dB-Hz), according to the model`,
   bandAtLeast: (label: string, from: string) => `${label}: ${from} or more`,
   bandBetween: (label: string, from: string, to: string) => `${label}: ${from} to ${to}`,
   bandBelow: (label: string, to: string) => `${label}: below ${to} (no colour)`,
@@ -46,7 +46,7 @@ export const coverageEn: CoverageStrings = {
   caption: (noise: string, step: string) =>
     `Estimate for a typical day of the month (VOACAP median), with an isotropic receiving antenna and “${noise}” electrical noise. Each square is a point calculated every ${step}°; there is no interpolation between points.`,
   tapHint: 'Tap the map to see the values at a point.',
-  tooltip: (snr: string, quality: string, percent: string) => `${snr} dB (${quality}) · probability ${percent}%`,
+  tooltip: (snr: string, quality: string, percent: string) => `${snr} dB (${quality}) · ${percent}% of days`,
   noValue: 'no value',
   downloadPng: 'Download image',
   downloadCsv: 'Download data (CSV)',
