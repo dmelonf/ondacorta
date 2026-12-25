@@ -6,8 +6,10 @@ import { DATA_PATHS } from '../config/app';
 import { decodeSchedule, type ScheduleFile } from '../data/schedule-file';
 import { isSuspended } from '../data/suspensions';
 import type { ScheduleData, ScheduleEntry } from '../data/types';
-import { inferAntenna, powerFor, voacapTxGain, type VoacapTxGain } from '../propagation/antenna';
+import { inferAntenna, powerFor, voacapTxGain, type AntennaModel, type VoacapTxGain } from '../propagation/antenna';
 import { transmissionContext } from '../propagation/transmission-context';
+import { computeCoverageChunk, defaultRegionFor, type CoverageJob } from '../propagation/coverage';
+import { emptyResult, mergeChunk, nodeCount, nodeLatLon, type CoverageGridResult, type GridSpec } from '../propagation/coverage-grid';
 import {
   NOISE_ENVIRONMENTS,
   ReceptionModel,
@@ -24,6 +26,9 @@ import { activeTransmissions, groupProgrammes, standbyTransmissions, toRanked, t
 import { occurrencesBetween } from '../schedule/occurrence';
 import { kpAt, solarIndexFor, type SpaceWeatherSnapshot } from '../spaceweather';
 import type {
+  CoverageHour,
+  CoverageSetupRequest,
+  CoverageSetupResponse,
   ForecastHour,
   ForecastRequest,
   ForecastResponse,
@@ -46,6 +51,17 @@ function hourSpans(e: ScheduleEntry, hourStart: number): [number, number][] {
     Math.max(0, (o.start.getTime() - hourStart) / HOUR),
     Math.min(1, (o.end.getTime() - hourStart) / HOUR),
   ]);
+}
+
+/**
+ * Identifies an antenna configuration: the key of the pattern used inside VOACAP (designation,
+ * frequency, slew and azimuth) when there is one, otherwise the generic antenna's parameters.
+ */
+function antennaConfigKey(a: AntennaModel): string {
+  return (
+    voacapTxGain(a)?.key ??
+    ['generic', a.kind, a.designation ?? '', a.azimuthDeg ?? '', a.gainDbi, a.beamwidthDeg ?? '', (a.azimuthCandidatesDeg ?? []).join('/')].join('|')
+  );
 }
 
 /** Sorts intervals and joins those that overlap or touch. */
@@ -337,5 +353,80 @@ export class EngineHost {
       });
     }
     return { type: 'forecast', reqId: req.reqId, entryId: req.entryId, hours };
+  }
+
+  /**
+   * What a coverage map of one transmission needs (CoverageSetupResponse): its transmitter, its
+   * antenna and power assumptions (the same as the point predictions use), the region to show
+   * first, and for each hour of the UTC day containing timeMs the month, the sunspot number and
+   * whether the transmission is on air. The map is of this entry's transmitter at every hour.
+   * An hour is on air when any scheduled entry of the same physical transmission is: the same
+   * site, frequency and antenna (pattern and azimuth, antennaConfigKey), whatever programme or
+   * station it carries; suspended entries other than this one do not count. Hours it is off air
+   * are hypothetical (how it would be received if it were on air).
+   */
+  async coverageSetup(req: CoverageSetupRequest): Promise<CoverageSetupResponse> {
+    const data = this.data;
+    if (!data) throw new Error('not initialised');
+    const e = data.entries[req.entryId];
+    const site = e && e.siteId >= 0 ? data.sites[e.siteId] : undefined;
+    const assumptions = e ? this.assumptionsFor(e) : null;
+    if (!e || !site || !assumptions) return { type: 'coverageSetup', reqId: req.reqId, entryId: req.entryId, setup: null };
+    // The same physical transmission: the site, the frequency and the antenna (pattern and
+    // azimuth), whatever programme it carries.
+    const config = antennaConfigKey(assumptions.antenna);
+    const same = data.entries.filter((s) => {
+      if (s === e) return true;
+      if (s.siteId !== e.siteId || s.khz !== e.khz || isSuspended(data, s)) return false;
+      const as = this.assumptionsFor(s);
+      return !!as && antennaConfigKey(as.antenna) === config;
+    });
+    const dayStartMs = Math.floor(req.timeMs / (24 * HOUR)) * 24 * HOUR;
+    const hours: CoverageHour[] = [];
+    for (let h = 0; h < 24; h++) {
+      const timeMs = dayStartMs + h * HOUR;
+      const t = new Date(timeMs + HOUR / 2);
+      const onAirSpans = mergeSpans(same.flatMap((s) => hourSpans(s, timeMs)));
+      hours.push({
+        timeMs,
+        utcHour: h,
+        month: t.getUTCMonth() + 1,
+        ssn: solarIndexFor(t, this.spaceWeather).r12,
+        onAir: onAirSpans.length > 0,
+        onAirSpans,
+      });
+    }
+    const tx = { lat: site.lat, lon: site.lon };
+    return {
+      type: 'coverageSetup',
+      reqId: req.reqId,
+      entryId: req.entryId,
+      setup: {
+        tx,
+        freqMHz: e.khz / 1000,
+        assumptions,
+        patternKey: voacapTxGain(assumptions.antenna)?.key ?? null,
+        defaultRegion: defaultRegionFor(e.target, tx),
+        dayStartMs,
+        hours,
+      },
+    };
+  }
+
+  /** A whole coverage grid in this thread (tests and tools; the app uses the coverage workers). */
+  async coverageGrid(job: CoverageJob, grid: GridSpec): Promise<CoverageGridResult> {
+    await this.ensureMonth(job.month);
+    const n = nodeCount(grid);
+    const nodes = new Int32Array(n);
+    const lats = new Float64Array(n), lons = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const p = nodeLatLon(grid, i);
+      nodes[i] = i;
+      lats[i] = p.lat;
+      lons[i] = p.lon;
+    }
+    const r = emptyResult(grid);
+    mergeChunk(r, computeCoverageChunk(this.model, job, nodes, lats, lons));
+    return r;
   }
 }

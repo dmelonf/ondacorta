@@ -154,6 +154,7 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 | `snrDbHz` | The same in 1 Hz: `snrDb + 37.0` | Datos técnicos |
 | deciles | VOACAP's day-to-day deciles, widened by the power and antenna-gain uncertainties | Datos técnicos |
 | `reliability` | Probability that the SNR reaches the "Regular" threshold, from the same distribution | Datos técnicos |
+| `reliabilityVoacap` | The same from VOACAP's own deciles, without the power and antenna uncertainties: the fraction of days of the month | Coverage-map CSV (`reliability_voacap`) |
 | `signalDbw`, `fieldDbuV` | Received power and field strength on the median night | Datos técnicos |
 | quality category | Label derived from `snrDb` (table below) | Cards and details |
 
@@ -206,6 +207,21 @@ spread over azimuth when the antenna's orientation is unknown. It is added in qu
 the power's (`hypot(σ_power, σ_antenna)`, times 1.28 for a decile). The day-to-day variation
 of the gain as the take-off angle changes from night to night is not added: VOACAP's deciles
 were measured with real antennas and already contain it.
+
+**Two kinds of spread, kept apart.** VOACAP's deciles describe *intrinsic* variability: the SNR
+of a given transmission changes from day to day within the month, with the ionosphere. The power
+and antenna-gain uncertainties are *epistemic*: the transmitter runs every day at one power with
+one antenna, which we do not know exactly; they do not change from day to day. Adding them in
+quadrature to the deciles folds both into one distribution, so the app's `reliability` is a
+degree of belief that the SNR reaches the threshold on a given day, given what is known about
+the transmitter. It is not a fraction of days: for the real transmitter that fraction is a
+single number, higher or lower than `reliability` depending on whether the true power and gain
+lie above or below the assumed ones. The estimate therefore also keeps VOACAP's own deciles
+(`voacapLowerDecileDb`, `voacapUpperDecileDb`) and the probability computed from them around the
+same median (`reliabilityVoacap`): VOACAP's REL at the app's threshold, the fraction of days for
+a transmitter exactly as assumed. The two coincide when nothing is uncertain (σ = 0). The app
+shows `reliability`; `reliabilityVoacap` is used for comparisons with VOACAP and is in the
+coverage map's CSV. How the app's probability should be presented is still open.
 
 ## Quality categories
 

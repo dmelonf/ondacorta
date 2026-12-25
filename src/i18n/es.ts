@@ -326,6 +326,10 @@ export const es = {
     receiver: 'Vos',
   },
 
+  coverage: {
+    button: 'Mapa de cobertura',
+  },
+
   info: {
     button: 'Fuentes de datos y créditos',
     title: 'Fuentes de datos y créditos',
@@ -379,7 +383,7 @@ export const es = {
 } as const;
 
 /** The same shape with any text: the type every language's strings must have. */
-type Widen<T> = T extends string
+export type Widen<T> = T extends string
   ? string
   : T extends boolean
     ? boolean

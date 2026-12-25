@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import type { ReceiverLocation } from '../config/app';
 import { flagForItu } from '../data/codes/countries';
 import type { ScheduleData } from '../data/types';
@@ -19,6 +19,9 @@ import { modeLabel, unconfirmedReason } from './StationCard';
 import { WorldMap, fitView } from './WorldMap';
 
 const D = ui.details;
+
+/** The coverage map, a separate chunk loaded when first opened. */
+const CoverageSheet = lazy(() => import('./coverage/CoverageSheet'));
 
 export function DetailsSheet({
   programme,
@@ -42,9 +45,11 @@ export function DetailsSheet({
   const open = programme !== null;
   const [selected, setSelected] = useState<RankedTransmission | null>(null);
   const [forecast, setForecast] = useState<ForecastHour[] | null>(null);
+  const [coverageFor, setCoverageFor] = useState<number | null>(null);
 
   useEffect(() => {
     setSelected(programme?.best ?? null);
+    setCoverageFor(null);
   }, [programme]);
 
   const tx = selected ?? programme?.best ?? null;
@@ -130,6 +135,7 @@ export function DetailsSheet({
   const unconfirmed = unconfirmedReason(data, tx.entryId, tx.onAir);
 
   return (
+    <>
     <Sheet open={open} title={<span><span aria-hidden="true">{flagForItu(station.country)} </span>{name}</span>} onClose={onClose} labelledBy="details-title">
       <div className="detail-top">
         <button type="button" className="freq" onClick={() => onCopy(tx.khz)} aria-label={`${formatKhz(tx.khz)} kHz. ${ui.copyHint}`}>
@@ -281,6 +287,12 @@ export function DetailsSheet({
               ]}
             />
             <p className="map-caption">{D.mapCaption}{est?.path === 'long' ? ` · ${D.longPath}` : ''}. {D.nightNote}</p>
+            <div className="button-row coverage-open">
+              <button type="button" className="secondary" onClick={() => setCoverageFor(tx.entryId)}>
+                <Icon name="map" size={18} />
+                {ui.coverage.button}
+              </button>
+            </div>
           </>
         )}
         <dl className="kv" style={{ marginTop: 12 }}>
@@ -434,6 +446,21 @@ export function DetailsSheet({
         </details>
       </section>
     </Sheet>
+    {/* Outside the details sheet, so that its close and cancel events do not reach that sheet's handlers. */}
+    {coverageFor !== null && (
+      <Suspense fallback={null}>
+        <CoverageSheet
+          open
+          onClose={() => setCoverageFor(null)}
+          data={data}
+          entryId={coverageFor}
+          timeMs={timeMs}
+          location={location}
+          noise={noise}
+        />
+      </Suspense>
+    )}
+    </>
   );
 }
 

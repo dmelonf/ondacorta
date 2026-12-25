@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -22,6 +23,22 @@ function legalFiles(): Plugin {
     },
   };
 }
+
+/**
+ * The app's version and commit, for the metadata of downloaded coverage data: the package
+ * version and the short commit hash ("+" when the working tree has changes), when git is there.
+ */
+function appVersion(): void {
+  process.env.VITE_APP_VERSION ??= (JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8')) as { version: string }).version;
+  try {
+    const hash = execSync('git rev-parse --short HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const dirty = execSync('git status --porcelain --untracked-files=no', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    process.env.VITE_APP_COMMIT ??= hash + (dirty ? '+' : '');
+  } catch {
+    process.env.VITE_APP_COMMIT ??= 'unknown';
+  }
+}
+appVersion();
 
 // GitHub Pages project sites are served from /<repository-name>/. The workflow sets BASE_PATH
 // from the repository name; the default matches the repository (dmelonf/ondacorta).

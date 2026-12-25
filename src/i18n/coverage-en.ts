@@ -1,0 +1,56 @@
+/**
+ * English strings of the coverage map (see coverage-es.ts), loaded with the map.
+ */
+import type { CoverageStrings } from './coverage-es';
+
+export const coverageEn: CoverageStrings = {
+  title: 'Coverage map',
+  region: 'Region',
+  regions: {
+    world: 'World',
+    americas: 'The Americas',
+    southAmerica: 'South America',
+    centralAmerica: 'Central America and the Caribbean',
+    northAmerica: 'North America',
+    europe: 'Europe',
+    africa: 'Africa',
+    asia: 'Asia',
+    oceania: 'Oceania and the Pacific',
+  },
+  quantity: 'Show',
+  showSnr: 'Quality (SNR)',
+  showReliability: 'Probability',
+  hour: 'Time',
+  hourValue: (utc: string, local: string, place: string) => `${utc} UTC · ${local} in ${place}`,
+  play: 'Play the 24 hours',
+  pause: 'Pause',
+  onAir: 'On air',
+  offAir: 'Off air',
+  offAirNote: 'This transmitter is off air at this time: the map shows how it would be received if it were on air.',
+  computing: (percent: string) => `Calculating… ${percent}%`,
+  failed: 'The map could not be calculated.',
+  noMap: 'No map is possible: the transmitter’s location is unknown.',
+  legendSnr: 'Median signal-to-noise ratio, in 5 kHz',
+  legendReliability: (fair: string, db: string) =>
+    `Probability that the signal reaches “${fair}” (${db} dB in 5 kHz, 46 dB-Hz) on any day of the month`,
+  bandAtLeast: (label: string, from: string) => `${label}: ${from} or more`,
+  bandBetween: (label: string, from: string, to: string) => `${label}: ${from} to ${to}`,
+  bandBelow: (label: string, to: string) => `${label}: below ${to} (no colour)`,
+  belowPercent: (to: string) => `Below ${to} (no colour)`,
+  percentBetween: (from: string, to: string) => `${from} to ${to}`,
+  percentAtLeast: (from: string) => `${from} or more`,
+  antennaDirectional: (gain: string, azimuth: string) => `directional antenna, ${gain} dBi towards ${azimuth}°`,
+  antennaOmni: (gain: string) => `non-directional antenna, ${gain} dBi`,
+  power: (kw: string, assumed: boolean) => `${kw} kW${assumed ? ' (assumed)' : ''}`,
+  when: (date: string, from: string, to: string, mid: string) => `${date}, ${from}–${to} UTC (calculated at ${mid} UTC)`,
+  caption: (noise: string, step: string) =>
+    `Estimate for a typical day of the month (VOACAP median), with an isotropic receiving antenna and “${noise}” electrical noise. Each square is a point calculated every ${step}°; there is no interpolation between points.`,
+  tapHint: 'Tap the map to see the values at a point.',
+  tooltip: (snr: string, quality: string, percent: string) => `${snr} dB (${quality}) · probability ${percent}%`,
+  noValue: 'no value',
+  downloadPng: 'Download image',
+  downloadCsv: 'Download data (CSV)',
+  transmitter: 'Transmitter',
+  receiver: 'You',
+  credit: 'Onda Corta · VOACAP method 30 (TypeScript port)',
+};

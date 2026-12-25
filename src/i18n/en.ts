@@ -312,6 +312,10 @@ export const en: Strings = {
     receiver: 'You',
   },
 
+  coverage: {
+    button: 'Coverage map',
+  },
+
   info: {
     button: 'Data sources and credits',
     title: 'Data sources and credits',

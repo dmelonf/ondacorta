@@ -14,7 +14,18 @@
  *    (MUFday) and the day-to-day change of antenna gain with the ray direction.
  *  - reliability: probability that the SNR reaches the "Regular" threshold, from VOACAP's
  *    two-piece normal distribution with those deciles.
+ *  - voacapLowerDecileDb / voacapUpperDecileDb / reliabilityVoacap: the same from VOACAP's own
+ *    deciles, unwidened.
  *  - quality: a category derived from snrDb with the documented thresholds below.
+ *
+ * The two kinds of spread are different things, kept apart. VOACAP's deciles describe intrinsic
+ * variability: the SNR of a given transmission changes from day to day within the month, and
+ * reliabilityVoacap is the fraction of days on which it reaches the threshold (VOACAP's REL, at
+ * the app's threshold). The power and antenna uncertainties are epistemic: the transmitter runs at
+ * one power with one antenna, which we do not know exactly; they do not vary from day to day. The
+ * app's reliability folds both into one probability (a degree of belief that the signal reaches
+ * the threshold on a given day); it is not a fraction of days, and reliabilityVoacap is kept
+ * separately for comparisons with VOACAP and for that reading (docs/MODEL.md).
  *
  * Absolute values depend on assumptions about the receiving antenna (isotropic, external-noise
  * limited) and the local man-made noise level, and on the transmitter power and antenna when the
@@ -121,8 +132,13 @@ export interface ReceptionEstimate {
   /** Decile deviations of the SNR distribution (dB, positive), including the power uncertainty. */
   snrLowerDecileDb: number;
   snrUpperDecileDb: number;
-  /** P(SNR ≥ "Regular" threshold). */
+  /** P(SNR ≥ "Regular" threshold), with the power and antenna uncertainties folded in. */
   reliability: number;
+  /** VOACAP's own decile deviations (dB, positive): day-to-day variability only. */
+  voacapLowerDecileDb: number;
+  voacapUpperDecileDb: number;
+  /** P(SNR ≥ "Regular" threshold) from VOACAP's own deciles: the fraction of days of the month. */
+  reliabilityVoacap: number;
   /** Uncertainty of the transmitter power folded into the spread (dB, 0 when known). */
   powerSigmaDb: number;
   /** Documented uncertainty of the transmit gain towards the receiver, folded into the spread (dB, 0 when none). */
@@ -252,6 +268,9 @@ export function estimateFromReference(
       snrLowerDecileDb: d.lowerDecileDb,
       snrUpperDecileDb: d.upperDecileDb,
       reliability: d.reliability,
+      voacapLowerDecileDb: r.snrLowerDecileDb,
+      voacapUpperDecileDb: r.snrUpperDecileDb,
+      reliabilityVoacap: snrExceedance(snrDb, r.snrLowerDecileDb, r.snrUpperDecileDb, QUALITY_THRESHOLDS_DB.fair),
       powerSigmaDb: power.sigmaDb,
       antennaSigmaDb,
       quality: qualityFromSnr(snrDb),
@@ -295,11 +314,17 @@ export function snrDistribution(x: {
   const powerDecileDb = NORM_DECILE * Math.hypot(Math.max(0, x.powerSigmaDb), Math.max(0, x.antennaSigmaDb ?? 0));
   const lowerDecileDb = Math.hypot(Math.max(0, x.lowerDecileDb), powerDecileDb);
   const upperDecileDb = Math.hypot(Math.max(0, x.upperDecileDb), powerDecileDb);
-  const reliability = snrExceedanceProbability(
-    { snrDb: x.snrDb, snrLowerDecileDb: lowerDecileDb, snrUpperDecileDb: upperDecileDb, hasModes: true },
-    QUALITY_THRESHOLDS_DB.fair,
-  );
+  const reliability = snrExceedance(x.snrDb, lowerDecileDb, upperDecileDb, QUALITY_THRESHOLDS_DB.fair);
   return { lowerDecileDb, upperDecileDb, reliability };
+}
+
+/**
+ * P(SNR ≥ threshold) for VOACAP's two-piece normal distribution with a median and decile
+ * deviations (dB), as VOACAP computes its reliability; the threshold in the same bandwidth as the
+ * median (for VOACAP's dB-Hz convention add BANDWIDTH_DB to both).
+ */
+export function snrExceedance(snrDb: number, lowerDecileDb: number, upperDecileDb: number, thresholdDb: number): number {
+  return snrExceedanceProbability({ snrDb, snrLowerDecileDb: lowerDecileDb, snrUpperDecileDb: upperDecileDb, hasModes: true }, thresholdDb);
 }
 
 function noModeEstimate(
@@ -316,6 +341,9 @@ function noModeEstimate(
     snrLowerDecileDb: 0,
     snrUpperDecileDb: 0,
     reliability: 0,
+    voacapLowerDecileDb: 0,
+    voacapUpperDecileDb: 0,
+    reliabilityVoacap: 0,
     powerSigmaDb: 0,
     antennaSigmaDb: 0,
     quality: 'unlikely',

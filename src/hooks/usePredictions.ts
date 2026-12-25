@@ -5,7 +5,15 @@ import { decodeSchedule, type ScheduleFile } from '../data/schedule-file';
 import type { ScheduleData } from '../data/types';
 import type { DataMeta } from '../data/meta';
 import type { NoiseEnvironment } from '../propagation/reception';
-import type { ForecastResponse, RankResponse, SlotsRequest, SlotsResponse, WorkerRequest, WorkerResponse } from '../worker/protocol';
+import type {
+  CoverageSetupResponse,
+  ForecastResponse,
+  RankResponse,
+  SlotsRequest,
+  SlotsResponse,
+  WorkerRequest,
+  WorkerResponse,
+} from '../worker/protocol';
 
 const base = import.meta.env.BASE_URL;
 
@@ -141,4 +149,10 @@ export function useSlotEstimates(): (items: SlotItem[], rx: { lat: number; lon: 
     const c = getClient();
     return c.ready.then(() => c.request<SlotsResponse>({ type: 'slots', items, rx, noise }));
   }, []);
+}
+
+/** What a coverage map of a transmission needs (the prediction worker's EngineHost.coverageSetup). */
+export function requestCoverageSetup(entryId: number, timeMs: number): Promise<CoverageSetupResponse> {
+  const c = getClient();
+  return c.ready.then(() => c.request<CoverageSetupResponse>({ type: 'coverageSetup', entryId, timeMs }));
 }

@@ -50,7 +50,11 @@ type IconName =
   | 'back'
   | 'check'
   | 'tune'
-  | 'language';
+  | 'language'
+  | 'map'
+  | 'download'
+  | 'play'
+  | 'pause';
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   const p = {
@@ -91,10 +95,24 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       return (<svg {...p}><path d="M15 6l-6 6 6 6" /></svg>);
     case 'check':
       return (<svg {...p}><path d="M5 12.5l4.2 4.2L19 7" /></svg>);
+    case 'map': // a folded map: the coverage map
+      return (<svg {...p}><path d="M9 5L3.5 7v12L9 17l6 2 5.5-2V5L15 7 9 5z" /><path d="M9 5v12M15 7v12" /></svg>);
+    case 'download':
+      return (<svg {...p}><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" /><path d="M5 19.5h14" /></svg>);
+    case 'play':
+      return (<svg {...p}><path d="M8 5.5v13l10-6.5-10-6.5z" /></svg>);
+    case 'pause':
+      return (<svg {...p}><path d="M9 6v12M15 6v12" /></svg>);
     case 'tune':
       // Three sliders: "Opciones avanzadas".
       return (<svg {...p}><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="17" r="2" /></svg>);
   }
+}
+
+/** Lets the page scroll again, unless another sheet than `self` is still open (one opened from another). */
+function releaseScroll(self: HTMLDialogElement): void {
+  const others = Array.from(document.querySelectorAll('dialog.sheet[open]')).some((x) => x !== self);
+  if (!others) document.body.style.overflow = '';
 }
 
 /** Modal sheet built on <dialog>: focus handling, Escape and backdrop click close it. */
@@ -104,12 +122,15 @@ export function Sheet({
   onClose,
   children,
   labelledBy,
+  className,
 }: {
   open: boolean;
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   labelledBy?: string;
+  /** Extra class of the dialog (e.g. a wider sheet). */
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -121,16 +142,14 @@ export function Sheet({
     } else if (!open && d.open) {
       d.close();
     }
-    if (!open) document.body.style.overflow = '';
-    return () => {
-      document.body.style.overflow = '';
-    };
+    if (!open) releaseScroll(d);
+    return () => releaseScroll(d);
   }, [open]);
   const id = labelledBy ?? 'sheet-title';
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={className ? `sheet ${className}` : 'sheet'}
       aria-labelledby={id}
       onClose={onClose}
       onCancel={(e) => {
