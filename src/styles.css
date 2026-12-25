@@ -280,6 +280,30 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 .reception-probability { display: flex; flex-direction: column; color: var(--probability); }
 .reception-percent { font-size: 20px; line-height: 24px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .reception-caption { font-size: 11px; line-height: 14px; opacity: 0.85; }
+/* Wider screens: the card has room to spare, so the reception, larger, sits in a column of its
+   own centred on the card's height, set in from the edge, with the chevron centred beside it; the
+   details line wraps under the name and frequency. The column's width is fixed so that the blocks
+   line up from one card to the next. */
+@media (min-width: 600px) {
+  .now-card {
+    grid-template-columns: minmax(0, 1fr) 128px 24px;
+    grid-template-areas: 'main reception more' 'meta reception more';
+    column-gap: 24px; padding: 12px 16px;
+  }
+  .now-card .more-link { align-self: center; }
+  .now-card .reception { align-self: center; justify-self: start; margin-top: 0; font-size: 14px; }
+  .now-card .reception-quality { gap: 8px; margin-bottom: 6px; }
+  .now-card .reception-quality .quality-label { font-size: 14px; line-height: 20px; }
+  .now-card .reception-percent { font-size: 28px; line-height: 32px; }
+  .now-card .reception-caption { font-size: 12px; line-height: 16px; }
+  .now-card .signal { height: 20px; gap: 3px; }
+  .now-card .signal span { width: 5px; }
+  .now-card .signal span:nth-child(1) { height: 5px; }
+  .now-card .signal span:nth-child(2) { height: 9px; }
+  .now-card .signal span:nth-child(3) { height: 13px; }
+  .now-card .signal span:nth-child(4) { height: 17px; }
+  .now-card .signal span:nth-child(5) { height: 20px; }
+}
 .more-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-left: 56px; min-height: 40px; }
 .alt-hint { color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; min-width: 0; white-space: nowrap; }
 .more-link {
