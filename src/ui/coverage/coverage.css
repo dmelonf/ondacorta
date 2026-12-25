@@ -5,7 +5,9 @@ dialog.sheet.sheet-wide { max-width: 960px; }
 .coverage-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 8px 0 12px; align-items: end; }
 .coverage-controls .field select { margin-top: 4px; width: 100%; border: 0; }
 @media (min-width: 560px) {
+  /* Region and noise side by side, the quantity under them. */
   .coverage-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .coverage-controls .segmented { grid-column: 1 / -1; }
 }
 .coverage-map { position: relative; display: flex; justify-content: center; margin: 0 -4px; min-height: 120px; }
 .coverage-map canvas { display: block; border-radius: 12px; touch-action: pan-y; cursor: crosshair; }

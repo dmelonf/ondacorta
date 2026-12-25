@@ -8,7 +8,7 @@ import { isSuspended } from '../data/suspensions';
 import type { ScheduleData, ScheduleEntry } from '../data/types';
 import { inferAntenna, powerFor, voacapTxGain, type AntennaModel, type VoacapTxGain } from '../propagation/antenna';
 import { transmissionContext } from '../propagation/transmission-context';
-import { computeCoverageChunk, defaultRegionFor, type CoverageJob } from '../propagation/coverage';
+import { computeCoverageChunk, type CoverageJob } from '../propagation/coverage';
 import { emptyResult, mergeChunk, nodeCount, nodeLatLon, type CoverageGridResult, type GridSpec } from '../propagation/coverage-grid';
 import {
   NOISE_ENVIRONMENTS,
@@ -406,7 +406,6 @@ export class EngineHost {
         freqMHz: e.khz / 1000,
         assumptions,
         patternKey: voacapTxGain(assumptions.antenna)?.key ?? null,
-        defaultRegion: defaultRegionFor(e.target, tx),
         dayStartMs,
         hours,
       },

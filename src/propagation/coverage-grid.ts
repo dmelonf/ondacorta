@@ -120,15 +120,20 @@ export function progressiveOrder(g: GridSpec): { order: Int32Array; passStart: n
   return { order, passStart };
 }
 
-/** The region of the selector whose bounds contain a point with the smallest area, else the world. */
-export function smallestRegionContaining(p: { lat: number; lon: number }): RegionId {
+function regionContains(id: RegionId, p: { lat: number; lon: number }): boolean {
+  const b = REGIONS[id].bounds;
+  const lon = b.east > 180 && p.lon < b.west ? p.lon + 360 : p.lon;
+  return p.lat >= b.south && p.lat <= b.north && lon >= b.west && lon <= b.east;
+}
+
+/** The region of the selector whose bounds contain all the points with the smallest area, else the world. */
+export function smallestRegionContaining(...points: { lat: number; lon: number }[]): RegionId {
   let best: RegionId = 'world';
   let bestArea = Infinity;
   for (const id of REGION_ORDER) {
     if (id === 'world') continue;
+    if (!points.every((p) => regionContains(id, p))) continue;
     const b = REGIONS[id].bounds;
-    const lon = b.east > 180 && p.lon < b.west ? p.lon + 360 : p.lon;
-    if (p.lat < b.south || p.lat > b.north || lon < b.west || lon > b.east) continue;
     const area = (b.north - b.south) * (b.east - b.west) * Math.cos((((b.north + b.south) / 2) * Math.PI) / 180);
     if (area < bestArea) {
       bestArea = area;
@@ -333,4 +338,14 @@ export function coverageCsv(r: CoverageGridResult, metadata: readonly [string, s
     );
   }
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * The region a map opens on: the smallest one that shows both the listener and the transmitter;
+ * when none does (a transmitter on another continent), the listener's own. A listener thus always
+ * sees where they are, and the transmitter too when a region holds both.
+ */
+export function initialRegion(listener: { lat: number; lon: number }, tx: { lat: number; lon: number }): RegionId {
+  const both = smallestRegionContaining(listener, tx);
+  return both !== 'world' ? both : smallestRegionContaining(listener);
 }

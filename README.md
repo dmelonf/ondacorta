@@ -26,6 +26,10 @@ The code and developer documentation are in English.
   reception, in alphabetical order or narrowed by the search. Results are grouped by station,
   with the next broadcasts (frequency, language, days, local times, estimated reception) and the
   full schedule; unconfirmed, inactive and out-of-service broadcasts are labelled.
+- **Coverage map:** from a station's details, the predicted reception of that transmission over
+  a region, hour by hour. It opens on the region that shows you and the transmitter (else
+  yours); region, electrical noise and, when the transmitter's power is not known, the power
+  can be changed on the map.
 - **Schedules:** EiBi, the current season, updated daily. Transmitter power, azimuth and
   antenna from the HFCC public schedule, for the transmissions it also lists. For WRMI's site
   (Okeechobee, Florida), WRMI's own published schedule corrects and completes EiBi.

@@ -11,7 +11,7 @@
  * coefficients (loaded once per worker) and the antenna pattern (txPattern's cache).
  */
 import type { LatLon } from '../geo/geodesy';
-import { targetPoint, voacapTxGain, type AntennaModel } from './antenna';
+import { voacapTxGain, type AntennaModel } from './antenna';
 import {
   BANDWIDTH_DB,
   NOISE_ENVIRONMENTS,
@@ -26,10 +26,8 @@ import {
 import {
   COVERAGE_FIELDS,
   EXTRA_THRESHOLDS_DBHZ,
-  smallestRegionContaining,
   type CoverageChunk,
   type CoverageField,
-  type RegionId,
 } from './coverage-grid';
 
 /** Everything a coverage computation needs besides the receiving points; structured-cloneable. */
@@ -118,15 +116,4 @@ export function computeCoverageChunk(
     modes[k] = v.mode;
   }
   return { nodes, values, modes };
-}
-
-/**
- * The region shown first: the smallest predefined region containing the representative point of
- * the transmission's target area; for a target without one (a domestic or worldwide service),
- * the one containing the transmitter.
- */
-export function defaultRegionFor(target: string, tx: LatLon): RegionId {
-  const p = target && target !== 'Glo' ? targetPoint(target) : null;
-  if (target === 'Glo') return 'world';
-  return smallestRegionContaining(p ?? tx);
 }

@@ -77,6 +77,15 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    agree, otherwise the range ("Débil a buena"). A broadcast of a quarter hour or less gets
    exactly the estimate the list of stations on the air gives at that time (tested). Inactive
    (EiBi code 8) and suspended rows get none; neither do unknown sites.
+9. **Coverage map** (`src/propagation/coverage.ts`, `src/ui/coverage/`). The details' "Mapa de
+   cobertura" predicts the selected transmission at a grid of receiving points over a region,
+   one hour of the day at a time, with the point prediction of the listing and an isotropic
+   receiving antenna. It opens on the smallest predefined region that shows both the listener
+   and the transmitter, else on the listener's own (`initialRegion`): the listener's place is
+   always on it. The region, the electrical noise (starting from the setting, "Barrio
+   residencial" by default) and, when the transmitter's power is assumed, the power (1–500 kW,
+   the assumption marked "supuesta") can be changed on the map. A chosen power is taken as given
+   (σ = 0) and is noted in the CSV.
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour, noise setting and antenna pattern. On an Apple-silicon laptop, a full ranking of the
@@ -260,7 +269,7 @@ meaning.
   roughly independent of antenna efficiency. This breaks down on the highest bands in very
   quiet places, where the receiver's own noise may dominate; there the model is optimistic.
 - **Bandwidth:** 5 kHz (typical narrow AM filter).
-- **Man-made noise** at 3 MHz (VOACAP/ITU-R P.372 categories; "Opciones avanzadas" → "Ruido eléctrico en tu zona"):
+- **Man-made noise** at 3 MHz (VOACAP/ITU-R P.372 categories; "Opciones avanzadas" → "Ruido eléctrico en tu zona"; the coverage map has its own choice, starting from this one):
 
   | Setting | dBW/Hz at 3 MHz |
   |---|---|

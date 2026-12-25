@@ -7,7 +7,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gridSpec, nodeCount, type RegionId } from '../src/propagation/coverage-grid';
+import { targetPoint } from '../src/propagation/antenna';
+import { gridSpec, nodeCount, smallestRegionContaining, type RegionId } from '../src/propagation/coverage-grid';
 import type { CoverageJob } from '../src/propagation/coverage';
 import { EngineHost } from '../src/worker/engine-host';
 
@@ -52,7 +53,7 @@ for (const khz of khzs) {
     utcHour: hour + 0.5,
     noise: 'residential',
   };
-  for (const [region, step] of [['world', 2], [s.defaultRegion, undefined], ['world', 4]] as [RegionId, number | undefined][]) {
+  for (const [region, step] of [['world', 2], [smallestRegionContaining(targetPoint(e.target) ?? s.tx), undefined], ['world', 4]] as [RegionId, number | undefined][]) {
     const g = gridSpec(region, step);
     await host.coverageGrid(job, gridSpec(region, 8)); // warm-up (month, pattern)
     const before = mb();

@@ -21,6 +21,7 @@ import {
   SNR_BANDS,
   coverageCsv,
   gridSpec,
+  initialRegion,
   nodeLatLon,
   type CoverageGridResult,
   type RegionId,
@@ -43,6 +44,9 @@ import './coverage.css';
 
 const C = coverageUi;
 const HOUR = 3600_000;
+/** Powers offered when the transmitter's power is assumed (kW), besides the assumed one. */
+const POWER_CHOICES_KW = [1, 5, 10, 25, 50, 100, 250, 500];
+
 /** Wait after the last change of the hour or region before computing (the slider moves in steps). */
 const DEBOUNCE_MS = 150;
 /** Time each hour stays on screen when playing, at least. */
@@ -73,7 +77,7 @@ export default function CoverageSheet({
   entryId,
   timeMs,
   location,
-  noise,
+  noise: initialNoise,
 }: {
   open: boolean;
   onClose: () => void;
@@ -82,6 +86,7 @@ export default function CoverageSheet({
   /** The time the map opens at. Read once: the app's minute tick must not reload an open map. */
   timeMs: number;
   location: ReceiverLocation;
+  /** The noise the map opens with (the app's setting); the sheet has its own choice. */
   noise: NoiseEnvironment;
 }) {
   const entry = data.entries[entryId];
@@ -95,6 +100,9 @@ export default function CoverageSheet({
   const [status, setStatus] = useState<Status>({ kind: 'loading' });
   const [region, setRegion] = useState<RegionId>('world');
   const [quantity, setQuantity] = useState<Quantity>('snr');
+  const [noise, setNoise] = useState<NoiseEnvironment>(initialNoise);
+  // A power chosen in place of an assumed one (kW); null: the assumption.
+  const [chosenKw, setChosenKw] = useState<number | null>(null);
   const [hour, setHour] = useState(() => new Date(openedAtMs).getUTCHours());
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<CoverageGridResult | null>(null);
@@ -114,7 +122,7 @@ export default function CoverageSheet({
         if (!alive) return;
         if (!r.setup) return setStatus({ kind: 'none' });
         setSetup(r.setup);
-        setRegion(r.setup.defaultRegion);
+        setRegion(initialRegion(location, r.setup.tx));
       })
       .catch(() => alive && setStatus({ kind: 'failed' }));
     return () => {
@@ -124,6 +132,11 @@ export default function CoverageSheet({
 
   const grid = useMemo(() => gridSpec(region), [region]);
   const hourInfo = setup?.hours[hour] ?? null;
+  // A chosen power is taken as given: no uncertainty (it only widens reliability_app in the CSV).
+  const power = useMemo(
+    () => (setup ? (chosenKw === null ? setup.assumptions.power : { ...setup.assumptions.power, kw: chosenKw, sigmaDb: 0 }) : null),
+    [setup, chosenKw],
+  );
 
   const job: CoverageJob | null = useMemo(
     () =>
@@ -132,14 +145,14 @@ export default function CoverageSheet({
             tx: setup.tx,
             freqMHz: setup.freqMHz,
             antenna: setup.assumptions.antenna,
-            power: setup.assumptions.power,
+            power: power!,
             month: hourInfo.month,
             ssn: hourInfo.ssn,
             utcHour: hour + 0.5,
             noise,
           }
         : null,
-    [setup, hourInfo, hour, noise],
+    [setup, hourInfo, hour, noise, power],
   );
   const key = job
     ? [entryId, job.month, job.ssn, hour, region, grid.stepDeg, noise, setup!.patternKey ?? JSON.stringify(job.antenna), job.power.kw, job.power.sigmaDb].join('|')
@@ -273,7 +286,8 @@ export default function CoverageSheet({
       ? C.antennaDirectional(formatInt(a.antenna.gainDbi), formatInt(a.antenna.azimuthDeg))
       : C.antennaOmni(formatInt(a.antenna.gainDbi))
     : '';
-  const powerText = a ? C.power(formatInt(a.power.kw), a.power.assumed) : '';
+  const powerText = a ? (chosenKw === null ? C.power(formatInt(a.power.kw), a.power.assumed) : C.powerChosen(formatInt(chosenKw))) : '';
+  const powerChoices = a?.power.assumed ? [...new Set([...POWER_CHOICES_KW, a.power.kw])].sort((x, y) => x - y) : [];
   const siteText = site ? `${site.name}, ${countryName(site.country)}` : '';
   const hourStart = setup ? setup.dayStartMs + hour * HOUR : openedAtMs;
   const utc = (ms: number) => formatTime(ms, 'UTC');
@@ -331,7 +345,12 @@ export default function CoverageSheet({
         'antenna',
         `${an.kind}${an.designation ? ` ${an.designation}` : ''}; azimuth ${an.azimuthDeg ?? 'none'} deg (${an.basis}); max gain ${an.gainDbi.toFixed(1)} dBi; ${setup.patternKey ? `pattern in VOACAP: ${setup.patternKey}` : 'generic pattern added after VOACAP'}`,
       ],
-      ['power', `${pw.kw} kW (${pw.source}${pw.assumed ? ', assumed' : ''}; sigma ${pw.sigmaDb.toFixed(1)} dB)`],
+      [
+        'power',
+        chosenKw === null
+          ? `${pw.kw} kW (${pw.source}${pw.assumed ? ', assumed' : ''}; sigma ${pw.sigmaDb.toFixed(1)} dB)`
+          : `${chosenKw} kW (chosen on the map in place of the assumed ${pw.kw} kW, ${pw.source}; sigma 0 dB)`,
+      ],
       ['date_utc', new Date(hourStart).toISOString().slice(0, 10)],
       ['hour_utc', `${hour}:00-${hour + 1}:00, evaluated at ${hour}:30 (${hourInfo.onAir ? 'on air' : 'off air: hypothetical'})`],
       ['month', String(hourInfo.month)],
@@ -404,6 +423,35 @@ export default function CoverageSheet({
                   ))}
                 </select>
               </div>
+              <div className="field">
+                <label htmlFor="coverage-noise">{C.noise}</label>
+                <select id="coverage-noise" value={noise} onChange={(e) => setNoise(e.target.value as NoiseEnvironment)}>
+                  {(Object.keys(ui.advanced.noise) as NoiseEnvironment[]).map((k) => (
+                    <option key={k} value={k}>
+                      {ui.advanced.noise[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {powerChoices.length > 0 && (
+                <div className="field">
+                  <label htmlFor="coverage-power">{C.powerLabel}</label>
+                  <select
+                    id="coverage-power"
+                    value={chosenKw ?? a!.power.kw}
+                    onChange={(e) => {
+                      const kw = Number(e.target.value);
+                      setChosenKw(kw === a!.power.kw ? null : kw);
+                    }}
+                  >
+                    {powerChoices.map((kw) => (
+                      <option key={kw} value={kw}>
+                        {C.power(formatInt(kw), kw === a!.power.kw)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="segmented" role="group" aria-label={C.quantity}>
                 <button type="button" aria-pressed={quantity === 'snr'} onClick={() => setQuantity('snr')}>
                   {C.showSnr}

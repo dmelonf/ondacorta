@@ -3,7 +3,7 @@ import type { NoiseEnvironment, QualityLevel } from '../propagation/reception';
 import type { Programme } from '../ranking/rank';
 import type { KpSeries, KpValue, SolarIndex } from '../spaceweather';
 import type { AntennaModel, PowerAssumption } from '../propagation/antenna';
-import type { CoverageChunk, RegionId } from '../propagation/coverage-grid';
+import type { CoverageChunk } from '../propagation/coverage-grid';
 import type { CoverageJob } from '../propagation/coverage';
 
 export interface RankRequest {
@@ -138,7 +138,6 @@ export interface CoverageSetupResponse {
     assumptions: TransmissionAssumptions;
     /** Key of the documented pattern used inside VOACAP, or null for the generic antenna. */
     patternKey: string | null;
-    defaultRegion: RegionId;
     dayStartMs: number;
     hours: CoverageHour[];
   } | null;

@@ -6,6 +6,7 @@ import type { CoverageStrings } from './coverage-es';
 export const coverageEn: CoverageStrings = {
   title: 'Coverage map',
   region: 'Region',
+  noise: 'Electrical noise',
   regions: {
     world: 'World',
     americas: 'The Americas',
@@ -42,6 +43,8 @@ export const coverageEn: CoverageStrings = {
   antennaDirectional: (gain: string, azimuth: string) => `directional antenna, ${gain} dBi towards ${azimuth}°`,
   antennaOmni: (gain: string) => `non-directional antenna, ${gain} dBi`,
   power: (kw: string, assumed: boolean) => `${kw} kW${assumed ? ' (assumed)' : ''}`,
+  powerChosen: (kw: string) => `${kw} kW (chosen)`,
+  powerLabel: 'Transmitter power (not known)',
   when: (date: string, from: string, to: string, mid: string) => `${date}, ${from}–${to} UTC (calculated at ${mid} UTC)`,
   caption: (noise: string, step: string) =>
     `Estimate for a typical day of the month (VOACAP median), with an isotropic receiving antenna and “${noise}” electrical noise. Each square is a point calculated every ${step}°; there is no interpolation between points.`,

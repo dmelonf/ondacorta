@@ -8,6 +8,7 @@ import type { Widen } from './es';
 export const coverageEs = {
   title: 'Mapa de cobertura',
   region: 'Región',
+  noise: 'Ruido eléctrico',
   regions: {
     world: 'Mundo',
     americas: 'América',
@@ -44,6 +45,9 @@ export const coverageEs = {
   antennaDirectional: (gain: string, azimuth: string) => `antena direccional de ${gain} dBi hacia ${azimuth}°`,
   antennaOmni: (gain: string) => `antena no direccional de ${gain} dBi`,
   power: (kw: string, assumed: boolean) => `${kw} kW${assumed ? ' (supuesta)' : ''}`,
+  powerChosen: (kw: string) => `${kw} kW (elegida)`,
+  /** Only when the power is assumed: another value can be chosen. */
+  powerLabel: 'Potencia del transmisor (no conocida)',
   when: (date: string, from: string, to: string, mid: string) => `${date}, ${from}–${to} UTC (calculado a las ${mid} UTC)`,
   caption: (noise: string, step: string) =>
     `Estimación para un día típico del mes (mediana de VOACAP), con antena receptora isotrópica y ruido eléctrico “${noise}”. Cada cuadro es un punto calculado cada ${step}°; no se interpola entre puntos.`,
