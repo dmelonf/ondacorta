@@ -18,6 +18,18 @@ describe('reliability wording', () => {
     expect(s(100)).toContain('casi todos los días del mes');
     expect(s(4)).toContain('menos de 1 de cada 20 días del mes');
     expect(s(0)).toContain('menos de 1 de cada 20 días del mes');
+    // Never 0 or 100 %: the rounded extremes are said as bounds.
+    expect(s(100)).toContain('(> 99 %;');
+    expect(s(0)).toContain('(< 1 %;');
+    expect(s(99)).toContain('(99 %;');
+  });
+
+  it('gives the cards a short probability', () => {
+    expect(es.probability(80)).toBe('Probabilidad 80 %');
+    expect(es.probability(100)).toBe('Probabilidad > 99 %');
+    expect(es.probability(0)).toBe('Probabilidad < 1 %');
+    expect(en.probability(80)).toBe('Probability 80%');
+    expect(en.probability(100)).toBe('Probability > 99%');
   });
 
   it('says it in tenths of the days of the month in English', () => {

@@ -2,7 +2,7 @@
  * English interface strings, with the same keys as es.ts (the type checks it). British spelling,
  * day-month dates and 24-hour times, as in most of the shortwave world.
  */
-import type { Strings } from './es';
+import { boundedPercent, type Strings } from './es';
 
 /** "a geomagnetic storm" -> "A geomagnetic storm". */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -47,6 +47,7 @@ export const en: Strings = {
   backToNow: 'Back to the current time',
   at: 'at',
   estimatedReception: 'Estimated reception',
+  probability: (percent: number) => `Probability ${boundedPercent(percent)}%`,
   until: 'Until',
   untilTomorrow: 'Until tomorrow at',
   untilMidnight: 'Until midnight',
@@ -276,7 +277,7 @@ export const en: Strings = {
           : percent < 5
             ? 'on fewer than 1 day in 20'
             : `on about ${tenths} ${tenths === 1 ? 'day' : 'days'} out of 10 in the month`;
-      return `According to the model, reception at this hour would be ${fair.toLowerCase()} or better ${days}, assuming the station is on air (${percent}%; “${fair}” threshold: ${threshold} dB in 5 kHz).`;
+      return `According to the model, reception at this hour would be ${fair.toLowerCase()} or better ${days}, assuming the station is on air (${boundedPercent(percent)}%; “${fair}” threshold: ${threshold} dB in 5 kHz).`;
     },
     signal: 'Estimated received power',
     noise: (dbwHz: string) => `noise ${dbwHz} dBW/Hz`,

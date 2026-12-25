@@ -25,6 +25,9 @@
   --md-tertiary-container: #005048;
   --md-on-tertiary-container: #9cf2e6;
   --md-error: #ffb4ab;
+  /* Probability of reception (outside the M3 roles): a bright violet, OKLab L 0.74, C 0.14, hue 296°;
+     7.7:1 on the background. */
+  --probability: #b397f9;
   --md-inverse-surface: #e2e2e9;
   --md-inverse-on-surface: #2e3036;
   --md-scrim: rgba(0, 0, 0, 0.55);
@@ -217,6 +220,7 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 .station-name { font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
 .quality { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .quality-label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--md-on-surface-variant); white-space: nowrap; }
+.quality .probability { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--probability); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .freq-row { display: flex; align-items: baseline; margin: 2px 0 0 56px; }
 .freq {

@@ -9,10 +9,12 @@ import type { ScheduleData } from '../../data/types';
 import { requestCoverageSetup } from '../../hooks/usePredictions';
 import { ui } from '../../i18n';
 import { coverageUi } from '../../i18n/coverage';
+import { boundedPercent } from '../../i18n/es';
 import { formatDate, formatDec1, formatInt, formatKhz, formatTime } from '../../i18n/format';
 import { countryName, locationLabel, stationDisplayName } from '../../i18n/names';
 import {
   BAND_COLOURS,
+  MUTED_BAND_COLOURS,
   REGION_ORDER,
   RELIABILITY_BANDS,
   SNR_BANDS,
@@ -234,12 +236,14 @@ export default function CoverageSheet({
     drawMap(ctx, 0, 0, proj, { grid, result: result && result.grid.region === grid.region ? result : null, quantity, land: landPath, markers, hypothetical });
   }, [proj, result, quantity, landPath, markers, hypothetical, tick, grid]);
 
+  // Off air the map and its legend are in the muted colours: the same bands, so the labels hold.
   const legend: LegendItem[] = useMemo(() => {
+    const colours = hypothetical ? MUTED_BAND_COLOURS : BAND_COLOURS;
     if (quantity === 'snr') {
       const items: LegendItem[] = [...SNR_BANDS]
         .reverse()
         .map((b, k, arr) => ({
-          colour: BAND_COLOURS[SNR_BANDS.length - 1 - k],
+          colour: colours[SNR_BANDS.length - 1 - k],
           label:
             k === 0
               ? C.bandAtLeast(ui.quality[b.level], `${formatInt(b.minDb)} dB`)
@@ -252,12 +256,12 @@ export default function CoverageSheet({
     const items: LegendItem[] = [...RELIABILITY_BANDS]
       .reverse()
       .map((from, k, arr) => ({
-        colour: BAND_COLOURS[RELIABILITY_BANDS.length - 1 - k],
+        colour: colours[RELIABILITY_BANDS.length - 1 - k],
         label: k === 0 ? C.percentAtLeast(pct(from)) : C.percentBetween(pct(from), pct(arr[k - 1])),
       }));
     items.push({ colour: null, label: C.belowPercent(pct(RELIABILITY_BANDS[0])) });
     return items;
-  }, [quantity]);
+  }, [quantity, hypothetical]);
   const legendTitle = quantity === 'snr' ? C.legendSnr : C.legendReliability(ui.quality.fair, formatInt(QUALITY_THRESHOLDS_DB.fair));
 
   const name = stationDisplayName(station.name);
@@ -359,7 +363,8 @@ export default function CoverageSheet({
     const rel = result.values.reliabilityVoacap[tip.node];
     if (Number.isNaN(snr)) return `${where}: ${C.noValue}`;
     const snrText = snr < SNR_DISPLAY_FLOOR_DB ? `< ${formatInt(SNR_DISPLAY_FLOOR_DB)}` : formatDec1(snr);
-    return `${where}: ${C.tooltip(snrText, qualityText(qualityFromSnr(snr)), formatInt(rel * 100))}`;
+    const values = C.tooltip(snrText, qualityText(qualityFromSnr(snr)), boundedPercent(Math.round(rel * 100)));
+    return `${where}: ${hypothetical ? C.tooltipIfOnAir(values) : values}`;
   })();
 
   const localPlace = locationLabel(location);
@@ -421,6 +426,12 @@ export default function CoverageSheet({
                   {tipText}
                 </div>
               )}
+              {hypothetical && (
+                <p className="coverage-offair" role="status">
+                  <Icon name="info" size={18} />
+                  <span>{C.offAirNote}</span>
+                </p>
+              )}
               {status.kind === 'computing' && (
                 <div className="coverage-progress" role="status">
                   <div style={{ width: `${Math.round(fraction * 100)}%` }} />
@@ -428,8 +439,6 @@ export default function CoverageSheet({
                 </div>
               )}
             </div>
-
-            {hypothetical && <p className="status-note">{C.offAirNote}</p>}
 
             <div className="coverage-time">
               <div className="coverage-time-row">

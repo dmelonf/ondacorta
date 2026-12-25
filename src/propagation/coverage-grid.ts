@@ -222,6 +222,12 @@ export function mergeChunk(r: CoverageGridResult, c: CoverageChunk): void {
  * has no colour: the land and sea show through.
  */
 export const BAND_COLOURS = ['#00665d', '#00877c', '#3ba99d', '#63ccc0', '#88f1e3'] as const;
+/**
+ * The bands at an hour when the transmitter is off air (a hypothetical map): blue-greys in the
+ * same order, evenly spaced in lightness (OKLab L 0.40 to 0.78), so that they cannot be taken for
+ * the on-air colours and the legend, drawn in them too, stays right.
+ */
+export const MUTED_BAND_COLOURS = ['#44484e', '#5e6269', '#797d85', '#959aa1', '#b3b8bf'] as const;
 
 /** SNR bands: the app's quality levels, weakest coloured first. */
 export const SNR_BANDS: readonly { level: Exclude<QualityLevel, 'unlikely'>; minDb: number }[] = [

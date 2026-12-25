@@ -49,6 +49,7 @@ export const coverageEs = {
     `Estimación para un día típico del mes (mediana de VOACAP), con antena receptora isotrópica y ruido eléctrico “${noise}”. Cada cuadro es un punto calculado cada ${step}°; no se interpola entre puntos.`,
   tapHint: 'Tocá el mapa para ver los valores de un punto.',
   tooltip: (snr: string, quality: string, percent: string) => `${snr} dB (${quality}) · ${percent} % de los días`,
+  tooltipIfOnAir: (values: string) => `si transmitiera, ${values}`,
   noValue: 'sin valor',
   downloadPng: 'Descargar imagen',
   downloadCsv: 'Descargar datos (CSV)',

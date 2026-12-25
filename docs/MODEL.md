@@ -153,7 +153,7 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 | `snrDb` | VOACAP's monthly-median SNR in the 5 kHz AM bandwidth, adjusted for power and antenna | Ranking, categories, Datos técnicos |
 | `snrDbHz` | The same in 1 Hz: `snrDb + 37.0` | Datos técnicos |
 | `voacapLowerDecileDb`, `voacapUpperDecileDb` | VOACAP's own day-to-day deciles | Datos técnicos |
-| `reliabilityVoacap` | Probability that the SNR reaches the "Regular" threshold, from VOACAP's own deciles: the fraction of days of the month on which it does, for the transmitter as assumed | Datos técnicos ("about 7 days in 10"), coverage map, its CSV (`reliability_voacap`) |
+| `reliabilityVoacap` | Probability that the SNR reaches the "Regular" threshold, from VOACAP's own deciles: the fraction of days of the month on which it does, for the transmitter as assumed | Listing cards ("Probabilidad 70 %"), Datos técnicos ("about 7 days in 10"), coverage map, its CSV (`reliability_voacap`) |
 | `snrLowerDecileDb`, `snrUpperDecileDb` | VOACAP's deciles widened by the power and antenna-gain uncertainties | Not shown; for analysis |
 | `reliability` | The same probability from the widened deciles | Coverage-map CSV (`reliability_app`); for analysis |
 | `signalDbw`, `fieldDbuV` | Received power and field strength on the median night | Datos técnicos |
@@ -221,10 +221,12 @@ lie above or below the assumed ones. The estimate therefore also keeps VOACAP's 
 (`voacapLowerDecileDb`, `voacapUpperDecileDb`) and the probability computed from them around the
 same median (`reliabilityVoacap`): VOACAP's REL at the app's threshold, the fraction of days for
 a transmitter exactly as assumed. The two coincide when nothing is uncertain (σ = 0). The app
-shows `reliabilityVoacap`, with VOACAP's own deciles, in the technical details and on the
-coverage map: "according to the model, reception at this hour would be fair or better on about
-7 days out of 10 in the month, assuming the station is on air". `reliability` stays in the
-coverage map's CSV (`reliability_app`) and is kept for analysis. The ranking orders by the median
+shows `reliabilityVoacap` under the quality on each card of the listing ("Probabilidad 70 %"),
+and with VOACAP's own deciles in the technical details and on the coverage map: "according to
+the model, reception at this hour would be fair or better on about 7 days out of 10 in the
+month, assuming the station is on air". Rounded to 0 or 100 %, it is shown as "< 1 %" or
+"> 99 %": the model does not rule reception in or out. `reliability` stays in the coverage map's
+CSV (`reliability_app`) and is kept for analysis. The ranking orders by the median
 SNR, which neither probability enters. Over the whole schedule the two probabilities differ by
 1.7 percentage points on average (absolute), by 10 or more in 4 % of the transmissions, almost
 all of them stations whose power is assumed (docs/VALIDATION.md, `validation/reliability-compare.ts`).

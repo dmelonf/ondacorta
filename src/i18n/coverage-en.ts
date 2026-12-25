@@ -47,6 +47,7 @@ export const coverageEn: CoverageStrings = {
     `Estimate for a typical day of the month (VOACAP median), with an isotropic receiving antenna and “${noise}” electrical noise. Each square is a point calculated every ${step}°; there is no interpolation between points.`,
   tapHint: 'Tap the map to see the values at a point.',
   tooltip: (snr: string, quality: string, percent: string) => `${snr} dB (${quality}) · ${percent}% of days`,
+  tooltipIfOnAir: (values: string) => `if on air, ${values}`,
   noValue: 'no value',
   downloadPng: 'Download image',
   downloadCsv: 'Download data (CSV)',

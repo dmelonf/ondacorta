@@ -2,6 +2,12 @@
  * Spanish (Argentina) interface strings. All user-facing text lives here so the interface can be
  * localized by adding a sibling file with the same keys (src/i18n/index.ts chooses one).
  */
+/**
+ * A probability in whole percent, never 0 or 100: the model cannot rule reception in or out.
+ * "> 99" and "< 1" stand for the rounded extremes.
+ */
+export const boundedPercent = (percent: number): string => (percent >= 100 ? '> 99' : percent <= 0 ? '< 1' : String(percent));
+
 export const es = {
   locale: 'es-AR',
   /** The page's lang attribute. */
@@ -44,6 +50,8 @@ export const es = {
   backToNow: 'Volver al horario actual',
   at: 'a las',
   estimatedReception: 'Recepción estimada',
+  /** Under the quality on a card: VOACAP's reliability (details.reliabilityValue says what it is). */
+  probability: (percent: number) => `Probabilidad ${boundedPercent(percent)} %`,
   until: 'Hasta las',
   untilTomorrow: 'Hasta mañana a las',
   untilMidnight: 'Hasta la medianoche',
@@ -290,7 +298,7 @@ export const es = {
           : percent < 5
             ? 'menos de 1 de cada 20 días del mes'
             : `aproximadamente ${Math.round(percent / 10)} de cada 10 días del mes`
-      }, suponiendo que la emisora esté transmitiendo (${percent} %; umbral “${fair}”: ${threshold} dB en 5 kHz).`,
+      }, suponiendo que la emisora esté transmitiendo (${boundedPercent(percent)} %; umbral “${fair}”: ${threshold} dB en 5 kHz).`,
     signal: 'Potencia recibida estimada',
     noise: (dbwHz: string) => `ruido ${dbwHz} dBW/Hz`,
     field: 'Intensidad de campo estimada',

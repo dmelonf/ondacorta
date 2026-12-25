@@ -8,6 +8,7 @@
  */
 import {
   BAND_COLOURS,
+  MUTED_BAND_COLOURS,
   PROGRESSIVE_FACTORS,
   bandOf,
   type CoverageGridResult,
@@ -98,11 +99,13 @@ export interface MapDrawing {
   quantity: Quantity;
   land: Path2D | null;
   markers: Marker[];
-  /** The hour is off air: the cells are drawn fainter. */
+  /** The hour is off air: the cells are drawn in the muted colours (MUTED_BAND_COLOURS). */
   hypothetical: boolean;
 }
 
-const BAND_RGB = BAND_COLOURS.map((hex) => [1, 3, 5].map((o) => parseInt(hex.slice(o, o + 2), 16)));
+const rgb = (hex: string) => [1, 3, 5].map((o) => parseInt(hex.slice(o, o + 2), 16));
+const BAND_RGB = BAND_COLOURS.map(rgb);
+const MUTED_RGB = MUTED_BAND_COLOURS.map(rgb);
 let layer: HTMLCanvasElement | null = null;
 
 /**
@@ -123,7 +126,7 @@ export function shownNode(g: GridSpec, done: Uint8Array, row: number, col: numbe
 }
 
 /** The grid as an image, one pixel per node (north up), in the colour of each node's band. */
-function cellImage(r: CoverageGridResult, quantity: Quantity): HTMLCanvasElement {
+function cellImage(r: CoverageGridResult, quantity: Quantity, muted: boolean): HTMLCanvasElement {
   const g = r.grid;
   // The probability shown is VOACAP's reliability (a share of days of the month); the app's, with the
   // power and antenna uncertainties folded in, goes only into the CSV.
@@ -136,15 +139,16 @@ function cellImage(r: CoverageGridResult, quantity: Quantity): HTMLCanvasElement
   const c = layer.getContext('2d')!;
   const img = c.createImageData(g.nLon, g.nLat);
   const px = img.data;
+  const colours = muted ? MUTED_RGB : BAND_RGB;
   for (let row = 0; row < g.nLat; row++) {
     for (let col = 0; col < g.nLon; col++) {
       const i = shownNode(g, r.done, row, col);
       const k = i < 0 ? -1 : bandOf(quantity, v[i]);
       if (k < 0) continue;
       const o = ((g.nLat - 1 - row) * g.nLon + col) * 4;
-      px[o] = BAND_RGB[k][0];
-      px[o + 1] = BAND_RGB[k][1];
-      px[o + 2] = BAND_RGB[k][2];
+      px[o] = colours[k][0];
+      px[o + 1] = colours[k][1];
+      px[o + 2] = colours[k][2];
       px[o + 3] = 255;
     }
   }
@@ -205,13 +209,13 @@ export function drawMap(ctx: CanvasRenderingContext2D, ox: number, oy: number, p
     // uniform opacity: no cell is painted twice, and a node of the uncoloured band hides the
     // coarser cell that stood there before it was computed.
     const g = r.grid;
-    const image = cellImage(r, m.quantity);
+    const image = cellImage(r, m.quantity, m.hypothetical);
     const half = g.stepDeg / 2;
     const x0 = ox + p.x(g.bounds.west - half);
     const y0 = oy + p.y(g.bounds.south + (g.nLat - 1) * g.stepDeg + half);
     const w = g.nLon * g.stepDeg * p.sx, h = g.nLat * g.stepDeg * p.sy;
     ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = m.hypothetical ? 0.5 : 0.9;
+    ctx.globalAlpha = 0.9;
     ctx.drawImage(image, x0, y0, w, h);
     // The world wraps: the cells at −180° also show at +180°.
     if (g.wrap) ctx.drawImage(image, x0 + 360 * p.sx, y0, w, h);
