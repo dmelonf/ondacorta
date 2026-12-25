@@ -339,13 +339,3 @@ export function coverageCsv(r: CoverageGridResult, metadata: readonly [string, s
   }
   return `${lines.join('\n')}\n`;
 }
-
-/**
- * The region a map opens on: the smallest one that shows both the listener and the transmitter;
- * when none does (a transmitter on another continent), the listener's own. A listener thus always
- * sees where they are, and the transmitter too when a region holds both.
- */
-export function initialRegion(listener: { lat: number; lon: number }, tx: { lat: number; lon: number }): RegionId {
-  const both = smallestRegionContaining(listener, tx);
-  return both !== 'world' ? both : smallestRegionContaining(listener);
-}

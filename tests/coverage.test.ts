@@ -19,7 +19,6 @@ import {
   nodeCount,
   nodeLatLon,
   progressiveOrder,
-  initialRegion,
   smallestRegionContaining,
 } from '../src/propagation/coverage-grid';
 import { computeCoverageChunk, coverageEstimate, type CoverageJob } from '../src/propagation/coverage';
@@ -91,19 +90,12 @@ describe('coverage grids', () => {
     }
   });
 
-  it("open on the smallest region showing the listener and the transmitter, else the listener's", () => {
-    const buenosAires = { lat: -34.6, lon: -58.4 }, heidelberg = { lat: 49.4, lon: 8.7 };
-    const okeechobee = { lat: 27.46, lon: -80.93 }, brasilia = { lat: -15.8, lon: -47.9 };
-    const issoudun = { lat: 46.95, lon: 1.99 }, tiganesti = { lat: 44.75, lon: 26.08 };
-    expect(initialRegion(buenosAires, brasilia)).toBe('southAmerica');
-    expect(initialRegion(buenosAires, okeechobee)).toBe('americas');
-    expect(initialRegion(heidelberg, issoudun)).toBe('europe');
-    expect(initialRegion(heidelberg, tiganesti)).toBe('europe');
-    // A transmitter on another continent: the listener's own region, whatever the target area.
-    expect(initialRegion(heidelberg, okeechobee)).toBe('europe');
-    expect(initialRegion(buenosAires, tiganesti)).toBe('southAmerica');
-    // A listener outside every region: the world.
-    expect(initialRegion({ lat: -45, lon: -10 }, brasilia)).toBe('world');
+  it('find the smallest region holding all the points, else the world', () => {
+    const buenosAires = { lat: -34.6, lon: -58.4 }, brasilia = { lat: -15.8, lon: -47.9 };
+    const okeechobee = { lat: 27.46, lon: -80.93 }, heidelberg = { lat: 49.4, lon: 8.7 };
+    expect(smallestRegionContaining(buenosAires, brasilia)).toBe('southAmerica');
+    expect(smallestRegionContaining(buenosAires, okeechobee)).toBe('americas');
+    expect(smallestRegionContaining(heidelberg, okeechobee)).toBe('world');
     expect(smallestRegionContaining({ lat: -45, lon: -10 })).toBe('world');
   });
 

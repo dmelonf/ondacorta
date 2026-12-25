@@ -86,12 +86,11 @@ TypeScript port of VOACAP via DVOACAP) is documented in
 9. **Coverage map** (`src/propagation/coverage.ts`, `src/ui/coverage/`). The details' "Mapa de
    cobertura" predicts the selected transmission at a grid of receiving points over a region,
    one hour of the day at a time, with the point prediction of the listing and an isotropic
-   receiving antenna. It opens on the smallest predefined region that shows both the listener
-   and the transmitter, else on the listener's own (`initialRegion`): the listener's place is
-   always on it. The region, the electrical noise (starting from the setting, "Barrio
-   residencial" by default) and, when the transmitter's power is assumed, the power (1–500 kW,
-   the assumption marked "supuesta") can be changed on the map. A chosen power is taken as given
-   (σ = 0) and is noted in the CSV.
+   receiving antenna. It opens on the whole world (2° grid), where the transmitter, its beam and
+   the listener all show; the predefined regions (1° grid) can be chosen. The region, the
+   electrical noise (starting from the setting, "Barrio residencial" by default) and, when the
+   transmitter's power is assumed, the power (1–500 kW, the assumption marked "supuesta") can be
+   changed on the map. A chosen power is taken as given (σ = 0) and is noted in the CSV.
 
 Everything runs in a Web Worker. Results are cached per site, location, month, R12, quarter
 hour, noise setting and antenna pattern. On an Apple-silicon laptop, a full ranking of the
