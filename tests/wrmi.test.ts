@@ -12,7 +12,7 @@ import type { DataMeta } from '../src/data/meta';
 import { parseWrmiSheet } from '../src/data/sources/wrmi';
 import { cellRef, firstSheetPath, parseCellBorders, parseSharedStrings, parseSheet } from '../src/data/sources/xlsx';
 import type { ScheduleData, ScheduleEntry } from '../src/data/types';
-import { extractWrmi, formatWeekdays, namedBroadcasters, namedLanguages, type WrmiExtract } from '../src/data/wrmi-extract';
+import { extractWrmi, formatWeekdays, namedBroadcasters, namedLanguages, tableBroadcasters, type WrmiExtract, type WrmiRelay } from '../src/data/wrmi-extract';
 import { WRMI_ANTENNAS, wrmiAntennasFor } from '../src/data/wrmi-antennas';
 import { WRMI_SITE } from '../src/data/wrmi-facility';
 import { addWrmiAzimuths, mergeWrmi } from '../src/data/wrmi-merge';
@@ -259,6 +259,20 @@ describe("WRMI's schedule", () => {
     expect(parseWrmiSheet(parseSheet('<sheetData><c r="A1" t="inlineStr"><is><t>Hello</t></is></c></sheetData>', []))).toBeNull();
     expect(() => readWrmiSchedule(files, 'now', { ...SMALL_WRMI, minRelays: 50 })).toThrow(/incomplete/);
   });
+
+  it("reads another time buyer's programme as WRMI's own when its label names one language", () => {
+    const s = new Sheet();
+    grid(s);
+    tableHeader(s, 110, 'B', 'ET');
+    row(s, 113, '7:00 PM', ['Zion in Travail Spanish', 'Dialogando en el Camino', 'Show A', 'German (Spanish on Saturday)', 'Show A', 'Show A', 'Show A'], '9955');
+    row(s, 114, '7:30 PM', ['Show B', 'Show B', 'Show B', 'Show B', 'Show B', 'Show B', 'Show B'], '9955');
+    const own = parseWrmiSheet(parseSheet(s.xml(), [], parseCellBorders(STYLES)))!;
+    const r = extractWrmi(own, 'now');
+    // Monday 7 PM EST is Tuesday 0000 UTC; a title in Spanish names no language, two languages are ambiguous.
+    expect(r.extract.relays.map(relayKey)).toEqual(['9955 0000-0030 Tu WRMI Radio Miami Int. S']);
+    expect(r.extract.relays[0]).toMatchObject({ validFrom: '2026-11-01', validTo: '2027-03-13', basis: 'ET', system: 'B' });
+    expect(r.stats.recognised).toBe(1);
+  });
 });
 
 describe('labels', () => {
@@ -271,6 +285,15 @@ describe('labels', () => {
     expect(namedBroadcasters('WRN Russian Radio Prague International').map((x) => x.text)).toEqual(['Radio Prague International']);
     expect(namedLanguages('RAE Argentina in German (Spanish on Saturday and Sunday)')).toEqual(['S', 'D']);
     expect(namedBroadcasters('Ledbetter\'s Bible A. Living the Bible')).toEqual([]);
+  });
+
+  it("takes a programme naming no broadcaster but one language as WRMI's own", () => {
+    const station = (label: string) => tableBroadcasters(label).map((n) => [n.broadcaster.station, namedLanguages(n.text)]);
+    expect(station('Zion in Travail Spanish')).toEqual([['WRMI Radio Miami Int.', ['S']]]);
+    expect(station("God's Mighty Word (español)")).toEqual([['WRMI Radio Miami Int.', ['S']]]);
+    expect(station('Radio Prague International')).toEqual([['Radio Prague', []]]); // a named broadcaster first
+    expect(station('Dialogando en el Camino')).toEqual([]); // the language of a title is not read
+    expect(station('German (Spanish on Saturday and Sunday)')).toEqual([]);
   });
 
   it('writes weekdays as EiBi does', () => {
@@ -499,6 +522,116 @@ describe('merging WRMI\'s schedule', () => {
 });
 
 // --- Update pipeline -----------------------------------------------------------------------------
+
+describe("merging WRMI's own programmes", () => {
+  const ALL_HOURS = [...Array(24).keys()];
+  const own = (over: Partial<WrmiRelay>): WrmiRelay => ({
+    station: 'WRMI Radio Miami Int.',
+    country: 'USA',
+    languages: ['S'],
+    khz: 9955,
+    startMin: 0,
+    endMin: 30,
+    validFrom: null,
+    validTo: null,
+    system: 'B',
+    basis: 'UTC',
+    tableEffective: '2024-03-10',
+    days: 'Tu',
+    ...over,
+  });
+  const extractOf = (...relays: WrmiRelay[]): WrmiExtract => ({
+    formatVersion: 1,
+    season: 'B26',
+    effective: '2026-11-01',
+    easternTimeUntil: '2027-03-13',
+    retrievedAt: '2026-12-25T12:00:00.000Z',
+    carriers: [...new Set(relays.map((r) => r.khz))].map((khz) => ({ khz, azimuthDeg: 160, target: 'LAm', onAirHours: ALL_HOURS })),
+    relays,
+    mentions: [],
+  });
+  const withEntries = (...entries: ScheduleEntry[]): ScheduleData => ({ ...dataset(), entries });
+  const listed = (d: ScheduleData, khz: number, dates = false) =>
+    d.entries
+      .filter((e) => e.khz === khz)
+      .map(
+        (e) =>
+          `${hm(e.startMin)}-${hm(e.endMin)} ${e.days || 'daily'} ${d.stations[e.stationId].name.split(' ')[0]} ${e.languages.join(',')}` +
+          (dates ? ` ${e.validFrom ?? '…'}/${e.validTo ?? '…'}` : ` [${e.sources.join(',')}]`),
+      )
+      .sort();
+  const block = (over: Partial<ScheduleEntry> = {}) => entry(0, { khz: 9955, startMin: T('2200'), endMin: T('0100'), ...over });
+
+  it("gives a programme in another language its slot in WRMI's longer entry, on its own days", () => {
+    const d = withEntries(block());
+    const r = mergeWrmi(d, extractOf(own({})));
+    expect(listed(d, 9955)).toEqual([
+      '0000-0030 Tu WRMI S [wrmi]',
+      '0030-0100 Tu WRMI E [eibi,wrmi]', // after midnight: Tuesday, the day this piece starts
+      '2200-0000 Mo WRMI E [eibi,wrmi]',
+      '2200-0100 Tu-Su WRMI E [eibi,wrmi]',
+    ]);
+    expect(r.stats).toMatchObject({ added: 1, trimmed: 1, superseded: 0 });
+  });
+
+  it('only confirms a programme EiBi already lists in its language, and takes no days from it', () => {
+    // EiBi: Russian daily inside the English block; WRMI's labels give Russian Mon–Sat only.
+    const d = withEntries(
+      block({ khz: 15770, startMin: 0, endMin: 0 }),
+      entry(1, { khz: 15770, startMin: T('0700'), endMin: T('0730'), languages: ['R'] }),
+    );
+    const r = mergeWrmi(d, extractOf(own({ khz: 15770, startMin: T('0700'), endMin: T('0730'), days: 'Mo-Sa', languages: ['R'] })));
+    expect(listed(d, 15770)).toEqual([
+      '0000-0000 Su WRMI E [eibi,wrmi]',
+      '0000-0700 Mo-Sa WRMI E [eibi,wrmi]',
+      '0700-0730 daily WRMI R [eibi,wrmi]',
+      '0730-0000 Mo-Sa WRMI E [eibi,wrmi]',
+    ]);
+    // Confirmed: the Russian entry (by the programme) and the three pieces of the block (by the grid).
+    expect(r.stats).toMatchObject({ added: 0, corrected: 0, confirmed: 4, trimmed: 1 });
+    // In the language of the longer entry: nothing changes.
+    const same = withEntries(block({ khz: 5850, startMin: T('0100'), endMin: T('1300') }));
+    mergeWrmi(same, extractOf(own({ khz: 5850, startMin: T('0830'), endMin: T('0900'), days: 'Mo,Sa', languages: ['E'] })));
+    expect(listed(same, 5850)).toEqual(['0100-1300 daily WRMI E [eibi,wrmi]']);
+  });
+
+  it('applies a programme from an Eastern Time table until the US clock change only', () => {
+    const d = withEntries(block());
+    mergeWrmi(d, extractOf(own({ validFrom: '2026-11-01', validTo: '2027-03-13', basis: 'ET' })), {}, '2026-12-25T05:23:00.000Z');
+    expect(listed(d, 9955, true)).toEqual([
+      '0000-0030 Tu WRMI S 2026-11-01/2027-03-13',
+      '0030-0100 Tu WRMI E 2026-11-01/2027-03-13',
+      '2200-0000 Mo WRMI E 2026-11-01/2027-03-13',
+      '2200-0100 Tu-Su WRMI E 2026-11-01/2027-03-13',
+      '2200-0100 daily WRMI E 2027-03-14/…', // daylight time: the programme airs an hour earlier in UTC
+      '2200-0100 daily WRMI E …/2026-10-31',
+    ]);
+  });
+
+  it("is not stopped by a log of WRMI's longer entry, which does not say when it was heard", () => {
+    const d = withEntries(block({ lastHeard: '2024-07' }));
+    expect(mergeWrmi(d, extractOf(own({}))).stats).toMatchObject({ added: 1, superseded: 0 });
+    // A log of an entry with the programme's own times, after the table's date, does stop it.
+    const logged = withEntries(block(), entry(1, { khz: 9955, startMin: 0, endMin: T('0030'), lastHeard: '2025-01' }));
+    const r = mergeWrmi(logged, extractOf(own({})));
+    expect(r.stats).toMatchObject({ added: 0, superseded: 1 });
+    // Kept as EiBi lists them; the logged entry is not confirmed by WRMI, the longer one still is (by the grid).
+    expect(listed(logged, 9955)).toEqual(['0000-0030 daily WRMI E [eibi]', '2200-0100 daily WRMI E [eibi,wrmi]']);
+  });
+
+  it("splits by date an entry that a broadcaster's Eastern Time relay changes", () => {
+    // Previously such a relay was not used: EiBi's entry runs to the end of the season.
+    const d = withEntries(entry(0, { khz: 9955, startMin: T('1300'), endMin: T('1330'), stationId: 2 }));
+    const relay = own({ station: 'Radio Prague', country: 'CZE', languages: ['E'], startMin: T('1300'), endMin: T('1330'), days: 'Mo-Fr' });
+    const r = mergeWrmi(d, extractOf({ ...relay, validFrom: '2026-11-01', validTo: '2027-03-13', basis: 'ET' }));
+    expect(listed(d, 9955, true)).toEqual([
+      '1300-1330 Mo-Fr Radio E 2026-11-01/2027-03-13',
+      '1300-1330 daily Radio E 2027-03-14/…',
+      '1300-1330 daily Radio E …/2026-10-31',
+    ]);
+    expect(r.stats).toMatchObject({ corrected: 1, unused: 0 });
+  });
+});
 
 describe('schedule update with WRMI', () => {
   const csv = [

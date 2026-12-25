@@ -16,7 +16,7 @@
  *  1. On-air hours. A weekly entry on a frequency of WRMI's grid loses the hours in which the grid
  *     shows that transmitter off the air (an entry entirely off the air is removed). Entries for
  *     particular dates are left alone: special broadcasts need not follow the grid.
- *  2. Relays. For each relay:
+ *  2. Relays. For each relay of an international broadcaster:
  *     - An entry of the same broadcaster with the same times and a compatible language is the
  *       same broadcast: WRMI's days (and validity) replace EiBi's, and EiBi's language is kept
  *       (it may be more specific: EiBi's "Mandarin" for WRMI's "Chinese"). EiBi's only entry of
@@ -34,6 +34,20 @@
  *       every day (WRMI's table gives the slot for the whole week), any other entry on the
  *       relay's days. An entry spanning a longer slot that contains the relay's is kept as it is
  *       (as EiBi lists WRMI's own schedule: a long entry with the programmes inside it).
+ *     For each programme of WRMI's own listing (time buyers EiBi lists as WRMI itself, with the
+ *     language its label names): WRMI's table gives the slot on its other days to other
+ *     programmes, in languages it does not say, so the programme changes EiBi's listing on its
+ *     own days only and takes no days from EiBi's entries.
+ *     - Where EiBi's WRMI entries already give its language on all its days, they are confirmed.
+ *     - Otherwise EiBi's only WRMI entry with the same times and days, in another language, takes
+ *       WRMI's language; or a new entry is added, and the other entries overlapping it give way
+ *       on its days (except a longer entry of another station containing it).
+ *     - Either way, WRMI's entries in another language give way on its days, a longer one
+ *       containing it too (a transmitter carries one programme at a time). A log of such a longer
+ *       entry does not say when in its slot it was heard, so it does not count against the table.
+ *     Dates: a relay changes an entry only within the relay's validity. An entry valid beyond it
+ *     (EiBi's entries run to the season's end, relays from Eastern Time tables to the next US
+ *     clock change) is split by date, and its parts outside the relay's dates stay as they are.
  *  3. Confirmation. An entry gets WRMI as a source when WRMI's schedule shows it: for WRMI's own
  *     listing, the transmitter on the air at all its hours; for a broadcaster the grid names, the
  *     grid naming it in every hour of the entry (in a compatible language, or none). Its language
@@ -74,7 +88,7 @@ export interface WrmiMergeStats {
   trimmed: number;
   /** EiBi entries removed (entirely off the air, or entirely replaced by relays). */
   removed: number;
-  /** Relays not used: no language from WRMI or EiBi, or a validity that does not cover EiBi's. */
+  /** Relays not used: no language from WRMI or EiBi. */
   unused: number;
   /** Relays not used because they contradict EiBi entries logged after their table's date. */
   superseded: number;
@@ -170,7 +184,8 @@ function subtract(e: ScheduleEntry, removed: Uint8Array): ScheduleEntry[] {
       if (!keep && run >= 0) {
         const key = `${run}|${m - run}`;
         const p = pieces.get(key) ?? pieces.set(key, { start: run, length: m - run, days: [] }).get(key)!;
-        p.days.push(day);
+        // A piece that starts after midnight starts on the next day (days are those a broadcast starts on).
+        p.days.push(((day - 1 + Math.floor((e.startMin + run) / 1440)) % 7) + 1);
         run = -1;
       }
     }
@@ -179,11 +194,12 @@ function subtract(e: ScheduleEntry, removed: Uint8Array): ScheduleEntry[] {
   const irregular = parseDays(e.days).kind === 'irregular';
   return [...pieces.values()].map((p) => {
     const startMin = (e.startMin + p.start) % 1440;
+    const nextDay = e.startMin + p.start >= 1440;
     return {
       ...e,
       startMin,
       endMin: (startMin + p.length) % 1440,
-      days: irregular || p.days.length === own.length ? e.days : formatWeekdays(p.days),
+      days: irregular || (p.days.length === own.length && !nextDay) ? e.days : formatWeekdays(p.days),
       sources: [...e.sources],
     };
   });
@@ -204,6 +220,33 @@ function compatible(wrmi: string[], eibi: string[]): boolean {
 /** Whether a relay's validity covers an entry's (so the relay can change it). */
 function validityCovers(r: WrmiRelay, e: ScheduleEntry): boolean {
   return (!r.validFrom || (!!e.validFrom && e.validFrom >= r.validFrom)) && (!r.validTo || (!!e.validTo && e.validTo <= r.validTo));
+}
+
+/** Whether an entry is valid on some of a relay's dates. */
+function datesMeet(r: WrmiRelay, e: ScheduleEntry): boolean {
+  return (!r.validFrom || !e.validTo || e.validTo >= r.validFrom) && (!r.validTo || !e.validFrom || e.validFrom <= r.validTo);
+}
+
+/** An ISO date moved by a number of days. */
+function shiftDate(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Whether entries together run at every minute of a mask. */
+function covers(entries: ScheduleEntry[], mask: Uint8Array): boolean {
+  const have = new Uint8Array(WEEK);
+  for (const e of entries) {
+    const own = weekdays(e.days);
+    if (!own) continue;
+    const d = duration(e);
+    for (const day of own) {
+      const base = (day - 1) * 1440 + e.startMin;
+      for (let m = 0; m < d; m++) have[(base + m) % WEEK] = 1;
+    }
+  }
+  return mask.every((v, i) => !v || have[i] === 1);
 }
 
 /** The UTC hours of the day an entry's window touches. */
@@ -259,14 +302,18 @@ export function mergeWrmi(
   const origin = new Map<ScheduleEntry, ScheduleEntry>();
   const cutOrigins = new Set<ScheduleEntry>();
 
-  /** Replace an entry by the pieces left after removing some minutes. */
-  const cut = (e: ScheduleEntry, mask: Uint8Array): void => {
-    const pieces = subtract(e, mask);
-    if (pieces.length === 1 && pieces[0] === e) return;
+  /** Replace an entry by pieces of it. */
+  const replace = (e: ScheduleEntry, pieces: ScheduleEntry[]): void => {
     const o = origin.get(e) ?? e;
     cutOrigins.add(o);
     for (const p of pieces) origin.set(p, o);
     data.entries.splice(data.entries.indexOf(e), 1, ...pieces);
+  };
+  /** Replace an entry by the pieces left after removing some minutes. */
+  const cut = (e: ScheduleEntry, mask: Uint8Array): void => {
+    const pieces = subtract(e, mask);
+    if (pieces.length === 1 && pieces[0] === e) return;
+    replace(e, pieces);
   };
 
   // The grid's US time period, against the date of the update.
@@ -316,85 +363,8 @@ export function mergeWrmi(
   const slotKey = (x: { khz: number; startMin: number; endMin: number }, station: string) => `${x.khz}|${x.startMin}|${x.endMin}|${station}`;
   const relaysInSlot = new Map<string, number>();
   for (const r of extract.relays) relaysInSlot.set(slotKey(r, r.station), (relaysInSlot.get(slotKey(r, r.station)) ?? 0) + 1);
-  for (const r of extract.relays) {
-    const days = weekdays(r.days);
-    const carrier = carriers.get(r.khz);
-    if (!days || !carrier) continue;
-    if (today && r.validTo && r.validTo < today) {
-      stats.expired++;
-      continue;
-    }
-    const mask = weekMask(r, days);
-    const slotMask = weekMask(r, ALL_DAYS);
-    const nearby = atSite(r.khz).filter((e) => !fromRelays.has(e) && overlaps(e, slotMask));
-    const same = nearby.filter((e) => stationName(e) === r.station);
-    let langs = r.languages;
-    if (!langs.length) {
-      const options = new Set(same.filter((e) => !strictlyWithin(r, e)).map((e) => e.languages.join(',')));
-      if (options.size !== 1) {
-        stats.unused++;
-        continue;
-      }
-      langs = [...options][0].split(',');
-    }
-    let match = same.find((e) => sameWindow(e, r) && compatible(langs, e.languages));
-    // EiBi's only listing of the broadcaster in that slot, in another language than the one WRMI
-    // gives for the whole slot: the same broadcast, with WRMI's language.
-    let relabel = false;
-    if (!match && r.languages.length && relaysInSlot.get(slotKey(r, r.station)) === 1) {
-      const window = same.filter((e) => sameWindow(e, r) && weekdays(e.days));
-      if (window.length === 1) [match, relabel] = [window[0], true];
-    }
-    // The same broadcast, on the same days: confirmed, whatever the validity.
-    if (match && !relabel && sameDays(match.days, r.days)) {
-      if (addSource(match)) stats.confirmed++;
-      fromRelays.add(match);
-      continue;
-    }
-    const ownSchedule = r.station !== WRMI_STATION.station;
-    const giving = nearby.filter((e) => {
-      if (e === match) return false;
-      const sameBroadcaster = ownSchedule && stationName(e) === r.station;
-      if (!sameBroadcaster && strictlyWithin(r, e)) return false; // a longer listing containing the relay
-      return overlaps(e, sameBroadcaster ? slotMask : mask);
-    });
-    if ([match, ...giving].some((e) => e && !validityCovers(r, e))) {
-      warnings.push(`${r.khz} kHz ${r.station}: WRMI's times are valid ${r.validFrom ?? ''}–${r.validTo ?? ''} only; EiBi's listing kept`);
-      stats.unused++;
-      continue;
-    }
-    // A table older than a listener's log of an entry it would change does not change it.
-    const tableMonth = r.tableEffective?.slice(0, 7) ?? '';
-    const loggedSince = (e: ScheduleEntry) => !!e.lastHeard && e.lastHeard > tableMonth;
-    const changesMatch = !!match && (relabel || (!sameDays(match.days, r.days) && parseDays(match.days).kind !== 'irregular'));
-    const contradicted = [...(match && changesMatch ? [match] : []), ...giving].filter(loggedSince);
-    if (contradicted.length) {
-      const e = contradicted[0];
-      warnings.push(
-        `${r.khz} kHz ${r.station} ${r.days || 'daily'}: WRMI's System ${r.system} table (${r.tableEffective ?? 'undated'}) ` +
-          `contradicts EiBi's ${data.stations[e.stationId]?.name ?? '?'} ${e.days || 'daily'}, logged ${e.lastHeard}; EiBi's listing kept`,
-      );
-      [match, ...giving].forEach((x) => x && keptAgainst.add(x));
-      stats.superseded++;
-      continue;
-    }
-    for (const e of giving) {
-      const sameBroadcaster = ownSchedule && stationName(e) === r.station;
-      cut(e, sameBroadcaster ? slotMask : mask);
-    }
-    if (match) {
-      match.days = r.days;
-      match.validFrom = r.validFrom;
-      match.validTo = r.validTo;
-      if (relabel) {
-        match.languages = [...r.languages];
-        for (const l of r.languages) if (!data.languages[l] && languages[l]) data.languages[l] = languages[l];
-      }
-      addSource(match);
-      fromRelays.add(match);
-      stats.corrected++;
-      continue;
-    }
+  /** A new entry for a relay: WRMI is its only source. */
+  const addEntry = (r: WrmiRelay, langs: string[], carrier: WrmiCarrier): void => {
     for (const l of langs) {
       if (!data.languages[l] && languages[l]) data.languages[l] = languages[l];
       if (!data.languages[l]) warnings.push(`language code ${l} is not in EiBi's table`);
@@ -418,8 +388,160 @@ export function mergeWrmi(
     };
     data.entries.push(entry);
     fromRelays.add(entry);
+  };
+  /** Give an EiBi entry WRMI's language; it stays EiBi's entry, corrected. */
+  const setLanguages = (e: ScheduleEntry, langs: string[]): void => {
+    e.languages = [...langs];
+    for (const l of langs) if (!data.languages[l] && languages[l]) data.languages[l] = languages[l];
+  };
+  /**
+   * The part of an entry within a relay's dates, which the relay may change. An entry valid beyond
+   * them (EiBi's entry runs to the end of the season, a relay from an Eastern Time table only to
+   * the next US clock change) is split by date, and its parts outside the relay's dates stay as
+   * they are.
+   */
+  const withinDates = (e: ScheduleEntry, r: WrmiRelay): ScheduleEntry => {
+    if (validityCovers(r, e)) return e;
+    const before = !!r.validFrom && (!e.validFrom || e.validFrom < r.validFrom);
+    const after = !!r.validTo && (!e.validTo || e.validTo > r.validTo);
+    const inside: ScheduleEntry = { ...e, sources: [...e.sources], validFrom: before ? r.validFrom : e.validFrom, validTo: after ? r.validTo : e.validTo };
+    replace(e, [
+      ...(before ? [{ ...e, sources: [...e.sources], validTo: shiftDate(r.validFrom!, -1) }] : []),
+      inside,
+      ...(after ? [{ ...e, sources: [...e.sources], validFrom: shiftDate(r.validTo!, 1) }] : []),
+    ]);
+    return inside;
+  };
+  /** A relay older than a listener's log of an entry it would change: not used, and the entries kept as EiBi lists them. */
+  const supersede = (r: WrmiRelay, e: ScheduleEntry, kept: (ScheduleEntry | undefined)[]): void => {
+    warnings.push(
+      `${r.khz} kHz ${r.station} ${r.days || 'daily'}: WRMI's System ${r.system} table (${r.tableEffective ?? 'undated'}) ` +
+        `contradicts EiBi's ${data.stations[e.stationId]?.name ?? '?'} ${e.days || 'daily'}, logged ${e.lastHeard}; EiBi's listing kept`,
+    );
+    kept.forEach((x) => x && keptAgainst.add(x));
+    stats.superseded++;
+  };
+
+  for (const r of extract.relays) {
+    const days = weekdays(r.days);
+    const carrier = carriers.get(r.khz);
+    if (!days || !carrier) continue;
+    if (today && r.validTo && r.validTo < today) {
+      stats.expired++;
+      continue;
+    }
+    const mask = weekMask(r, days);
+    const slotMask = weekMask(r, ALL_DAYS);
+    // An entry valid on none of the relay's dates is not affected by it.
+    const nearby = atSite(r.khz).filter((e) => !fromRelays.has(e) && datesMeet(r, e) && overlaps(e, slotMask));
+    const same = nearby.filter((e) => stationName(e) === r.station);
+    let langs = r.languages;
+    if (!langs.length) {
+      const options = new Set(same.filter((e) => !strictlyWithin(r, e)).map((e) => e.languages.join(',')));
+      if (options.size !== 1) {
+        stats.unused++;
+        continue;
+      }
+      langs = [...options][0].split(',');
+    }
+    // A table older than a listener's log of an entry it would change does not change it.
+    const tableMonth = r.tableEffective?.slice(0, 7) ?? '';
+    const loggedSince = (e: ScheduleEntry) => !!e.lastHeard && e.lastHeard > tableMonth;
+
+    if (r.station === WRMI_STATION.station) {
+      // WRMI's own listing, under which EiBi lists several time buyers. WRMI's table gives the
+      // other days of the slot to other programmes, in languages it does not say, so a programme
+      // changes EiBi's listing on its own days only, and takes no days from EiBi's entries.
+      const own = same.filter((e) => overlaps(e, mask));
+      const covered = covers(own.filter((e) => compatible(langs, e.languages)), mask);
+      // EiBi's only entry of WRMI with these times, on these days, in another language: the same programme.
+      const window = own.filter((e) => sameWindow(e, r));
+      const target = !covered && window.length === 1 && sameDays(window[0].days, r.days) ? window[0] : undefined;
+      // Entries give way on the programme's days: WRMI's own in another language, even a longer
+      // one containing the programme (a transmitter carries one programme at a time); and, when
+      // the programme is not in EiBi's listing yet, the others, except a longer entry of another
+      // station containing it.
+      const giving = nearby.filter((e) => {
+        if (e === target || !overlaps(e, mask)) return false;
+        if (stationName(e) === r.station) return !covered || !compatible(langs, e.languages);
+        return !covered && !strictlyWithin(r, e);
+      });
+      // A log of a longer WRMI entry does not say when in its slot it was heard, so it does not
+      // contradict a programme inside it (nor is it kept against the table if the programme is
+      // contradicted by another entry: it stays as it is, confirmed by the grid).
+      const longer = (e: ScheduleEntry) => stationName(e) === r.station && strictlyWithin(r, e);
+      const contradicted = [...(target ? [target] : []), ...giving].filter((e) => loggedSince(e) && !longer(e));
+      if (contradicted.length) {
+        supersede(r, contradicted[0], [target, ...giving.filter((e) => !longer(e))]);
+        continue;
+      }
+      const replacesSame = giving.some((e) => stationName(e) === r.station && sameWindow(e, r));
+      for (const e of giving) cut(withinDates(e, r), mask);
+      if (covered) {
+        // EiBi's listing already gives the language: confirmed.
+        for (const e of own) {
+          if (!sameWindow(e, r) || !compatible(langs, e.languages)) continue;
+          if (addSource(e)) stats.confirmed++;
+          fromRelays.add(e);
+        }
+        continue;
+      }
+      if (target) {
+        const e = withinDates(target, r);
+        setLanguages(e, langs);
+        addSource(e);
+        fromRelays.add(e);
+        stats.corrected++;
+        continue;
+      }
+      addEntry(r, langs, carrier);
+      if (replacesSame) stats.corrected++;
+      else stats.added++;
+      continue;
+    }
+
+    let match = same.find((e) => sameWindow(e, r) && compatible(langs, e.languages));
+    // EiBi's only listing of the broadcaster in that slot, in another language than the one WRMI
+    // gives for the whole slot: the same broadcast, with WRMI's language.
+    let relabel = false;
+    if (!match && r.languages.length && relaysInSlot.get(slotKey(r, r.station)) === 1) {
+      const window = same.filter((e) => sameWindow(e, r) && weekdays(e.days));
+      if (window.length === 1) [match, relabel] = [window[0], true];
+    }
+    // The same broadcast, on the same days: confirmed, whatever the validity.
+    if (match && !relabel && sameDays(match.days, r.days)) {
+      if (addSource(match)) stats.confirmed++;
+      fromRelays.add(match);
+      continue;
+    }
+    const giving = nearby.filter((e) => {
+      if (e === match) return false;
+      const sameBroadcaster = stationName(e) === r.station;
+      if (!sameBroadcaster && strictlyWithin(r, e)) return false; // a longer listing containing the relay
+      return overlaps(e, sameBroadcaster ? slotMask : mask);
+    });
+    const changesMatch = !!match && (relabel || (!sameDays(match.days, r.days) && parseDays(match.days).kind !== 'irregular'));
+    const contradicted = [...(match && changesMatch ? [match] : []), ...giving].filter(loggedSince);
+    if (contradicted.length) {
+      supersede(r, contradicted[0], [match, ...giving]);
+      continue;
+    }
     // Replacing EiBi's listing of the same broadcaster in that slot corrects it; otherwise it is new.
-    if (same.some((e) => giving.includes(e))) stats.corrected++;
+    const replacesSame = same.some((e) => giving.includes(e));
+    for (const e of giving) cut(withinDates(e, r), stationName(e) === r.station ? slotMask : mask);
+    if (match) {
+      const m = withinDates(match, r);
+      m.days = r.days;
+      m.validFrom = r.validFrom;
+      m.validTo = r.validTo;
+      if (relabel) setLanguages(m, r.languages);
+      addSource(m);
+      fromRelays.add(m);
+      stats.corrected++;
+      continue;
+    }
+    addEntry(r, langs, carrier);
+    if (replacesSame) stats.corrected++;
     else stats.added++;
   }
 

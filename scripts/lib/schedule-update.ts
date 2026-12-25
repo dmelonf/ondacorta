@@ -156,7 +156,7 @@ export const WRMI_SOURCE = {
   name: 'WRMI – Radio Miami International, transmission schedule and technical facilities',
   url: 'https://wrmi.net/schedule/',
   license:
-    'Public web pages of WRMI (© WRMI Radio Miami International), which publish no terms of use. Only facts are taken (frequencies, beams and on-air hours of its transmitters; times, days and languages of the relays of a few broadcasters), with attribution; WRMI\'s spreadsheet and texts are not redistributed.',
+    'Public web pages of WRMI (© WRMI Radio Miami International), which publish no terms of use. Only facts are taken (frequencies, beams and on-air hours of its transmitters; times, days and languages of the relays of a few broadcasters and of WRMI programmes whose labels name their language), with attribution; WRMI\'s spreadsheet and texts are not redistributed.',
 } as const;
 
 /** Read WRMI's spreadsheet and reduce it to the facts used (wrmi-extract.ts). Throws if it looks incomplete. */

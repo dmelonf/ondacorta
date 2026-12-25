@@ -122,10 +122,12 @@ spreadsheet through Google's export, keeps it in memory and reads from its first
   Prague, Radio Slovakia Int., Radio Taiwan Int., Voice of Indonesia, Radio Africa Network, and
   WRMI itself), the frequency, start and end time (UTC), days, language and validity of each
   programme WRMI's tables give, with the date of the table, and the hours in which the grid names
-  them.
+  them;
+- for the programmes of other time buyers, which EiBi lists as WRMI itself, whose labels name
+  exactly one language: the same facts, recorded as WRMI's, without the programme's name.
 
 These facts, and nothing else of the spreadsheet, are written to `public/data/wrmi.json`
-(about 12 KB, with the season, the grid's effective date, the last day of the US time period
+(about 16 KB, with the season, the grid's effective date, the last day of the US time period
 it is written for, and the time of reading). They
 correct and complete the schedule's entries at WRMI's site (`public/data/schedule.json`;
 corrected and added entries list `wrmi` among their sources, and an azimuth taken from WRMI has

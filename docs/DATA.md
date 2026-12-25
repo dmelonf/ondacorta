@@ -281,9 +281,14 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
 3. **Reduce to facts** (`wrmi-extract.ts`): the transmitters (frequency, beam, on-air hours);
    the relays of the broadcasters EiBi lists under these names: R.Argentina al Exterior, Radio
    Prague, Radio Slovakia Int., Radio Taiwan Int., Voice of Indonesia, and E Bible Fellowship
-   (a time buyer that EiBi lists as WRMI itself); and which of them, and Radio Africa Network
+   (a time buyer that EiBi lists as WRMI itself); the programmes of the other time buyers, which
+   EiBi also lists as WRMI itself, whose labels name exactly one language ("Zion in Travail
+   Spanish", "God's Mighty Word (español)"): read as WRMI's own in that language, and only the
+   language is kept, not the name; and which of the broadcasters, and Radio Africa Network
    (PAB), the grid names in each hour. Rules:
    - one broadcaster per programme;
+   - a title written in a language ("Dialogando en el Camino") names none: such programmes are
+     left to EiBi's listing of WRMI;
    - the language as the label writes it ("RAE - Italian", "(Slovak)"), or as the service's
      name implies it ("Radio Praga Internacional" is Radio Prague's Spanish service; "Radio
      Prague" alone fits English and French and implies nothing), or as the grid's label for that
@@ -303,15 +308,16 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
      9955 kHz, where the grid, and EiBi, have Radio Praga and Radio Eslovaquia in Spanish);
    - WRMI's own programmes only with a language.
 
-   B26: 13 transmitters, 153 on-air transmitter-hours, 9 system tables. Of 265 table
-   programmes (one per day and slot) naming one of the broadcasters, 181 give 43 relays
-   (frequency, times, days, broadcaster, language, table date); the grid names them 48 times
-   (frequency and hour). Not used: 29 programmes whose system is not on the air then
-   (Internet-only, or a slot that moved), 21 contradicted by the grid's language, 14 on no
+   B26 (spreadsheet read 25 December 2026): 13 transmitters, 153 on-air transmitter-hours, 9
+   system tables. Of 288 table programmes (one per day and slot) naming one of the broadcasters
+   or, for WRMI's own listing, one language, 202 give 56 relays (frequency, times, days,
+   broadcaster, language, table date), 20 of them WRMI's own; the grid names the broadcasters
+   48 times (frequency and hour). Not used: 30 programmes whose system is not on the air then
+   (Internet-only, or a slot that moved), 21 contradicted by the grid's language, 15 on no
    frequency the table or grid gives, 13 without a language, 7 with two languages.
 4. **Validate and keep.** At least 8 transmitters, 60 on-air hours, 5 tables and 10 relays, and
    the grid's season must be the dataset's. The facts are written to `public/data/wrmi.json`
-   (12 KB). If the page links no spreadsheet, the download fails or the checks fail, the
+   (16 KB). If the page links no spreadsheet, the download fails or the checks fail, the
    previous `wrmi.json` is applied again while it is for the same season; `meta.json` records
    the failure (`schedule.wrmi`, with `retainedFrom`). Otherwise `schedule.wrmi` records the
    counts below and how many relays or transmitters changed since the previous update (each
@@ -338,7 +344,9 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
      listener logged after the table's date (EiBi's `[MMYY]` marker later than the table's
      month; any log when the table has no date). The relay is then not used ("superseded"),
      and EiBi's entries stay as they are, without `wrmi` in their sources. EiBi's "irregular"
-     names no days, so WRMI's days refine it and are applied. EiBi, compiled from many sources,
+     names no days, so WRMI's days refine it and are applied. A log of a longer WRMI entry
+     (WRMI around the clock on 15770 kHz, logged July 2024) does not say when in its slot it
+     was heard, so it does not count against a programme inside it. EiBi, compiled from many sources,
      is kept for everything else; HFCC registrations say what may be transmitted, not what is,
      and give only the transmitter parameters.
    - **On-air hours:** a weekly entry loses the hours its transmitter is off the air. Dated
@@ -352,6 +360,22 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
      entries give way: the same broadcaster's on every day (the table gives the slot for the
      whole week), others on the relay's days. A longer entry containing the relay is kept, as
      EiBi lists WRMI's own schedule (a long WRMI entry with programmes inside it).
+   - **WRMI's own programmes** (in a language the label names): WRMI's table gives the other
+     days of the slot to other programmes, in languages it does not say, so a programme changes
+     EiBi's listing on its own days only, and takes no days from EiBi's entries. Where EiBi's
+     WRMI entries already give its language on all its days, they are confirmed (EiBi's
+     Russian on 15770 kHz at 0700 UTC stays daily, though WRMI's labels give Russian Mon–Sat
+     only). Otherwise EiBi's only WRMI entry with the same times and days takes WRMI's
+     language, or a new entry is added. Either way, WRMI's entries in another language give
+     way on its days, a longer one containing it too, since a transmitter carries one programme
+     at a time: EiBi's English 2200–0100 UTC on 9955 kHz gives way on Tuesdays 0000–0030 to
+     Spanish ("Zion in Travail Spanish", Monday 7 PM EST), and its English around the clock on
+     9395 and 5850 kHz to the Mandarin it lists itself at 1100–1130.
+   - **Dates:** a relay changes an entry only within the relay's validity. An entry valid
+     beyond it is split by date, and its parts outside the relay's dates stay as EiBi lists
+     them: an entry for the whole season and a relay from an Eastern Time table give a part
+     until 31 October (daylight time), a part from 1 November to 13 March that the relay
+     changes, and a part from 14 March, EiBi's again once US clocks change.
    - **Confirmation:** an entry gets `wrmi` in `sources` when WRMI's schedule shows it: WRMI's
      own listing with its transmitter on the air at all its hours, a broadcaster named by the
      grid in every hour of the entry (in a compatible language or none), or a relay. Its
@@ -371,13 +395,17 @@ Terms and what is taken: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "W
      have no documented antenna: the model uses WRMI's nominal power (100 kW on all frequencies,
      also by email) and its generic directional antenna (MODEL.md, "Transmitter").
 
-B26 (WRMI grid effective 1 November 2026, read 22 December; EiBi of 20 December): of 64 EiBi
-entries at the site, 49 are confirmed as they are, 4 take WRMI's days, 1 takes WRMI's language,
-2 are shortened (`meta.json`: corrected 5, trimmed 2); 3 relays are superseded by later EiBi
-logs; 13 relays are new (added 13), so the site has 77 entries. The 13 new entries and one EiBi
-entry without HFCC parameters (NDR's Christmas Eve broadcast) get WRMI's azimuth (azimuths 14);
-the HFCC parameters of the 63 others are unchanged (HFCC-matched entries: 2,909, as without
-WRMI).
+B26 (WRMI grid effective 1 November 2026, read 25 December; EiBi of 25 December): of 64 EiBi
+entries at the site, 4 take WRMI's days, 1 takes WRMI's language (`meta.json`: corrected 5), and
+11 are shortened or split (trimmed 11): 2 by off-air hours or another broadcaster's relay, and 9
+more WRMI entries that give way to WRMI programmes in another language, as one of the 2 does too
+(9955 kHz, 2200 UTC); 3 are split by date as well. 3 relays
+are superseded by later EiBi logs; 24 relays are new (added 24), 11 of them WRMI programmes in a
+language their labels name. The site has 123 entries; `confirmed` (84) counts each piece of a
+split entry. The 24 new entries and one EiBi entry without HFCC parameters (NDR's Christmas Eve
+broadcast) get WRMI's azimuth (azimuths 25); the pieces of EiBi entries keep the HFCC parameters
+of the entry they come from (HFCC-matched entries: 2,962, each piece counted; 2,927 before the
+split).
 
 | | Frequency, UTC, days | Broadcast |
 |---|---|---|
@@ -389,6 +417,12 @@ WRMI).
 | | 9955 kHz, 1300–1330 daily and 1330–1400 Mo–Fr (ET table) | Radio Prague, English; Radio Slovakia Int., Spanish |
 | | 15770 kHz, 0600–0630, Mo, Tu | Radio Prague, English |
 | | 15770 kHz, 1000–1100 Su, 2000–2100 Mo | WRMI (E Bible Fellowship), Arabic, Russian |
+| | 9955 kHz, 0000–0030 Tu and 1430–1500 Su (ET table) | WRMI, Spanish (System B, March 2024) |
+| | 9395 kHz, 0030–0100 Tu (ET table) | WRMI, Spanish (System G, February 2026) |
+| | 5010 kHz, 0100–0130 Tu; 7780 kHz, 0000–0030 Mo, Fr; 7570 and 7780 kHz, 0330–0400 Mo | WRMI, Spanish (System D, March 2024) |
+| | 7730 kHz, 2000–2030 Mo | WRMI, Russian (System D, March 2024) |
+| | 5850 kHz, 0100–0130 Mo, Fr and 1000–1100 Tu, Th | WRMI, Chinese and Japanese (System F, July 2026) |
+| | 15770 kHz, 1630–1700 Mo | WRMI, Arabic (System F, July 2026) |
 | Corrected | 9455 kHz, 2300–0000 | RAE, Portuguese: irregular → Tu, Th, Fr (the grid names RAE Portuguese there) |
 | | 15770 kHz, 0730–0800 | Radio Prague: daily → Tu–Su |
 | | 5800 and 17790 kHz, 0130–0200 | Radio Slovakia Int.: daily → Tu–Sa |
@@ -397,6 +431,7 @@ WRMI).
 | | 15770 and 17790 kHz, 2230–2300 | Radio Prague daily, logged 11/2026; System H table (March 2024): Mo–Fr |
 | Shortened | 9955 kHz | WRMI 2200–0300 → 2200–0100 (off the air 0100–0300) |
 | | 5850 kHz, 2230–2300 | WRMI: daily → Su (RAE on the other days) |
+| | WRMI on 5010, 5850, 7570, 7730, 7780, 9395, 9955 and 15770 kHz | English gives way to the WRMI programmes above in another language, and to EiBi's own Mandarin (5850, 9395 kHz, 1100–1130) and Russian (15770 kHz, 0700–0730 Mo–Sa) |
 
 Among the confirmed: WRMI's 15770 kHz around the clock, last logged in July 2024 and so far
 hidden as unconfirmed, and Radio Slovakia's Spanish 0630 UTC (15770 kHz, last logged 2023) and
@@ -413,6 +448,12 @@ Radio Prague's French 2300 UTC (5850 kHz, 2023), both in WRMI's current tables.
 - The corrections that remain rest on tables dated March 2024 too (Systems C, D and H), where
   EiBi's entry has no later log. For each of them the grid of November 2026 names the
   broadcaster, in that language, in the same hour; only the days come from the older tables.
+- WRMI's own programmes: most labels name no language, so EiBi's language for WRMI stays. On
+  9955 kHz, 2200–0100 UTC, EiBi has English every day; System B's table also has programmes
+  with Spanish titles in that slot ("Dialogando en el Camino", Wednesdays 2300 UTC), which are
+  left as English. The programmes taken from the labels rest on the tables alone: the grid
+  names the programme in 2 of the 13 slots (15770 kHz at 0700 and 1000 UTC) and shows only the
+  system letter in the others, and Systems B, C, D and H are dated March 2024.
 - 9455 kHz, 0400–0500: on the air in WRMI's grid, with no EiBi entry and no language in WRMI's
   labels. Not added.
 - Radio Liberty, 15770 kHz, 0400–0500 Mo–Fr (EiBi, logged July 2025): not in WRMI's System K

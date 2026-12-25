@@ -1046,10 +1046,14 @@ do not change.
   (Systems B, C, D and H "effective March 10, 2024"). A table does not override an EiBi entry
   logged after its date (Voice of Indonesia on 7780 kHz and Radio Prague at 2230 UTC stay as
   EiBi lists them), but where EiBi has no later log the days still come from an old table, and
-  may be out of date; the grid confirms only the hour and the language. Relays
+  may be out of date; the grid confirms only the hour and the language. WRMI's own programmes
+  (time buyers EiBi lists as WRMI) take a language from the tables only where the label names
+  it, and then rest on the table alone; the others keep EiBi's language for WRMI (English on
+  9955 kHz in the evening, though some programmes there have Spanish titles). Relays
   from tables in Eastern Time are converted for standard time and end on 13 March 2027, when the
-  US changes to daylight time; from then until EiBi's season ends on 28 March they are not shown
-  and the grid's standard-time hours cut no entries. The update log warns about both, from two
+  US changes to daylight time; from then until EiBi's season ends on 28 March they are not shown,
+  the EiBi entries they changed are EiBi's again (split by date), and the grid's standard-time
+  hours cut no entries. The update log warns about both, from two
   weeks before (DATA.md, "US clock changes"). The power at WRMI is
   as HFCC files it (100 kW); for the entries only WRMI lists, it is WRMI's nominal power on all
   frequencies (100 kW, by email), with the generic directional antenna along WRMI's beam, since

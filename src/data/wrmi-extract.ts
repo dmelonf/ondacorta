@@ -2,16 +2,20 @@
  * The facts used from WRMI's schedule (sources/wrmi.ts), reduced to what the schedule merge needs:
  *
  *  - carriers: each transmitter's frequency, beam and the UTC hours it is on the air (the grid);
- *  - relays: the broadcasts of the international broadcasters and WRMI programmes listed below,
- *    with frequency, UTC times, days and language (the system tables, checked against the grid);
+ *  - relays: the broadcasts of the international broadcasters listed below, and the programmes of
+ *    WRMI's own listing whose labels name their language, with frequency, UTC times, days and
+ *    language (the system tables, checked against the grid);
  *  - mentions: which of those broadcasters the grid names on each frequency and hour.
  *
- * This is all that is kept and published (public/data/wrmi.json): no programme titles, no other
- * programmes, no text of the spreadsheet.
+ * This is all that is kept and published (public/data/wrmi.json): no programme titles or names of
+ * time buyers, no programmes without a language, no text of the spreadsheet.
  *
  * How a table programme becomes a relay:
- *  1. Its label must name exactly one broadcaster of BROADCASTERS (programmes of other time
- *     buyers are left to EiBi's listing of WRMI itself).
+ *  1. Its label must name exactly one broadcaster of BROADCASTERS. A label that names none but
+ *     names exactly one language ("Zion in Travail Spanish") is a programme of another time
+ *     buyer, which EiBi lists as WRMI itself: it is read as WRMI's own, in that language (only the
+ *     language is kept, not the programme's name). Other programmes are left to EiBi's listing of
+ *     WRMI itself.
  *  2. The language is the one the label names ("RAE - Italian", "(Slovak)"), else the one implied
  *     by the name of the broadcaster's service in that language ("Radio Praga Internacional" is
  *     Radio Prague's Spanish service), else the one the grid's label gives for that broadcaster
@@ -33,7 +37,8 @@
  *     grid. (The grid labels a slot once for the whole week, so a language the table gives on
  *     other days of the slot is consistent with it: RAE in English on weekdays, in Spanish on
  *     Saturdays.)
- *  7. WRMI's own programmes (E Bible Fellowship) are used only with a language.
+ *  7. WRMI's own programmes (E Bible Fellowship, and those of rule 1) are used only with a
+ *     language.
  *
  * Kept free of Node APIs so it can be unit-tested.
  */
@@ -174,7 +179,7 @@ export interface WrmiExtract {
 
 export interface WrmiExtractStats {
   tables: number;
-  /** Table programmes (box × day) naming one of BROADCASTERS. */
+  /** Table programmes (box × day) naming one of BROADCASTERS, or (WRMI's own) one language only. */
   recognised: number;
   /** Why recognised programmes were not used: counts by reason. */
   skipped: Record<string, number>;
@@ -221,6 +226,16 @@ export function namedBroadcasters(label: string): Named[] {
   }
   hits.sort((a, b) => a.at - b.at);
   return hits.map((h, i) => ({ broadcaster: h.broadcaster, text: label.slice(h.at, hits[i + 1]?.at ?? label.length) }));
+}
+
+/**
+ * The broadcasters of a table programme: those its label names, else WRMI's own listing when the
+ * label names exactly one language (rule 1), else none.
+ */
+export function tableBroadcasters(label: string): Named[] {
+  const named = namedBroadcasters(label);
+  if (named.length || namedLanguages(label).length !== 1) return named;
+  return [{ broadcaster: BROADCASTERS.find((b) => b.station === WRMI_STATION.station)!, text: label }];
 }
 
 /** Languages a text names explicitly. */
@@ -311,7 +326,7 @@ export function extractWrmi(
     if (table.basis === 'ET') {
       const v = sheet.localOffsetMin !== null ? easternValidity(sheet.season, sheet.localOffsetMin) : null;
       if (!v) {
-        const n = table.programmes.filter((p) => namedBroadcasters(p.label).length).length;
+        const n = table.programmes.filter((p) => tableBroadcasters(p.label).length).length;
         if (n) {
           warnings.push(`${table.title}: Eastern Time cannot be converted (grid offset ${sheet.localOffsetMin}, season ${sheet.season})`);
           skip('no time conversion', n);
@@ -326,14 +341,14 @@ export function extractWrmi(
     const slotLanguages = new Map<string, Set<string>>();
     const slotKey = (station: string, p: { start: number; end: number }) => `${station}|${p.start}|${p.end}`;
     for (const p of table.programmes) {
-      for (const n of namedBroadcasters(p.label)) {
+      for (const n of tableBroadcasters(p.label)) {
         const k = slotKey(n.broadcaster.station, p);
         const set = slotLanguages.get(k) ?? slotLanguages.set(k, new Set()).get(k)!;
         (mentionLanguage(n) ?? []).forEach((l) => set.add(l));
       }
     }
     for (const p of table.programmes) {
-      const named = namedBroadcasters(p.label);
+      const named = tableBroadcasters(p.label);
       if (!named.length) continue;
       stats.recognised++;
       const stations = new Set(named.map((n) => n.broadcaster));
