@@ -451,6 +451,29 @@ dialog.sheet[open] { animation: sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
 .field .search input:focus { outline: 2px solid var(--md-primary); outline-offset: 0; border: 0; }
 .field .hint { font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); }
 .field .error { font-size: 12px; color: var(--md-error); }
+/* "Escuchar más tarde": the time field as the system draws it; with a mouse or trackpad, our
+   clock button in place of the browser's icon opens the hours and quarter hours as buttons. */
+.time-input { position: relative; }
+.time-picker-toggle { display: none; }
+.time-grid h3 { margin: 0 0 8px; }
+.hour-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-bottom: 16px; }
+.hour-grid button {
+  height: 36px; border-radius: 8px; border: 1px solid var(--md-outline-variant); background: transparent;
+  color: var(--md-on-surface); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.hour-grid button:hover:not(:disabled) { background: rgba(226, 226, 233, 0.08); }
+.hour-grid button[aria-pressed='true'] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
+.hour-grid button:disabled { opacity: 0.38; cursor: default; }
+.minute-grid { grid-template-columns: repeat(4, 1fr); margin-bottom: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .time-input input { padding-right: 56px; }
+  .time-input input::-webkit-calendar-picker-indicator { display: none; }
+  .time-picker-toggle {
+    display: inline-flex; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    color: var(--md-on-surface-variant);
+  }
+  .time-picker-toggle[aria-expanded='true'] { color: var(--md-primary); }
+}
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
 /* M3 one/two-line list for search results */

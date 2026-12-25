@@ -227,6 +227,9 @@ export const en: Strings = {
     show: 'Show stations',
     showingFor: 'Showing stations for',
     timeHint: 'Local time at your location (24-hour clock).',
+    hour: 'Hour',
+    pickTime: 'Pick the time with buttons',
+    minutes: 'Minutes',
   },
 
   details: {

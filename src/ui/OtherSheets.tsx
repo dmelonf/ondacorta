@@ -7,10 +7,12 @@ import { formatDate, formatInt, localDateParts, zonedTimeToUtc } from '../i18n/f
 import type { NoiseEnvironment } from '../propagation/reception';
 import type { Settings } from '../state/settings';
 import type { SolarIndex } from '../spaceweather';
-import { Logo, Sheet } from './primitives';
+import { Icon, Logo, Sheet } from './primitives';
 import { Credits } from './Credits';
 
 /* ── Escuchar más tarde ─────────────────────────────────── */
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
 export function LaterSheet({
   open,
   timeZone,
@@ -24,12 +26,22 @@ export function LaterSheet({
 }) {
   const [day, setDay] = useState<0 | 1>(0);
   const [time, setTime] = useState('21:00');
+  const [chips, setChips] = useState(false);
   useEffect(() => {
     if (!open) return;
     const p = localDateParts(Date.now() + 3600_000, timeZone);
-    setTime(`${String(p.hh).padStart(2, '0')}:00`);
+    setTime(`${pad2(p.hh)}:00`);
     setDay(0);
+    setChips(false);
   }, [open, timeZone]);
+  const [hh, mm] = time.split(':').map(Number);
+  // Hours already past today (the current one stays: its later quarters are still ahead).
+  const nowHour = localDateParts(Date.now(), timeZone).hh;
+  const past = (h: number) => day === 0 && h < nowHour;
+  const pickDay = (d: 0 | 1) => {
+    setDay(d);
+    if (d === 0 && hh < nowHour) setTime(`${pad2((nowHour + 1) % 24)}:00`);
+  };
 
   const submit = () => {
     const [hh, mm] = time.split(':').map(Number);
@@ -46,15 +58,59 @@ export function LaterSheet({
     <Sheet open={open} title={ui.later.title} onClose={onClose} labelledBy="later-title">
       <div className="sheet-section">
         <div className="segmented" role="group" aria-label={ui.later.chooseTime}>
-          <button type="button" aria-pressed={day === 0} onClick={() => setDay(0)}>{ui.later.today}</button>
-          <button type="button" aria-pressed={day === 1} onClick={() => setDay(1)}>{ui.later.tomorrow}</button>
+          <button type="button" aria-pressed={day === 0} onClick={() => pickDay(0)}>{ui.later.today}</button>
+          <button type="button" aria-pressed={day === 1} onClick={() => pickDay(1)}>{ui.later.tomorrow}</button>
         </div>
       </div>
       <div className="sheet-section field">
         <label htmlFor="later-time">{ui.later.chooseTime}</label>
-        <input id="later-time" type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} />
+        <div className="time-input">
+          <input id="later-time" type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} />
+          {/* With a mouse or trackpad the time can be typed as before; the clock opens the hours
+              and quarter hours as buttons instead of the browser's small lists (whose icon CSS
+              hides). Touch screens keep the system's picker and have no such button. */}
+          <button
+            type="button"
+            className="icon-button time-picker-toggle"
+            aria-expanded={chips}
+            aria-controls="later-chips"
+            aria-label={ui.later.pickTime}
+            title={ui.later.pickTime}
+            onClick={() => setChips((v) => !v)}
+          >
+            <Icon name="clock" size={20} />
+          </button>
+        </div>
         <span className="hint">{ui.later.timeHint}</span>
       </div>
+      {chips && (
+        <div className="sheet-section time-grid" id="later-chips">
+          <h3 id="later-hour">{ui.later.hour}</h3>
+          <div className="hour-grid" role="group" aria-labelledby="later-hour">
+            {Array.from({ length: 24 }, (_, h) => (
+              <button key={h} type="button" aria-pressed={h === hh} disabled={past(h)} onClick={() => setTime(`${pad2(h)}:${pad2(mm)}`)}>
+                {pad2(h)}
+              </button>
+            ))}
+          </div>
+          <h3 id="later-minutes">{ui.later.minutes}</h3>
+          <div className="hour-grid minute-grid" role="group" aria-labelledby="later-minutes">
+            {[0, 15, 30, 45].map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={m === mm}
+                onClick={() => {
+                  setTime(`${pad2(hh)}:${pad2(m)}`);
+                  setChips(false);
+                }}
+              >
+                {`${pad2(hh)}:${pad2(m)}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <button type="button" className="primary" style={{ width: '100%' }} onClick={submit}>{ui.later.show}</button>
     </Sheet>
   );

@@ -251,6 +251,9 @@ export const es = {
     show: 'Ver emisoras',
     showingFor: 'Mostrando emisoras para',
     timeHint: 'Hora local de tu ubicación (formato 24 horas).',
+    hour: 'Hora',
+    pickTime: 'Elegir la hora con botones',
+    minutes: 'Minutos',
   },
 
   // Station details
