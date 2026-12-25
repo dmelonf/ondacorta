@@ -177,6 +177,15 @@ export function DetailsSheet({
         )}
       </div>
 
+      {/* The selected frequency's next 24 hours, right under it, before the other frequencies. */}
+      {tx.locationKnown && (
+        <section className="sheet-section">
+          <h3>{D.forecast}</h3>
+          <Forecast hours={forecast} tz={tz} nowMs={timeMs} />
+          <p className="map-caption">{D.forecastHint}</p>
+        </section>
+      )}
+
       {all.length > 1 && (
         <section className="sheet-section">
           <h3>{D.alternatives}</h3>
@@ -218,14 +227,6 @@ export function DetailsSheet({
             ))}
           </ul>
           <p className="map-caption">{D.standbyNote}</p>
-        </section>
-      )}
-
-      {tx.locationKnown && (
-        <section className="sheet-section">
-          <h3>{D.forecast}</h3>
-          <Forecast hours={forecast} tz={tz} nowMs={timeMs} />
-          <p className="map-caption">{D.forecastHint}</p>
         </section>
       )}
 
