@@ -90,12 +90,17 @@ describe('coverage grids', () => {
     }
   });
 
-  it('find the smallest region holding all the points, else the world', () => {
+  it('open on the smallest region holding the listener and the transmitter, else the world', () => {
     const buenosAires = { lat: -34.6, lon: -58.4 }, brasilia = { lat: -15.8, lon: -47.9 };
     const okeechobee = { lat: 27.46, lon: -80.93 }, heidelberg = { lat: 49.4, lon: 8.7 };
+    const issoudun = { lat: 46.95, lon: 1.99 }, tiganesti = { lat: 44.75, lon: 26.08 };
     expect(smallestRegionContaining(buenosAires, brasilia)).toBe('southAmerica');
     expect(smallestRegionContaining(buenosAires, okeechobee)).toBe('americas');
+    expect(smallestRegionContaining(heidelberg, issoudun)).toBe('europe');
+    expect(smallestRegionContaining(heidelberg, tiganesti)).toBe('europe');
+    // A transmitter on another continent: the world.
     expect(smallestRegionContaining(heidelberg, okeechobee)).toBe('world');
+    expect(smallestRegionContaining(buenosAires, tiganesti)).toBe('world');
     expect(smallestRegionContaining({ lat: -45, lon: -10 })).toBe('world');
   });
 

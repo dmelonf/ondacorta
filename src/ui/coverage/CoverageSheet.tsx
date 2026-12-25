@@ -22,6 +22,7 @@ import {
   coverageCsv,
   gridSpec,
   nodeLatLon,
+  smallestRegionContaining,
   type CoverageGridResult,
   type RegionId,
 } from '../../propagation/coverage-grid';
@@ -97,7 +98,8 @@ export default function CoverageSheet({
   const [openedAtMs] = useState(timeMs);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'loading' });
-  // The map opens on the whole world: the transmitter, its beam and the listener all on it.
+  // The map opens on the smallest region showing both the listener and the transmitter, else on
+  // the whole world (set once the transmitter is known).
   const [region, setRegion] = useState<RegionId>('world');
   const [quantity, setQuantity] = useState<Quantity>('snr');
   const [noise, setNoise] = useState<NoiseEnvironment>(initialNoise);
@@ -122,6 +124,7 @@ export default function CoverageSheet({
         if (!alive) return;
         if (!r.setup) return setStatus({ kind: 'none' });
         setSetup(r.setup);
+        setRegion(smallestRegionContaining(location, r.setup.tx));
       })
       .catch(() => alive && setStatus({ kind: 'failed' }));
     return () => {
