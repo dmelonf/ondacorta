@@ -74,9 +74,15 @@ TypeScript port of VOACAP via DVOACAP) is documented in
    clock change shows as it happens. Each row's quality is that of its next broadcast: every
    clock hour the broadcast covers is predicted at the middle of the part it covers (quarter-hour
    resolution, as a ranking at that time), up to 24 hours; one level is shown when the hours
-   agree, otherwise the range ("Débil a buena"). A broadcast of a quarter hour or less gets
-   exactly the estimate the list of stations on the air gives at that time (tested). Inactive
-   (EiBi code 8) and suspended rows get none; neither do unknown sites.
+   agree, otherwise the range ("Débil a buena"); likewise the probability (`reliabilityVoacap`),
+   a single value or its range over the hours ("30–62 %"). A broadcast of a quarter hour or less
+   gets exactly the estimate the list of stations on the air gives at that time (tested).
+   Inactive (EiBi code 8) and suspended rows get none; neither do unknown sites. Each broadcast
+   opens the same details as the listing (`EngineHost.programme`): the station's transmissions on
+   air at that time (now, if the broadcast is on; else its start), irregular, unconfirmed and
+   unknown-site ones included as the search lists them, grouped as the listing groups them; the
+   details then show the 24-hour forecast and the coverage map from that time (tested against
+   the ranking).
 9. **Coverage map** (`src/propagation/coverage.ts`, `src/ui/coverage/`). The details' "Mapa de
    cobertura" predicts the selected transmission at a grid of receiving points over a region,
    one hour of the day at a time, with the point prediction of the listing and an isotropic
@@ -162,7 +168,7 @@ be heard here?* Two questions come before it, and the schedule can answer them o
 | `snrDb` | VOACAP's monthly-median SNR in the 5 kHz AM bandwidth, adjusted for power and antenna | Ranking, categories, Datos técnicos |
 | `snrDbHz` | The same in 1 Hz: `snrDb + 37.0` | Datos técnicos |
 | `voacapLowerDecileDb`, `voacapUpperDecileDb` | VOACAP's own day-to-day deciles | Datos técnicos |
-| `reliabilityVoacap` | Probability that the SNR reaches the "Regular" threshold, from VOACAP's own deciles: the fraction of days of the month on which it does, for the transmitter as assumed | Listing cards ("70 %", captioned "probabilidad"), the programme's frequencies ("Probabilidad 70 %"), Datos técnicos ("about 7 days in 10"), coverage map, its CSV (`reliability_voacap`) |
+| `reliabilityVoacap` | Probability that the SNR reaches the "Regular" threshold, from VOACAP's own deciles: the fraction of days of the month on which it does, for the transmitter as assumed | Listing cards ("70 %", captioned "probabilidad"), the search of all stations (its range over a broadcast, "30–62 %"), the programme's frequencies ("Probabilidad 70 %"), Datos técnicos ("about 7 days in 10"), coverage map, its CSV (`reliability_voacap`) |
 | `snrLowerDecileDb`, `snrUpperDecileDb` | VOACAP's deciles widened by the power and antenna-gain uncertainties | Not shown; for analysis |
 | `reliability` | The same probability from the widened deciles | Coverage-map CSV (`reliability_app`); for analysis |
 | `signalDbw`, `fieldDbuV` | Received power and field strength on the median night | Datos técnicos |
@@ -231,7 +237,8 @@ lie above or below the assumed ones. The estimate therefore also keeps VOACAP's 
 same median (`reliabilityVoacap`): VOACAP's REL at the app's threshold, the fraction of days for
 a transmitter exactly as assumed. The two coincide when nothing is uncertain (σ = 0). The app
 shows `reliabilityVoacap` under the quality on each card of the listing ("70 %", captioned
-"probabilidad") and on each of the programme's frequencies in the details, and with VOACAP's own
+"probabilidad"), on each broadcast in the search of all stations (its range over the broadcast
+when it changes with the hour) and on each of the programme's frequencies in the details, and with VOACAP's own
 deciles in the technical details and on the coverage map: "according to the model, reception at
 this hour would be fair or better on about 7 days out of 10 in the month, assuming the station
 is on air". Rounded to 0 or 100 %, it is shown as "< 1 %" or

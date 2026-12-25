@@ -18,7 +18,7 @@ import {
   type UpcomingSlot,
 } from '../ranking/directory';
 import type { SlotEstimate } from '../worker/protocol';
-import { Icon, InfoTip, Sheet, SignalBars, qualityText } from './primitives';
+import { Icon, InfoTip, ReceptionBlock, Sheet, qualityText } from './primitives';
 import { modeLabel, unconfirmedReason } from './StationCard';
 
 const S = ui.search;
@@ -92,18 +92,21 @@ function qualityLabel(est: SlotEstimate | null | undefined): string {
   return est.best === est.worst ? qualityText(est.best) : S.qualityRange(qualityText(est.worst), qualityText(est.best));
 }
 
-function Quality({ est, row }: { est: SlotEstimate | null | undefined; row: ScheduleRow }) {
+/** The probability over a broadcast as text ("62 %", or "30–62 %" when it changes with the hour) and what it is. */
+function probabilityText(est: SlotEstimate): { text: string; title: string } | null {
+  if (!Number.isFinite(est.relMin) || !Number.isFinite(est.relMax)) return null;
+  const lo = Math.round(est.relMin * 100);
+  const hi = Math.round(est.relMax * 100);
+  const text = lo === hi ? ui.probabilityPercent(lo) : ui.probabilityRange(lo, hi);
+  return { text, title: S.probabilityTitle(text, ui.quality.fair, lo !== hi) };
+}
+
+/** The reception of a broadcast at its right, as on the cards of stations on the air. */
+function SlotReception({ est, row }: { est: SlotEstimate | null | undefined; row: ScheduleRow }) {
   if (!row.next) return null;
-  const text = row.locationKnown ? qualityLabel(est) : qualityText(null);
-  return (
-    <span className="quality" title={ui.estimatedReception}>
-      <SignalBars quality={est?.best ?? null} />
-      <span className="quality-label">
-        <span className="visually-hidden">{ui.estimatedReception}: </span>
-        {text || '…'}
-      </span>
-    </span>
-  );
+  const label = !row.locationKnown ? qualityText(null) : est === undefined ? '…' : qualityLabel(est);
+  const p = est ? probabilityText(est) : null;
+  return <ReceptionBlock quality={est?.best ?? null} label={label} percent={p?.text ?? null} percentTitle={p?.title} />;
 }
 
 /** A row's days: weekdays, specific dates, or nothing for an irregular schedule (its tag says so). */
@@ -167,6 +170,30 @@ function FreqButton({ khz, onCopy }: { khz: number; onCopy: (khz: number) => voi
 
 /* ── Result card ──────────────────────────────────────────────────────────────────────── */
 
+/** A broadcast whose details to open: an entry and the occurrence shown. */
+export interface BroadcastRef {
+  entryId: number;
+  startMs: number;
+  endMs: number;
+  allDay: boolean;
+}
+
+/** The broadcast a row's details open on: its next one (rows without one open nothing). */
+function rowBroadcast(r: ScheduleRow): BroadcastRef | null {
+  return r.next && r.entryId >= 0 ? { entryId: r.entryId, startMs: r.next.start, endMs: r.next.end, allDay: r.allDay } : null;
+}
+
+/** The chevron at the end of a broadcast's row; its button covers the row (.more-link::after). */
+function OpenBroadcast({ row, onOpen }: { row: ScheduleRow; onOpen: (b: BroadcastRef) => void }) {
+  const b = rowBroadcast(row);
+  if (!b) return null;
+  return (
+    <button type="button" className="more-link" onClick={() => onOpen(b)} aria-label={S.broadcastDetails} title={S.broadcastDetails}>
+      <Icon name="chevron" size={18} />
+    </button>
+  );
+}
+
 export interface ResultProps {
   match: StationMatch;
   data: ScheduleData;
@@ -176,9 +203,14 @@ export interface ResultProps {
   noise: NoiseEnvironment;
   onCopy: (khz: number) => void;
   onOpen: (m: StationMatch) => void;
+  onOpenBroadcast: (b: BroadcastRef) => void;
 }
 
-export const StationResult = memo(function StationResult({ match, data, nowMs, timeZone, rx, noise, onCopy, onOpen }: ResultProps) {
+/**
+ * A station found: its flag and name, its next broadcasts as rows laid out like the cards of
+ * stations on the air (each opens its details), and a link to its full schedule.
+ */
+export const StationResult = memo(function StationResult({ match, data, nowMs, timeZone, rx, noise, onCopy, onOpen, onOpenBroadcast }: ResultProps) {
   const rows = useMemo(() => stationRows(data, match, nowMs, timeZone), [data, match, nowMs, timeZone]);
   const slots = useMemo(() => upcomingSlots(rows, CARD_SLOTS), [rows]);
   const items = useMemo(() => slots.flatMap((s) => s.rows.map(rowItem).filter((x): x is SlotItem => x !== null)), [slots]);
@@ -192,19 +224,26 @@ export const StationResult = memo(function StationResult({ match, data, nowMs, t
   return (
     <li>
       <article className="card result-card" aria-label={name}>
-        <div className="card-head">
-          <div className="station">
-            <span className="flag" role="img" aria-label={countryName(g.country)}>
-              {flagForItu(g.country)}
-            </span>
-            <span className="station-name">{name}</span>
-          </div>
+        <div className="station">
+          <span className="flag" role="img" aria-label={countryName(g.country)}>
+            {flagForItu(g.country)}
+          </span>
+          <span className="station-name">{name}</span>
         </div>
 
         {slots.length > 0 ? (
           <ul className="slot-list" aria-label={S.upcoming}>
             {slots.map((s) => (
-              <Slot key={`${s.start}|${s.languages.join(',')}`} slot={s} data={data} nowMs={nowMs} tz={timeZone} quality={quality} onCopy={onCopy} />
+              <Slot
+                key={`${s.start}|${s.languages.join(',')}`}
+                slot={s}
+                data={data}
+                nowMs={nowMs}
+                tz={timeZone}
+                quality={quality}
+                onCopy={onCopy}
+                onOpen={onOpenBroadcast}
+              />
             ))}
           </ul>
         ) : (
@@ -220,9 +259,8 @@ export const StationResult = memo(function StationResult({ match, data, nowMs, t
           </div>
         )}
 
-        <div className="more-row">
-          <span className="alt-hint" />
-          <button type="button" className="more-link" onClick={() => onOpen(match)}>
+        <div className="result-foot">
+          <button type="button" className="schedule-link" onClick={() => onOpen(match)}>
             {S.fullSchedule}
             <Icon name="chevron" size={16} />
           </button>
@@ -239,6 +277,7 @@ function Slot({
   tz,
   quality,
   onCopy,
+  onOpen,
 }: {
   slot: UpcomingSlot;
   data: ScheduleData;
@@ -246,6 +285,7 @@ function Slot({
   tz: string;
   quality: (it: SlotItem) => SlotEstimate | null | undefined;
   onCopy: (khz: number) => void;
+  onOpen: (b: BroadcastRef) => void;
 }) {
   // The frequency with the best estimate (the lowest one until the estimates arrive).
   const score = (r: ScheduleRow) => {
@@ -262,19 +302,22 @@ function Slot({
   const days = daysText(best, tz);
   const others = sorted.length - 1;
   return (
-    <li className={onAir ? 'on-air' : undefined}>
-      <div className="slot-head">
+    <li className={`slot reception-row${onAir ? ' on-air' : ''}`}>
+      <div className="row-main">
         <span className="slot-when">{broadcastWhen(best.next!.start, best.next!.end, best.allDay, nowMs, tz)}</span>
-        <Quality est={est} row={best} />
+        <div className="freq-row">
+          <FreqButton khz={best.khz} onCopy={onCopy} />
+        </div>
       </div>
+      <SlotReception est={est} row={best} />
       <div className="meta">
-        <FreqButton khz={best.khz} onCopy={onCopy} />
         {best.mode !== 'AM' && <span className="chip">{modeLabel(best.mode)}</span>}
         {langs && <span>{langs}</span>}
         {days && <span className="sep">{days}</span>}
         {others > 0 && <span className="sep">{ui.alsoOn(others)}</span>}
         <StatusTag data={data} row={best} />
       </div>
+      <OpenBroadcast row={best} onOpen={onOpen} />
     </li>
   );
 }
@@ -291,6 +334,7 @@ export function ScheduleSheet({
   noise,
   includeOther,
   onCopy,
+  onOpenBroadcast,
   onClose,
 }: {
   match: StationMatch | null;
@@ -302,6 +346,7 @@ export function ScheduleSheet({
   noise: NoiseEnvironment;
   includeOther: boolean;
   onCopy: (khz: number) => void;
+  onOpenBroadcast: (b: BroadcastRef) => void;
   onClose: () => void;
 }) {
   // The whole schedule of the station, in every language (the search may have matched only one).
@@ -375,17 +420,20 @@ export function ScheduleSheet({
               const onAir = r.next !== null && r.next.start <= nowMs && nowMs < r.next.end;
               const days = daysText(r, timeZone);
               return (
-                <li key={r.key} className={onAir ? 'on-air' : undefined}>
-                  <div className="slot-head">
+                <li key={r.key} className={`slot reception-row${onAir ? ' on-air' : ''}`}>
+                  <div className="row-main">
                     <span className="slot-when">{r.allDay ? ui.allDay : timeWindow(r.start, r.end)}</span>
-                    <Quality est={it ? quality(it) : null} row={r} />
+                    <div className="freq-row">
+                      <FreqButton khz={r.khz} onCopy={onCopy} />
+                    </div>
                   </div>
+                  <SlotReception est={it ? quality(it) : null} row={r} />
                   <div className="meta">
-                    <FreqButton khz={r.khz} onCopy={onCopy} />
                     {r.mode !== 'AM' && <span className="chip">{modeLabel(r.mode)}</span>}
                     {days && <span>{days}</span>}
                     {!suspended && <StatusTag data={data} row={r} />}
                   </div>
+                  {!suspended && <OpenBroadcast row={r} onOpen={onOpenBroadcast} />}
                 </li>
               );
             })}

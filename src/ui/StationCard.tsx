@@ -7,7 +7,7 @@ import { countryName, languageList, stationDisplayName } from '../i18n/names';
 import { listingFlags, type OnAirStatus } from '../ranking/certainty';
 import type { Programme } from '../ranking/rank';
 import { QUALITY_THRESHOLDS_DB, type ReceptionEstimate } from '../propagation/reception';
-import { Icon, InfoTip, SignalBars, qualityText } from './primitives';
+import { Icon, InfoTip, ReceptionBlock, qualityText } from './primitives';
 
 export interface CardProps {
   programme: Programme;
@@ -43,30 +43,20 @@ export function unconfirmedReason(data: ScheduleData, entryId: number, onAir: On
 }
 
 /**
- * The reception at the top right of a card: the signal bars and the quality, and under them the
- * probability, large, with its caption ("99 %" / "probabilidad"); the technical details' sentence
- * is its title.
+ * The reception at the top right of a card: the quality and VOACAP's probability of "fair" or
+ * better, whose meaning the technical details' sentence (the title) gives.
  */
 function Reception({ estimate }: { estimate: ReceptionEstimate | null }) {
   const quality = estimate?.quality ?? null;
   const p = estimate?.reliabilityVoacap;
   const percent = p !== undefined && Number.isFinite(p) ? Math.round(p * 100) : null;
   return (
-    <div className="reception" title={ui.estimatedReception}>
-      <span className="reception-quality">
-        <SignalBars quality={quality} />
-        <span className="quality-label">
-          <span className="visually-hidden">{ui.estimatedReception}: </span>
-          {qualityText(quality)}
-        </span>
-      </span>
-      {percent !== null && (
-        <span className="reception-probability" title={ui.details.reliabilityValue(percent, ui.quality.fair, String(QUALITY_THRESHOLDS_DB.fair))}>
-          <span className="reception-percent">{ui.probabilityPercent(percent)}</span>
-          <span className="reception-caption">{ui.probabilityCaption}</span>
-        </span>
-      )}
-    </div>
+    <ReceptionBlock
+      quality={quality}
+      label={qualityText(quality)}
+      percent={percent === null ? null : ui.probabilityPercent(percent)}
+      percentTitle={percent === null ? undefined : ui.details.reliabilityValue(percent, ui.quality.fair, String(QUALITY_THRESHOLDS_DB.fair))}
+    />
   );
 }
 
@@ -90,10 +80,10 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
           (.more-link::after), so the whole card opens the details; the frequency stays a button
           of its own, above that layer. */}
       <article
-        className="card now-card"
+        className="card now-card reception-row"
         aria-label={`${name}, ${ui.khzSpoken(formatKhz(best.khz))}`}
       >
-        <div className="card-main">
+        <div className="row-main">
           <div className="station">
             <span className="flag" role="img" aria-label={countryName(station.country)}>
               {flagForItu(station.country)}

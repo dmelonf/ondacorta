@@ -1,9 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { APP, INITIAL_VISIBLE, MORE_STEP, STORM_LOOKAHEAD_H, STORM_MIN_KP, SWITCH_SOON_MIN, type ReceiverLocation } from './config/app';
 import { useFollowDevice, useLegacyLocationName } from './hooks/useFollowDevice';
-import { useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
+import { requestProgramme, useForecast, useRanking, useScheduleData } from './hooks/usePredictions';
 import { otherLang, setLang, ui } from './i18n';
-import { formatTime, relativeDayTime, stormLabel } from './i18n/format';
+import { broadcastWhen, formatTime, relativeDayTime, stormLabel } from './i18n/format';
 import { countryName, inOwnLanguage, languageList, locationLabel, stationDisplayName } from './i18n/names';
 import { normalizeForSearch } from './geo/search-normalize';
 import { searchStations, type StationMatch } from './ranking/directory';
@@ -14,7 +14,8 @@ import { DetailsSheet } from './ui/DetailsSheet';
 import { AdvancedSheet, InfoSheet, LaterSheet } from './ui/OtherSheets';
 import { Icon, Logo, Toast } from './ui/primitives';
 import { StationCard } from './ui/StationCard';
-import { ScheduleSheet, StationResult } from './ui/StationSearch';
+import { ScheduleSheet, StationResult, type BroadcastRef } from './ui/StationSearch';
+import type { RankContext } from './worker/protocol';
 
 // The location dialog carries the time-zone boundary table and the place search; it is loaded
 // only when first needed, which keeps the first load light on old phones.
@@ -189,6 +190,24 @@ export default function App() {
     setToast(ok ? `${ui.copied}: ${khz} kHz` : `${khz} kHz`);
   }, []);
 
+  // A broadcast opened from the station search: its programme at that time (now, if it is on the
+  // air; else when it starts), with the same details as the listing.
+  const [broadcast, setBroadcast] = useState<{ programme: Programme; rank: RankContext; entryId: number; when: string } | null>(null);
+  const openBroadcast = useCallback(
+    (b: BroadcastRef) => {
+      const nowMs = Math.floor(Date.now() / MINUTE) * MINUTE;
+      const at = b.startMs <= nowMs && nowMs < b.endMs ? nowMs : b.startMs;
+      requestProgramme({ entryId: b.entryId, timeMs: at, rx, noise: settings.noise, includeOther: settings.includeOther })
+        .then((r) => {
+          if (r.programme) {
+            setBroadcast({ programme: r.programme, rank: r, entryId: b.entryId, when: broadcastWhen(b.startMs, b.endMs, b.allDay, nowMs, loc.timeZone) });
+          } else setToast(ui.search.noDetails);
+        })
+        .catch(() => setToast(ui.search.noDetails));
+    },
+    [rx, settings.noise, settings.includeOther, loc.timeZone],
+  );
+
   const outdated = useMemo(() => {
     if (!data) return false;
     const end = Date.parse(data.season.end);
@@ -348,6 +367,7 @@ export default function App() {
                     noise={settings.noise}
                     onCopy={onCopy}
                     onOpen={setSchedule}
+                    onOpenBroadcast={openBroadcast}
                   />
                 ))}
               </ul>
@@ -474,7 +494,22 @@ export default function App() {
           noise={settings.noise}
           includeOther={settings.includeOther}
           onCopy={onCopy}
+          onOpenBroadcast={openBroadcast}
           onClose={() => setSchedule(null)}
+        />
+      )}
+      {data && (
+        <DetailsSheet
+          programme={broadcast?.programme ?? null}
+          data={data}
+          rank={broadcast?.rank ?? null}
+          location={loc}
+          noise={settings.noise}
+          onClose={() => setBroadcast(null)}
+          onCopy={onCopy}
+          requestForecast={requestForecast}
+          selectEntryId={broadcast?.entryId}
+          when={broadcast?.when}
         />
       )}
       <Toast message={toast} />

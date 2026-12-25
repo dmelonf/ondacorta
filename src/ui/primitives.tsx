@@ -67,6 +67,42 @@ export function QualityBlock({ estimate }: { estimate: ReceptionEstimate | null 
   );
 }
 
+/**
+ * The reception of a card or a broadcast, at its right: the signal bars and the quality, and under
+ * them the probability, large, with its caption ("99 %" / "probabilidad"). `label` is the quality
+ * as text (a range over a broadcast, or "…" while it is computed); `percentTitle` says what the
+ * probability is.
+ */
+export function ReceptionBlock({
+  quality,
+  label,
+  percent,
+  percentTitle,
+}: {
+  quality: QualityLevel | null;
+  label: string;
+  percent: string | null;
+  percentTitle?: string;
+}) {
+  return (
+    <div className="reception" title={ui.estimatedReception}>
+      <span className="reception-quality">
+        <SignalBars quality={quality} />
+        <span className="quality-label">
+          <span className="visually-hidden">{ui.estimatedReception}: </span>
+          {label}
+        </span>
+      </span>
+      {percent !== null && (
+        <span className="reception-probability" title={percentTitle}>
+          <span className="reception-percent">{percent}</span>
+          <span className="reception-caption">{ui.probabilityCaption}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function qualityText(q: QualityLevel | null): string {
   if (!q) return ui.quality.unknown;
   return ui.quality[q];

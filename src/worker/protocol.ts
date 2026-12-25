@@ -37,6 +37,20 @@ export interface SlotsRequest {
 }
 
 /**
+ * The programme a broadcast belongs to at a given time, as the listing at that time would show it
+ * (the station search opens the same details as the listing).
+ */
+export interface ProgrammeRequest {
+  type: 'programme';
+  reqId: number;
+  entryId: number;
+  timeMs: number;
+  rx: { lat: number; lon: number };
+  noise: NoiseEnvironment;
+  includeOther: boolean;
+}
+
+/**
  * What a coverage map of one transmission needs from the schedule and the space weather, for the
  * 24 hours of the UTC day containing timeMs (EngineHost.coverageSetup).
  */
@@ -52,23 +66,27 @@ export interface InitRequest {
   baseUrl: string;
 }
 
-export type WorkerRequest = InitRequest | RankRequest | ForecastRequest | SlotsRequest | CoverageSetupRequest;
+export type WorkerRequest = InitRequest | RankRequest | ForecastRequest | SlotsRequest | ProgrammeRequest | CoverageSetupRequest;
 
 export interface TransmissionAssumptions {
   antenna: AntennaModel;
   power: PowerAssumption;
 }
 
-export interface RankResponse {
-  type: 'rank';
-  reqId: number;
+/** What the details of a programme need besides the programme: its time and how it was predicted. */
+export interface RankContext {
   timeMs: number;
-  programmes: Programme[];
-  /** Assumptions per entry id used for the programmes above. */
+  /** Assumptions per entry id used for the programmes. */
   assumptions: Record<number, TransmissionAssumptions>;
   solar: SolarIndex;
   /** Kp for the requested time (measured, estimated or forecast), if known. */
   kp: KpValue | null;
+}
+
+export interface RankResponse extends RankContext {
+  type: 'rank';
+  reqId: number;
+  programmes: Programme[];
   /**
    * NOAA's Kp values (measured, estimated, forecast), for the storm notice. That notice follows
    * the actual time, not the requested one, so the page computes it from its own clock.
@@ -102,6 +120,16 @@ export interface SlotEstimate {
   best: QualityLevel;
   worst: QualityLevel;
   snrDb: number;
+  /** Lowest and highest probability of reception over the broadcast (VOACAP's reliability, 0–1); NaN without one. */
+  relMin: number;
+  relMax: number;
+}
+
+export interface ProgrammeResponse extends RankContext {
+  type: 'programme';
+  reqId: number;
+  /** null when the broadcast is not on the air at that time. */
+  programme: Programme | null;
 }
 
 export interface SlotsResponse {
@@ -158,6 +186,7 @@ export type WorkerResponse =
   | RankResponse
   | ForecastResponse
   | SlotsResponse
+  | ProgrammeResponse
   | CoverageSetupResponse
   | ErrorResponse;
 

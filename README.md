@@ -24,8 +24,10 @@ The code and developer documentation are in English.
 - **All stations:** two chips under the search bar choose between the stations available now
   (the default) and "Todas las emisoras": the whole schedule, whatever the time and the predicted
   reception, in alphabetical order or narrowed by the search. Results are grouped by station,
-  with the next broadcasts (frequency, language, days, local times, estimated reception) and the
-  full schedule; unconfirmed, inactive and out-of-service broadcasts are labelled.
+  with the next broadcasts (frequency, language, days, local times, estimated reception and its
+  probability) and the full schedule; unconfirmed, inactive and out-of-service broadcasts are
+  labelled. Each broadcast opens the same details as the listing, with the 24-hour forecast
+  and the coverage map from its time.
 - **Coverage map:** from a station's details, the predicted reception of that transmission over
   a region, hour by hour. It opens on the region that shows you and the transmitter (else
   yours); region, electrical noise and, when the transmitter's power is not known, the power

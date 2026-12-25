@@ -8,6 +8,8 @@ import type { NoiseEnvironment } from '../propagation/reception';
 import type {
   CoverageSetupResponse,
   ForecastResponse,
+  ProgrammeRequest,
+  ProgrammeResponse,
   RankResponse,
   SlotsRequest,
   SlotsResponse,
@@ -149,6 +151,12 @@ export function useSlotEstimates(): (items: SlotItem[], rx: { lat: number; lon: 
     const c = getClient();
     return c.ready.then(() => c.request<SlotsResponse>({ type: 'slots', items, rx, noise }));
   }, []);
+}
+
+/** The programme of a broadcast at a time, as the listing then would show it (the station search's details). */
+export function requestProgramme(req: Omit<ProgrammeRequest, 'type' | 'reqId'>): Promise<ProgrammeResponse> {
+  const c = getClient();
+  return c.ready.then(() => c.request<ProgrammeResponse>({ type: 'programme', ...req }));
 }
 
 /** What a coverage map of a transmission needs (the prediction worker's EngineHost.coverageSetup). */

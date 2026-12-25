@@ -22,7 +22,7 @@ import {
 } from '../propagation/reception';
 import { parseIonoMonth } from '../propagation/voacap';
 import { locationUsable } from '../ranking/certainty';
-import { activeTransmissions, groupProgrammes, standbyTransmissions, toRanked, type RankedTransmission } from '../ranking/rank';
+import { activeTransmissions, groupProgrammes, standbyTransmissions, toRanked, type Programme, type RankedTransmission, type SelectOptions } from '../ranking/rank';
 import { occurrencesBetween } from '../schedule/occurrence';
 import { kpAt, solarIndexFor, type SpaceWeatherSnapshot } from '../spaceweather';
 import type {
@@ -32,6 +32,9 @@ import type {
   ForecastHour,
   ForecastRequest,
   ForecastResponse,
+  ProgrammeRequest,
+  ProgrammeResponse,
+  RankContext,
   RankRequest,
   RankResponse,
   SlotEstimate,
@@ -253,47 +256,85 @@ export class EngineHost {
         if (!est) continue;
         const prev = out[i];
         const snr = Number.isFinite(est.snrDb) ? est.snrDb : -1e9;
+        const rel = Number.isFinite(est.reliabilityVoacap) ? est.reliabilityVoacap : NaN;
         if (!prev) {
-          out[i] = { best: est.quality, worst: est.quality, snrDb: snr };
+          out[i] = { best: est.quality, worst: est.quality, snrDb: snr, relMin: rel, relMax: rel };
           continue;
         }
         if (qualityBars(est.quality) > qualityBars(prev.best)) prev.best = est.quality;
         if (qualityBars(est.quality) < qualityBars(prev.worst)) prev.worst = est.quality;
         prev.snrDb = Math.max(prev.snrDb, snr);
+        if (Number.isFinite(rel)) {
+          prev.relMin = Number.isFinite(prev.relMin) ? Math.min(prev.relMin, rel) : rel;
+          prev.relMax = Number.isFinite(prev.relMax) ? Math.max(prev.relMax, rel) : rel;
+        }
       }
     }
     return { type: 'slots', reqId: req.reqId, estimates: out };
   }
 
-  async rank(req: RankRequest): Promise<RankResponse> {
-    const t0 = performance.now();
+  /**
+   * The programmes on the air at a time: the transmissions `select` lets through (and `keep`),
+   * predicted at the receiver and grouped as the listing groups them.
+   */
+  private async programmesAt(
+    select: SelectOptions,
+    rx: { lat: number; lon: number },
+    noise: NoiseEnvironment,
+    keep: (e: ScheduleEntry) => boolean = () => true,
+  ): Promise<RankContext & { programmes: Programme[] }> {
     const data = this.data;
     if (!data) throw new Error('not initialised');
-    const time = new Date(req.timeMs);
+    const time = select.time;
     const month = time.getUTCMonth() + 1;
     await this.ensureMonth(month);
     const solar = solarIndexFor(time, this.spaceWeather);
     // Quarter-hour resolution keeps results stable for caching while following the day cycle.
     const utcHour = Math.round((time.getUTCHours() + time.getUTCMinutes() / 60) * 4) / 4;
 
-    const select = { time, includeOther: req.includeOther, includeUncertain: req.includeUncertain === true };
-    const active = activeTransmissions(data, select);
-    const standby = standbyTransmissions(data, select);
+    const active = activeTransmissions(data, select).filter((a) => keep(a.entry));
+    const standby = standbyTransmissions(data, select).filter((a) => keep(a.entry));
     const known = [...active, ...standby].filter((a) => a.locationKnown).map((a) => a.entry);
-    const { estimates, assumptions } = this.estimateAt(known, req.rx, month, solar.r12, utcHour, req.noise);
+    const { estimates, assumptions } = this.estimateAt(known, rx, month, solar.r12, utcHour, noise);
     const ranked: RankedTransmission[] = active.map((a) => toRanked(a, estimates.get(a.entry.id) ?? null));
     const spares: RankedTransmission[] = standby.map((a) => toRanked(a, estimates.get(a.entry.id) ?? null));
     return {
-      type: 'rank',
-      reqId: req.reqId,
-      timeMs: req.timeMs,
+      timeMs: time.getTime(),
       programmes: groupProgrammes(ranked, data, spares),
       assumptions,
       solar,
       kp: kpAt(time, this.spaceWeather),
+    };
+  }
+
+  async rank(req: RankRequest): Promise<RankResponse> {
+    const t0 = performance.now();
+    const select = { time: new Date(req.timeMs), includeOther: req.includeOther, includeUncertain: req.includeUncertain === true };
+    const r = await this.programmesAt(select, req.rx, req.noise);
+    return {
+      type: 'rank',
+      reqId: req.reqId,
+      ...r,
       kpSeries: this.spaceWeather ? { retrievedAt: this.spaceWeather.retrievedAt, kp: this.spaceWeather.kp } : null,
       elapsedMs: performance.now() - t0,
     };
+  }
+
+  /**
+   * The programme of one broadcast at a time, as the listing at that time would show it, so that
+   * the station search opens the same details: the station's transmissions on the air then
+   * (irregular, unconfirmed and unknown-site ones too, as the search lists them), grouped; the
+   * programme holding the entry, as a frequency on air or an alternative one.
+   */
+  async programme(req: ProgrammeRequest): Promise<ProgrammeResponse> {
+    const data = this.data;
+    if (!data) throw new Error('not initialised');
+    const e = data.entries[req.entryId];
+    const select = { time: new Date(req.timeMs), includeOther: req.includeOther || e.category !== 'broadcast', includeUncertain: true };
+    const r = await this.programmesAt(select, req.rx, req.noise, (s) => s.stationId === e.stationId);
+    const programme =
+      r.programmes.find((p) => [p.best, ...p.alternatives, ...p.standby].some((t) => t.entryId === e.id)) ?? null;
+    return { type: 'programme', reqId: req.reqId, timeMs: r.timeMs, assumptions: r.assumptions, solar: r.solar, kp: r.kp, programme };
   }
 
   /**

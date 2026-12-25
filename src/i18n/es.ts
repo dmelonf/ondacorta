@@ -55,6 +55,8 @@ export const es = {
   /** On a card: the probability as a number, with a caption under it. */
   probabilityPercent: (percent: number) => `${boundedPercent(percent)} %`,
   probabilityCaption: 'probabilidad',
+  /** Over a broadcast whose probability changes with the hour (ends kept within 1–99). */
+  probabilityRange: (low: number, high: number) => `${Math.max(1, low)}–${Math.min(99, high)} %`,
   until: 'Hasta las',
   untilTomorrow: 'Hasta mañana a las',
   untilMidnight: 'Hasta la medianoche',
@@ -151,6 +153,11 @@ export const es = {
     upcoming: 'Próximas emisiones',
     noUpcoming: 'No tiene emisiones previstas.',
     fullSchedule: 'Programación completa',
+    broadcastDetails: 'Detalles de esta emisión',
+    noDetails: 'No hay detalles para esta emisión.',
+    /** What a broadcast's probability is: "62 %", or "30–62 %" when it changes with the hour. */
+    probabilityTitle: (value: string, fair: string, varies: boolean) =>
+      `Probabilidad de recepción ${fair.toLowerCase()} o mejor durante esta emisión: ${value} de los días del mes${varies ? ', según la hora' : ''}, si la emisora está al aire.`,
     nowUntil: (until: string) => `Ahora, ${until}`,
     nowAllDay: 'Ahora, las 24\u00a0horas',
     today: 'Hoy',

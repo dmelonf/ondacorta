@@ -231,7 +231,31 @@ describe('reception estimates of broadcasts', () => {
     const listed = rank.programmes.find((p) => p.best.entryId === 0)!.best.estimate!;
     // 22:25–22:35: sampled at 22:30, as the ranking at 22:30.
     const r = await h.slots({ type: 'slots', reqId: 2, items: [{ entryId: 0, startMs: t - 5 * 60_000, endMs: t + 5 * 60_000 }], rx: MDP, noise: 'residential' });
-    expect(r.estimates[0]).toEqual({ best: listed.quality, worst: listed.quality, snrDb: listed.snrDb });
+    expect(r.estimates[0]).toEqual({
+      best: listed.quality,
+      worst: listed.quality,
+      snrDb: listed.snrDb,
+      relMin: listed.reliabilityVoacap,
+      relMax: listed.reliabilityVoacap,
+    });
+  });
+
+  it('open a broadcast on the programme the list of stations on the air gives at that time', async () => {
+    const h = host();
+    h.setInputs(data, sw);
+    const t = Date.parse('2026-12-18T22:30:00Z');
+    // The search lists irregular, unconfirmed and unknown-site broadcasts too, so its details are
+    // those of the list with them shown (here the unknown-site 7300 kHz joins as an alternative).
+    const rank = await h.rank({ type: 'rank', reqId: 1, timeMs: t, rx: MDP, noise: 'residential', includeOther: false, includeUncertain: true });
+    const listed = rank.programmes.find((p) => p.best.entryId === 0)!;
+    expect(listed.alternatives.map((a) => a.entryId)).toEqual([2]);
+    const r = await h.programme({ type: 'programme', reqId: 2, entryId: 0, timeMs: t, rx: MDP, noise: 'residential', includeOther: false });
+    expect(r.timeMs).toBe(t);
+    expect(r.programme).toEqual(listed);
+    expect(r.assumptions[0]).toEqual(rank.assumptions[0]);
+    // Off the air at that time: no programme.
+    const off = await h.programme({ type: 'programme', reqId: 3, entryId: 0, timeMs: t + 3600_000, rx: MDP, noise: 'residential', includeOther: false });
+    expect(off.programme).toBeNull();
   });
 
   it('give the range over the hours of a long broadcast, and nothing without a site', async () => {
@@ -260,6 +284,9 @@ describe('reception estimates of broadcasts', () => {
     const snrs = hours.estimates.map((e) => e!.snrDb);
     expect(day.snrDb).toBe(Math.max(...snrs));
     expect(hours.estimates.map((e) => e!.best)).toContain(day.worst);
+    const rels = hours.estimates.map((e) => e!.relMin);
+    expect(day.relMin).toBe(Math.min(...rels));
+    expect(day.relMax).toBe(Math.max(...rels));
     expect(r.estimates[1]).toBeNull();
   });
 });

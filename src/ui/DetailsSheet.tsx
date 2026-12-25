@@ -13,7 +13,7 @@ import { frequencyTimeline, hasLanguageChange } from '../ranking/languages';
 import type { Programme, RankedTransmission } from '../ranking/rank';
 import { isSuspended } from '../data/suspensions';
 import { isContinuous, occurrenceAt, occurrencesBetween } from '../schedule/occurrence';
-import type { ForecastHour, ForecastResponse, RankResponse } from '../worker/protocol';
+import type { ForecastHour, ForecastResponse, RankContext } from '../worker/protocol';
 import { Icon, InfoTip, QualityBlock, Sheet, SignalBars, qualityText } from './primitives';
 import { modeLabel, unconfirmedReason } from './StationCard';
 import { WorldMap, fitView } from './WorldMap';
@@ -32,15 +32,21 @@ export function DetailsSheet({
   onClose,
   onCopy,
   requestForecast,
+  selectEntryId,
+  when,
 }: {
   programme: Programme | null;
   data: ScheduleData;
-  rank: RankResponse | null;
+  rank: RankContext | null;
   location: ReceiverLocation;
   noise: NoiseEnvironment;
   onClose: () => void;
   onCopy: (khz: number) => void;
   requestForecast: (entryId: number, fromMs: number, rx: { lat: number; lon: number }, noise: NoiseEnvironment) => Promise<ForecastResponse>;
+  /** The frequency selected first (a broadcast opened from the station search); else the best one. */
+  selectEntryId?: number;
+  /** When the broadcast is, for details opened from the station search ("Mañana, 05:00–09:00"). */
+  when?: string;
 }) {
   const open = programme !== null;
   const [selected, setSelected] = useState<RankedTransmission | null>(null);
@@ -48,9 +54,10 @@ export function DetailsSheet({
   const [coverageFor, setCoverageFor] = useState<number | null>(null);
 
   useEffect(() => {
-    setSelected(programme?.best ?? null);
+    const all = programme ? [programme.best, ...programme.alternatives, ...programme.standby] : [];
+    setSelected(all.find((t) => t.entryId === selectEntryId) ?? programme?.best ?? null);
     setCoverageFor(null);
-  }, [programme]);
+  }, [programme, selectEntryId]);
 
   const tx = selected ?? programme?.best ?? null;
   const timeMs = rank?.timeMs ?? Date.now();
@@ -138,6 +145,12 @@ export function DetailsSheet({
     <>
     <Sheet open={open} title={<span><span aria-hidden="true">{flagForItu(station.country)} </span>{name}</span>} onClose={onClose} labelledBy="details-title">
       <div className="detail-top">
+        {when && (
+          <p className="detail-when">
+            <Icon name="clock" size={18} />
+            {when}
+          </p>
+        )}
         <button type="button" className="freq" onClick={() => onCopy(tx.khz)} aria-label={`${formatKhz(tx.khz)} kHz. ${ui.copyHint}`}>
           <span>{formatKhz(tx.khz)}</span>
           <span className="unit">kHz</span>

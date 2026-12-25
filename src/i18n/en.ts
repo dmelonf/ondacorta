@@ -50,6 +50,7 @@ export const en: Strings = {
   probability: (percent: number) => `Probability ${boundedPercent(percent)}%`,
   probabilityPercent: (percent: number) => `${boundedPercent(percent)}%`,
   probabilityCaption: 'probability',
+  probabilityRange: (low: number, high: number) => `${Math.max(1, low)}–${Math.min(99, high)}%`,
   until: 'Until',
   untilTomorrow: 'Until tomorrow at',
   untilMidnight: 'Until midnight',
@@ -137,6 +138,10 @@ export const en: Strings = {
     upcoming: 'Upcoming broadcasts',
     noUpcoming: 'No broadcasts scheduled.',
     fullSchedule: 'Full schedule',
+    broadcastDetails: 'Details of this broadcast',
+    noDetails: 'No details for this broadcast.',
+    probabilityTitle: (value: string, fair: string, varies: boolean) =>
+      `Probability of ${fair.toLowerCase()} or better reception during this broadcast: ${value} of the days in the month${varies ? ', depending on the hour' : ''}, assuming the station is on air.`,
     nowUntil: (until: string) => `Now, ${until}`,
     nowAllDay: 'Now, around the clock',
     today: 'Today',
