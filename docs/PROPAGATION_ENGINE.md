@@ -268,7 +268,11 @@ does. The other three corrections change nothing on these paths, so `W` equals a
 indexed `A`. On 2000–4000 km paths the F2 layer of both sample areas is taken at the midpoint;
 the `A` index is right when the first sample area controls the MUF, but points to the control
 point 1000 km from the receiver when the second does. Both such circuits here agree with `A` at
-every hour. For reference, the standard program (`W`) differs from `A` on the
+every hour. The WRMI validation (docs/VALIDATION.md, 8.1) has paths where the second sample area
+controls: there the engine disagrees with `A` and agrees with a diagnostic build of voacapl whose
+CURMUF reads the midpoint for three control points. With that build the circuit-hours with any
+isotropic value outside print rounding fall from 278 to 90 of 6,480, 72 of them the F1 case
+below. For reference, the standard program (`W`) differs from `A` on the
 circuits above 2000 km by a median of 0–1 dB in SNR (90th percentile up to 10 dB, single cases
 far more) and by up to ±0.2 in MUFday.
 

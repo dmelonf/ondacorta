@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Coverage benchmark</title></head>
+<body>
+<pre id="out">running…</pre>
+<!--
+  Coverage-map timing in the browser (run with the dev server: npx vite, then open
+  /ondacorta/validation/coverage-bench.html; validation/chrome-bench.mjs drives it headless with CPU
+  throttling). Times the same computation as the coverage workers, on the main thread (which CPU
+  throttling slows reliably) and with the app's pool of coverage workers.
+-->
+<script type="module">
+import { decodeSchedule } from '../src/data/schedule-file';
+import { inferAntenna, powerFor } from '../src/propagation/antenna';
+import { transmissionContext } from '../src/propagation/transmission-context';
+import { ReceptionModel } from '../src/propagation/reception';
+import { parseIonoMonth } from '../src/propagation/voacap';
+import { computeCoverageChunk } from '../src/propagation/coverage';
+import { gridSpec, nodeCount, nodeLatLon } from '../src/propagation/coverage-grid';
+import { CoveragePool } from '../src/ui/coverage/pool';
+
+const base = import.meta.env.BASE_URL;
+const out = document.getElementById('out');
+const log = (s) => { out.textContent += `\n${s}`; };
+const params = new URLSearchParams(location.search);
+const khz = Number(params.get('khz') ?? 15770);
+const what = params.get('what') ?? 'main';
+
+const data = decodeSchedule(await (await fetch(`${base}data/schedule.json`)).json());
+const site = data.sites.findIndex((s) => /okeechobee/i.test(s.name));
+const e = data.entries.find((x) => x.siteId === site && Math.round(x.khz) === khz);
+const ctx = transmissionContext(data, e);
+const antenna = inferAntenna(ctx);
+const power = powerFor(ctx, antenna);
+const job = { tx: ctx.tx, freqMHz: e.khz / 1000, antenna, power, month: 12, ssn: 60, utcHour: 22.5, noise: 'residential' };
+const nodesOf = (g) => {
+  const n = nodeCount(g);
+  const nodes = new Int32Array(n), lats = new Float64Array(n), lons = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const p = nodeLatLon(g, i); nodes[i] = i; lats[i] = p.lat; lons[i] = p.lon; }
+  return { nodes, lats, lons };
+};
+const results = {};
+if (what === 'main') {
+  const model = new ReceptionModel();
+  model.addMonth(parseIonoMonth(await (await fetch(`${base}iono/month12.bin`)).arrayBuffer()));
+  computeCoverageChunk(model, job, ...Object.values(nodesOf(gridSpec('world', 16))));
+  for (const [region, step] of [['world', 4], ['southAmerica', 2]]) {
+    const g = gridSpec(region, step);
+    const { nodes, lats, lons } = nodesOf(g);
+    const t0 = performance.now();
+    computeCoverageChunk(model, job, nodes, lats, lons);
+    const ms = performance.now() - t0;
+    results[`${region}-${step}`] = { nodes: nodeCount(g), ms, msPerNode: ms / nodeCount(g) };
+    log(`main thread ${region} ${step}°: ${nodeCount(g)} nodes ${ms.toFixed(0)} ms (${(ms / nodeCount(g)).toFixed(3)} ms/node)`);
+  }
+} else {
+  const pool = new CoveragePool(Number(params.get('workers') ?? 0) || undefined);
+  for (const region of ['world', 'southAmerica', 'world']) {
+    const g = gridSpec(region);
+    let first = null;
+    const t0 = performance.now();
+    await pool.run(`${region}-${Math.random()}`, job, g, (r) => { if (first === null) first = performance.now() - t0; });
+    const ms = performance.now() - t0;
+    results[`pool-${region}`] = { nodes: nodeCount(g), ms, firstMs: first, workers: pool.size, workerMs: pool.lastTiming?.workerMs };
+    log(`pool (${pool.size} workers) ${region} ${g.stepDeg}°: ${nodeCount(g)} nodes, first chunk after ${first?.toFixed(0)} ms, all after ${ms.toFixed(0)} ms (worker time ${pool.lastTiming?.workerMs.toFixed(0)} ms)`);
+  }
+  pool.dispose();
+}
+results.memoryMB = performance.memory ? performance.memory.usedJSHeapSize / 2 ** 20 : null;
+log(`heap ${results.memoryMB?.toFixed(1)} MB`);
+window.__bench = results;
+</script>
+</body>
+</html>
