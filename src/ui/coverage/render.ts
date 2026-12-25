@@ -10,6 +10,7 @@ import {
   BAND_COLOURS,
   MUTED_BAND_COLOURS,
   PROGRESSIVE_FACTORS,
+  RELIABILITY_BAND_COLOURS,
   bandOf,
   type CoverageGridResult,
   type GridSpec,
@@ -107,6 +108,7 @@ export interface MapDrawing {
 
 const rgb = (hex: string) => [1, 3, 5].map((o) => parseInt(hex.slice(o, o + 2), 16));
 const BAND_RGB = BAND_COLOURS.map(rgb);
+const RELIABILITY_RGB = RELIABILITY_BAND_COLOURS.map(rgb);
 const MUTED_RGB = MUTED_BAND_COLOURS.map(rgb);
 let layer: HTMLCanvasElement | null = null;
 
@@ -141,7 +143,7 @@ function cellImage(r: CoverageGridResult, quantity: Quantity, muted: boolean): H
   const c = layer.getContext('2d')!;
   const img = c.createImageData(g.nLon, g.nLat);
   const px = img.data;
-  const colours = muted ? MUTED_RGB : BAND_RGB;
+  const colours = muted ? MUTED_RGB : quantity === 'snr' ? BAND_RGB : RELIABILITY_RGB;
   for (let row = 0; row < g.nLat; row++) {
     for (let col = 0; col < g.nLon; col++) {
       const i = shownNode(g, r.done, row, col);

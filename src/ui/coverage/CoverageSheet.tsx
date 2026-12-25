@@ -16,6 +16,7 @@ import {
   BAND_COLOURS,
   MUTED_BAND_COLOURS,
   REGION_ORDER,
+  RELIABILITY_BAND_COLOURS,
   RELIABILITY_BANDS,
   SNR_BANDS,
   coverageCsv,
@@ -237,8 +238,9 @@ export default function CoverageSheet({
   }, [proj, result, quantity, landPath, markers, hypothetical, tick, grid]);
 
   // Off air the map and its legend are in the muted colours: the same bands, so the labels hold.
+  // On air, SNR in teal and probability in violet.
   const legend: LegendItem[] = useMemo(() => {
-    const colours = hypothetical ? MUTED_BAND_COLOURS : BAND_COLOURS;
+    const colours = hypothetical ? MUTED_BAND_COLOURS : quantity === 'snr' ? BAND_COLOURS : RELIABILITY_BAND_COLOURS;
     if (quantity === 'snr') {
       const items: LegendItem[] = [...SNR_BANDS]
         .reverse()

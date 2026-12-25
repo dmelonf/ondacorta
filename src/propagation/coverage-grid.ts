@@ -216,12 +216,20 @@ export function mergeChunk(r: CoverageGridResult, c: CoverageChunk): void {
 // --- Colour bands ------------------------------------------------------------------------------
 
 /**
- * The colour of each band, an ordinal one-hue ramp (teal, the app's tertiary hue) from dark to
- * light on the dark surface; checked for monotone lightness, visible steps and contrast of the
+ * The SNR map's bands, an ordinal one-hue ramp (teal, the app's tertiary hue) from dark to light
+ * on the dark surface; checked for monotone lightness, visible steps and contrast of the
  * darkest step with the surface (2.5:1). The lowest band ("Improbable", reliability below 10 %)
  * has no colour: the land and sea show through.
  */
 export const BAND_COLOURS = ['#00665d', '#00877c', '#3ba99d', '#63ccc0', '#88f1e3'] as const;
+/**
+ * The probability (reliability) map's bands: the same kind of ramp in violet, the hue of the
+ * probability on the cards (OKLab hue 296°, L 0.42 to 0.815 in about equal steps, chroma 0.16,
+ * 0.10 for the lightest, the most sRGB allows there), so that the two maps are not confused.
+ * Neighbouring steps differ by ΔE 10–11 (OKLab × 100); the darkest stands 25 from the sea and 18
+ * from the land.
+ */
+export const RELIABILITY_BAND_COLOURS = ['#583198', '#734fb9', '#906eda', '#ae8dfc', '#c8b5ff'] as const;
 /**
  * The bands at an hour when the transmitter is off air (a hypothetical map): blue-greys in the
  * same order, evenly spaced in lightness (OKLab L 0.40 to 0.78), so that they cannot be taken for
