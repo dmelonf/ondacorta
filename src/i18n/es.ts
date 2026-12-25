@@ -52,6 +52,9 @@ export const es = {
   estimatedReception: 'Recepción estimada',
   /** Under the quality on a card: VOACAP's reliability (details.reliabilityValue says what it is). */
   probability: (percent: number) => `Probabilidad ${boundedPercent(percent)} %`,
+  /** On a card: the probability as a number, with a caption under it. */
+  probabilityPercent: (percent: number) => `${boundedPercent(percent)} %`,
+  probabilityCaption: 'probabilidad',
   until: 'Hasta las',
   untilTomorrow: 'Hasta mañana a las',
   untilMidnight: 'Hasta la medianoche',

@@ -48,6 +48,8 @@ export const en: Strings = {
   at: 'at',
   estimatedReception: 'Estimated reception',
   probability: (percent: number) => `Probability ${boundedPercent(percent)}%`,
+  probabilityPercent: (percent: number) => `${boundedPercent(percent)}%`,
+  probabilityCaption: 'probability',
   until: 'Until',
   untilTomorrow: 'Until tomorrow at',
   untilMidnight: 'Until midnight',

@@ -257,6 +257,29 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 .sep::before { content: '·'; position: absolute; left: -8px; color: var(--md-outline); }
 /* "Cambia a … a las …" can be long: let it wrap instead of being clipped on narrow screens. */
 .meta .lang-change { white-space: normal; }
+/* The listing's card: name and frequency at the left, the reception at the top right (its first
+   line centred on the name's first line, so it never rises above it), the details line across
+   the whole card with the chevron at its end. */
+.now-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 20px;
+  grid-template-areas: 'main reception reception' 'meta meta more';
+  align-items: start; column-gap: 12px; row-gap: 2px; padding: 12px 8px 12px 16px;
+}
+.now-card .card-main { grid-area: main; min-width: 0; }
+.now-card .station { gap: 8px; }
+.now-card .flag { width: auto; height: auto; background: none; font-size: 18px; }
+.now-card .freq-row, .now-card .meta { margin-left: 0; }
+.now-card .meta { grid-area: meta; }
+.now-card .more-link { grid-area: more; align-self: end; justify-self: end; min-height: 20px; padding: 0; margin: 0; color: var(--md-outline); }
+/* The width of "▂▄▆ Muy buena": bars and text line up from one card to the next. */
+.reception {
+  grid-area: reception; justify-self: end; margin-top: 4px; min-width: 7.8em;
+  display: flex; flex-direction: column; align-items: flex-start; font-size: 12px;
+}
+.reception-quality { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.reception-probability { display: flex; flex-direction: column; color: var(--probability); }
+.reception-percent { font-size: 20px; line-height: 24px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reception-caption { font-size: 11px; line-height: 14px; opacity: 0.85; }
 .more-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-left: 56px; min-height: 40px; }
 .alt-hint { color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; min-width: 0; white-space: nowrap; }
 .more-link {
