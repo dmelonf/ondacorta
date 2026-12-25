@@ -51,6 +51,7 @@ export const en: Strings = {
   probabilityPercent: (percent: number) => `${boundedPercent(percent)}%`,
   probabilityCaption: 'probability',
   probabilityRange: (low: number, high: number) => `${Math.max(1, low)}–${Math.min(99, high)}%`,
+  probabilityOf: (value: string) => `Probability ${value}`,
   until: 'Until',
   untilTomorrow: 'Until tomorrow at',
   untilMidnight: 'Until midnight',

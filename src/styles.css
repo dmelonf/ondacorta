@@ -278,34 +278,29 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
   grid-area: reception; justify-self: end; margin-top: 4px; min-width: 7.8em;
   display: flex; flex-direction: column; align-items: flex-start; font-size: 12px;
 }
-.reception-quality { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.reception-probability { display: flex; flex-direction: column; color: var(--probability); }
-.reception-percent { font-size: 20px; line-height: 24px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.reception-caption { font-size: 11px; line-height: 14px; opacity: 0.85; }
-/* Wider screens: the rows have room to spare, so the reception, larger, sits in a column of its
-   own centred on the row's height, set in from the edge, with the chevron centred beside it; the
+.reception-quality { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+/* "99 % probabilidad" on one line, the number a little larger. */
+.reception-probability { display: flex; align-items: baseline; gap: 4px; color: var(--probability); white-space: nowrap; }
+.reception-percent { font-size: 14px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.reception-caption { font-size: 12px; line-height: 16px; opacity: 0.85; }
+/* A broadcast in the search: the bars beside two lines, the quality and "Probabilidad …". */
+.reception.reception-lines { flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+/* Wider screens: the rows have room to spare, so the reception sits in a column of its own
+   centred on the row's height, set in from the edge, with the chevron centred beside it; the
    details line wraps under the left part. The column's width is fixed so that the blocks line up
    from one row to the next. */
 @media (min-width: 600px) {
   .reception-row {
-    grid-template-columns: minmax(0, 1fr) 128px 24px;
+    grid-template-columns: minmax(0, 1fr) 144px 24px;
     grid-template-areas: 'main reception more' 'meta reception more';
     column-gap: 24px;
   }
   .now-card { padding: 12px 16px; }
   .reception-row > .more-link { align-self: center; }
-  .reception-row .reception { align-self: center; justify-self: start; margin-top: 0; font-size: 14px; }
-  .reception-row .reception-quality { gap: 8px; margin-bottom: 6px; }
-  .reception-row .reception-quality .quality-label { font-size: 14px; line-height: 20px; }
-  .reception-row .reception-percent { font-size: 28px; line-height: 32px; }
-  .reception-row .reception-caption { font-size: 12px; line-height: 16px; }
-  .reception-row .signal { height: 20px; gap: 3px; }
-  .reception-row .signal span { width: 5px; }
-  .reception-row .signal span:nth-child(1) { height: 5px; }
-  .reception-row .signal span:nth-child(2) { height: 9px; }
-  .reception-row .signal span:nth-child(3) { height: 13px; }
-  .reception-row .signal span:nth-child(4) { height: 17px; }
-  .reception-row .signal span:nth-child(5) { height: 20px; }
+  .reception-row .reception { align-self: center; justify-self: start; margin-top: 0; font-size: 13px; }
+  .reception-row .reception-quality { margin-bottom: 4px; }
+  .reception-row .reception-quality .quality-label { font-size: 13px; line-height: 16px; }
+  .reception-row .reception-percent { font-size: 16px; line-height: 20px; }
 }
 .more-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-left: 56px; min-height: 40px; }
 .alt-hint { color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; min-width: 0; white-space: nowrap; }
@@ -379,11 +374,10 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 .schedule-rows .slot-when { font-weight: 400; color: var(--md-on-surface-variant); }
 .schedule-rows .on-air .slot-when { color: var(--md-on-surface); font-weight: 500; }
 /* A range over a broadcast ("Improbable a muy buena") may wrap rather than push the row apart. */
-.slot .reception-quality { align-items: flex-start; }
 .slot .reception .quality-label { white-space: normal; }
 @media (min-width: 600px) {
   .slot-list > .slot { padding: 10px 16px; }
-  .slot.reception-row { grid-template-columns: minmax(0, 1fr) 152px 24px; }
+  .slot.reception-row { grid-template-columns: minmax(0, 1fr) 168px 24px; }
 }
 
 /* ── Footer ─────────────────────────────────────────────── */

@@ -68,30 +68,51 @@ export function QualityBlock({ estimate }: { estimate: ReceptionEstimate | null 
 }
 
 /**
- * The reception of a card or a broadcast, at its right: the signal bars and the quality, and under
- * them the probability, large, with its caption ("99 %" / "probabilidad"). `label` is the quality
- * as text (a range over a broadcast, or "…" while it is computed); `percentTitle` says what the
- * probability is.
+ * The reception of a card or a broadcast, at its right. On a card: the signal bars and the quality,
+ * and under them the probability with its caption ("99 % probabilidad"). With `lines` (a broadcast
+ * in the search), as the programme's frequencies give it: the bars, and beside them the quality
+ * over "Probabilidad 30–62 %". `label` is the quality as text (a range over a broadcast, or "…"
+ * while it is computed); `percent` the probability as text; `percentTitle` says what it is.
  */
 export function ReceptionBlock({
   quality,
   label,
   percent,
   percentTitle,
+  lines = false,
 }: {
   quality: QualityLevel | null;
   label: string;
   percent: string | null;
   percentTitle?: string;
+  lines?: boolean;
 }) {
+  const qualityLabel = (
+    <span className="quality-label">
+      <span className="visually-hidden">{ui.estimatedReception}: </span>
+      {label}
+    </span>
+  );
+  if (lines) {
+    return (
+      <div className="reception reception-lines" title={ui.estimatedReception}>
+        <SignalBars quality={quality} />
+        <span className="quality-lines">
+          {qualityLabel}
+          {percent !== null && (
+            <span className="probability" title={percentTitle}>
+              {ui.probabilityOf(percent)}
+            </span>
+          )}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="reception" title={ui.estimatedReception}>
       <span className="reception-quality">
         <SignalBars quality={quality} />
-        <span className="quality-label">
-          <span className="visually-hidden">{ui.estimatedReception}: </span>
-          {label}
-        </span>
+        {qualityLabel}
       </span>
       {percent !== null && (
         <span className="reception-probability" title={percentTitle}>

@@ -101,12 +101,12 @@ function probabilityText(est: SlotEstimate): { text: string; title: string } | n
   return { text, title: S.probabilityTitle(text, ui.quality.fair, lo !== hi) };
 }
 
-/** The reception of a broadcast at its right, as on the cards of stations on the air. */
+/** The reception of a broadcast at its right: bars, quality and probability, as the programme's frequencies give them. */
 function SlotReception({ est, row }: { est: SlotEstimate | null | undefined; row: ScheduleRow }) {
   if (!row.next) return null;
   const label = !row.locationKnown ? qualityText(null) : est === undefined ? '…' : qualityLabel(est);
   const p = est ? probabilityText(est) : null;
-  return <ReceptionBlock quality={est?.best ?? null} label={label} percent={p?.text ?? null} percentTitle={p?.title} />;
+  return <ReceptionBlock quality={est?.best ?? null} label={label} percent={p?.text ?? null} percentTitle={p?.title} lines />;
 }
 
 /** A row's days: weekdays, specific dates, or nothing for an irregular schedule (its tag says so). */

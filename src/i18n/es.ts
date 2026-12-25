@@ -52,11 +52,13 @@ export const es = {
   estimatedReception: 'Recepción estimada',
   /** Under the quality on a card: VOACAP's reliability (details.reliabilityValue says what it is). */
   probability: (percent: number) => `Probabilidad ${boundedPercent(percent)} %`,
-  /** On a card: the probability as a number, with a caption under it. */
+  /** On a card: the probability as a number, followed by its caption ("99 % probabilidad"). */
   probabilityPercent: (percent: number) => `${boundedPercent(percent)} %`,
   probabilityCaption: 'probabilidad',
   /** Over a broadcast whose probability changes with the hour (ends kept within 1–99). */
   probabilityRange: (low: number, high: number) => `${Math.max(1, low)}–${Math.min(99, high)} %`,
+  /** Under the quality of a broadcast in the search: "Probabilidad 30–62 %". */
+  probabilityOf: (value: string) => `Probabilidad ${value}`,
   until: 'Hasta las',
   untilTomorrow: 'Hasta mañana a las',
   untilMidnight: 'Hasta la medianoche',
