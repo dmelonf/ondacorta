@@ -156,7 +156,7 @@ export function DetailsSheet({
         {/* The coverage map, at the top where it is seen (it needs the transmitter's location). */}
         {pathPts && site && (
           <div className="button-row coverage-open">
-            <button type="button" className="tonal-primary" onClick={() => setCoverageFor(tx.entryId)}>
+            <button type="button" className="primary" onClick={() => setCoverageFor(tx.entryId)}>
               <Icon name="map" size={18} />
               {ui.coverage.button}
             </button>
