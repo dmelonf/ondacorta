@@ -699,7 +699,7 @@ lobe mirroring the front one, at the front-to-back ratio, because the data sheet
 radiation (front-to-back ratio) apart from the side lobes. The earlier form, `+ b`, puts the
 back level in every direction off the beam, sides and high angles included. It is kept as a
 sensitivity case (`back = 'floor'`). It lowers the 527's directivity by about 1 dB and the 516's
-by 0.03 dB.
+by 0.01 dB.
 
 *Frequency.* The 527-6 figures are TCI's table (16.5–18.2 dBi, 20°–12° from 5.95 to 30 MHz),
 interpolated in log f. Below its lowest frequency, 5.95 MHz, where WRMI uses it (TX 3, 5800 kHz;
@@ -708,22 +708,29 @@ TX 4, 5050 kHz), the 5.95 MHz figures are held and flagged as an extrapolation.
 **The 516-6 take-off angle.** WRMI states 14°. TCI's data sheet covers the 516-2, -3 and -3A,
 not the -6, and gives 21° with half-power elevations of 10° and 33°. A lower take-off angle does
 not by itself imply a narrower elevation beam or a higher directivity. So the variants are kept
-(`ANTENNA_MODEL_CHOICES.tci516`; figures at 5850 kHz, the gain as the next paragraph limits it):
+(`ANTENNA_MODEL_CHOICES.tci516`; figures at 5850 kHz with the default front-to-back ratio of 20 dB,
+the gain as the paragraph after next limits it):
 
 | Variant | Take-off | Half-power elevations | Directivity | Gain used | Basis |
 |---|---|---|---|---|---|
-| `operator` (default) | 14° | 6.8°–26.1° | 14.50 dBi | 14.5 dBi | WRMI's angle; the ground below it, TCI's upper half-width above |
-| `datasheet` | 21° | 10.2°–33.1° | 13.93 dBi | 13.9 dBi | TCI's 516 figures |
-| `warped` | 14° | 3.1°–26.1° | 13.89 dBi | 13.9 dBi | TCI's pattern moved to WRMI's angle |
-| ground form (sensitivity) | 14° | 6.8°–21.6° | 12.96 dBi | 13.0 dBi | every lobe of one equivalent height |
+| `operator` (default) | 14° | 6.8°–26.1° | 14.62 dBi | 14.5 dBi | WRMI's angle; the ground below it, TCI's upper half-width above |
+| `datasheet` | 21° | 10.2°–33.1° | 14.05 dBi | 14.05 dBi | TCI's 516 figures |
+| `warped` | 14° | 3.1°–26.1° | 14.02 dBi | 14.02 dBi | TCI's pattern moved to WRMI's angle |
+| ground form (sensitivity) | 14° | 6.8°–21.6° | 13.09 dBi | 13.09 dBi | every lobe of one equivalent height |
 
 The lower half-power elevation of the `warped` variant, 3°, is below what the ground reflection
 allows a horizontal radiator with its maximum at 14° (about 7°). It is kept as a bound.
 
-**The 516-6 front-to-back ratio.** TCI gives "14 dB minimum", used as the value by default
-(`tci516Ftbr`). 20 and 25 dB are sensitivity cases. Behind the 516s, which point away from
-South America for TX 8 and TX 12 (355° and 315°), the ratio sets the signal there; the effect
-on the predictions is in docs/VALIDATION.md.
+**The front-to-back ratio of the 515-3 and 516-6.** TCI's data sheets give "14 dB minimum" for
+both. A minimum bounds the back radiation; taken as the value, it gives the most radiation behind
+the beam that the sheet allows, and it is not a measured or typical value for WRMI's
+installations. The default is 20 dB (`ANTENNA_MODEL_CHOICES.minimumSheetFtbr`): an assumption of
+ours, above the stated minimum, with no statistical weight. 14 dB (the minimum) and 25 dB are
+sensitivity cases. For the 515 (TX 14), whose beam is wide (90°) and high (45°), the front term
+alone already radiates 17.0 dB below the peak towards the back at the take-off angle; the model
+adds no back lobe above that (b = 0), so 20 and 25 dB give the same pattern, at 17.0 dB, and only
+14 dB differs. Behind the 516s, which point away from South America for TX 8 and TX 12 (355° and
+315°), the ratio sets the signal there; the effect on the predictions is in docs/VALIDATION.md.
 
 **Gain: no more power out than in.** The stated gains are kept where the modelled shape can
 radiate them, and otherwise lowered to its directivity (`ANTENNA_MODEL_CHOICES.gain =
@@ -734,16 +741,22 @@ single-lobe shape:
 
 | Antenna | Stated | Directivity of the shape | Used |
 |---|---|---|---|
-| 516-6, WRMI's 14° | 14.5 dBi | 14.49–14.50 dBi | stated (within 0.01 dB) |
+| 516-6, WRMI's 14° | 14.5 dBi | 14.62 dBi | stated |
 | 527-6 (5.95, 12, 25 MHz) | 16.5, 17.5, 18.2 dBi | 16.6, 17.4, 18.7 dBi | stated, or 0.13 dB lower at 12 MHz |
-| 515-3 | 12.0 dBi | 10.5 dBi | 10.5 dBi |
-| 516 data sheet (21°, 10°–33°) | 14.5 dBi | 13.9 dBi | 13.9 dBi (variant) |
+| 515-3 | 12.0 dBi | 10.55 dBi | 10.55 dBi |
+| 516 data sheet (21°, 10°–33°) | 14.5 dBi | 14.05 dBi | 14.05 dBi (variant) |
 
-- **The 515.** Its stated 12 dBi exceeds what any beam of its widths can reach. A Gaussian beam
-  of 54° in elevation and 90° in azimuth at 45° elevation, with no back or side radiation at all,
-  has a directivity of about 10.3 dBi.
-- **The 516 at TCI's 21°.** The same holds: such a beam reaches about 14.0 dBi against 14.5.
-- **What it is not.** Neither is a matter of the model's tails.
+- **The 515.** Its stated 12 dBi is 1.45 dB above the directivity of the modelled shape, which
+  is fixed by the take-off angle, the half-power elevations, the azimuth beamwidth and the
+  front-to-back ratio. For comparison, a Gaussian beam of 54° in elevation and 90° in azimuth at
+  45° elevation, with no back or side radiation, has a directivity of about 10.3 dBi. Half-power
+  widths alone do not bound the directivity: a beam with a sharper peak and steeper skirts can
+  exceed this. So 12 dBi is not impossible for an antenna of these widths, but it needs a shape
+  that the published figures do not describe, and the model uses the directivity of its own.
+- **The 516 at TCI's 21°.** Likewise, a Gaussian beam of those widths reaches about 14.0 dBi,
+  against 14.5 stated.
+- **What it is not.** A Gaussian beam with no back or side radiation falls short as well, so the
+  shortfall does not come from the model's back and side radiation.
 - **Earlier result superseded.** With the ground form and the back floor (the checkpoint model),
   the directivities were 1.2–2.5 dB below the stated gains. The second lobe and the floor caused
   most of that.

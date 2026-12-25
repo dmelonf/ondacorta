@@ -150,11 +150,17 @@ describe('operator antenna models', () => {
     expect(figureModelPattern(figures('TCI 515-3'), 5.01)!.gainDbi).toBe(12);
   });
 
-  it('set the 516\'s front-to-back ratio from the choice (14 dB, the data sheet\'s minimum, by default)', () => {
+  it('set the 515\'s and 516\'s front-to-back ratio from the choice (20 dB, above the data sheet\'s 14 dB minimum, by default)', () => {
+    expect(ANTENNA_MODEL_CHOICES.minimumSheetFtbr).toBe(20);
     for (const r of [14, 20, 25]) {
-      ANTENNA_MODEL_CHOICES.tci516Ftbr = r;
+      ANTENNA_MODEL_CHOICES.minimumSheetFtbr = r;
       const p = figureModelPattern(figures('TCI 516-6'), 5.95)!.pattern;
       expect(p.gainDbi(0, 14) - p.gainDbi(180, 14)).toBeCloseTo(r, 1);
+      // The 515's wide (90°), high (45°) beam alone radiates 17.0 dB below its peak towards the back
+      // at the take-off angle: no back lobe is added above that, and a larger ratio changes nothing.
+      const q = figureModelPattern(figures('TCI 515-3'), 5.01)!.pattern;
+      expect(q.gainDbi(0, 45) - q.gainDbi(180, 45)).toBeCloseTo(Math.min(r, 17.03), 1);
+      expect(figures('TCI 516-6').sources.frontToBack).toBe(r === 14 ? 'manufacturer' : 'assumption');
     }
   });
 });

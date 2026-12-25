@@ -131,8 +131,10 @@ export type RhombicVariant = 'composite' | 'main-lobe' | 'page-figures' | 'geome
  *    half-width (12°) above it; 'datasheet': TCI's 21° with 10°–33° half-power elevations
  *    (516-2/3/3A; the 516-6 is not on the data sheet); 'warped': TCI's elevation pattern moved to
  *    WRMI's 14° with its widths (3°–26°);
- *  - tci516Ftbr: the 516-6 front-to-back ratio (dB): the data sheet's minimum, 14 dB, by default;
- *    20 and 25 dB as sensitivity cases;
+ *  - minimumSheetFtbr: the front-to-back ratio (dB) of the 515-3 and 516-6, whose data sheet
+ *    gives only a minimum, 14 dB. A minimum bounds the back radiation; taken as the value it gives
+ *    the most radiation behind the beam that the sheet allows. 20 dB by default, an assumption of
+ *    ours with no statistical weight; 14 dB (the minimum) and 25 dB as sensitivity cases;
  *  - tci611DesignMHz: design frequency of the curtain (WRMI gives its range, 11.65–21.9 MHz; the
  *    geometric centre is assumed);
  *  - tci611Ftbr: 'bs705' (default) keeps BS.705-2's ratio (19.6 dB at 15.77 MHz, close to TCI's
@@ -156,7 +158,7 @@ export type RhombicVariant = 'composite' | 'main-lobe' | 'page-figures' | 'geome
 export const ANTENNA_MODEL_CHOICES = {
   elevation: 'single-lobe' as ElevationForm,
   tci516: 'operator' as Tci516Variant,
-  tci516Ftbr: 14,
+  minimumSheetFtbr: 20,
   tci611DesignMHz: 15.97,
   tci611Ftbr: 'bs705' as 'narrow-screen' | 'bs705',
   rhombic: 'composite' as RhombicVariant,
@@ -168,7 +170,7 @@ export const ANTENNA_MODEL_CHOICES = {
 /** Identifies the current choices, for cache keys. */
 export function choicesKey(): string {
   const c = ANTENNA_MODEL_CHOICES;
-  return [c.elevation, c.tci516, c.tci516Ftbr, c.tci611DesignMHz, c.tci611Ftbr, c.rhombic, c.gain, c.back, c.ensembleSize].join(',');
+  return [c.elevation, c.tci516, c.minimumSheetFtbr, c.tci611DesignMHz, c.tci611Ftbr, c.rhombic, c.gain, c.back, c.ensembleSize].join(',');
 }
 
 const TCI_516_SHEET: FigureRow = { fMHz: 10, gainDbi: 14.5, takeoffDeg: 21, lowerHalfPowerDeg: 10, upperHalfPowerDeg: 33 };
@@ -181,6 +183,14 @@ const RHOMBIC_PAGE = {
   2: { gainDbi: 18, takeoffDeg: 10, azimuthBeamwidthDeg: 15, geometry: 'DRH94/52.2/160/37.7/43' },
 } as const;
 
+/** How the front-to-back ratio of the 515-3 and 516-6 is chosen (ANTENNA_MODEL_CHOICES.minimumSheetFtbr). */
+function minimumSheetFtbrNote(): string {
+  const r = ANTENNA_MODEL_CHOICES.minimumSheetFtbr;
+  return r === 14
+    ? 'Front-to-back ratio 14 dB: the data sheet\'s minimum, taken as the value (a sensitivity case).'
+    : `Front-to-back ratio ${r} dB: an assumption of ours above the data sheet\'s minimum of 14 dB, which bounds the back radiation but is not a typical value.`;
+}
+
 function tci516(): FigureModel {
   const v = ANTENNA_MODEL_CHOICES.tci516;
   const base = {
@@ -190,7 +200,7 @@ function tci516(): FigureModel {
     structure: 'log-periodic' as const,
     rangeMHz: [5.8, 17.9] as const,
     azimuthBeamwidthDeg: 68,
-    frontToBackDb: ANTENNA_MODEL_CHOICES.tci516Ftbr,
+    frontToBackDb: ANTENNA_MODEL_CHOICES.minimumSheetFtbr,
     element: 'half-wave-dipole' as const,
     endFire: 'axial' as const,
   };
@@ -199,15 +209,13 @@ function tci516(): FigureModel {
     takeoff: v === 'datasheet' ? 'manufacturer' : 'operator',
     beamwidth: 'operator',
     range: 'operator',
-    frontToBack: ANTENNA_MODEL_CHOICES.tci516Ftbr === 14 ? 'manufacturer' : 'assumption',
+    frontToBack: ANTENNA_MODEL_CHOICES.minimumSheetFtbr === 14 ? 'manufacturer' : 'assumption',
     elevationWidths: v === 'operator' ? 'assumption' : 'manufacturer',
   };
   const notes = [
     'WRMI technical page: TCI 516-6, 5.8–17.9 MHz, 14.5 dBi, take-off angle 14°, azimuth beamwidth 68°.',
     'TCI data sheet (516-2, 516-3, 516-3A): 14.5 dBi, half-power elevations 10°/21°/33°, 68°, front-to-back ratio 14 dB minimum, side lobes below −13 dB.',
-    ANTENNA_MODEL_CHOICES.tci516Ftbr === 14
-      ? 'The front-to-back ratio is the data sheet\'s minimum, taken as the value.'
-      : `Front-to-back ratio ${ANTENNA_MODEL_CHOICES.tci516Ftbr} dB: a sensitivity case above the data sheet\'s minimum.`,
+    minimumSheetFtbrNote(),
   ];
   if (v === 'datasheet') return { ...base, rows: [TCI_516_SHEET], sources, notes };
   if (v === 'warped')
@@ -238,13 +246,20 @@ function tci515(): FigureModel {
     rangeMHz: [3.9, 18],
     rows: [{ fMHz: 10, gainDbi: 12, takeoffDeg: 45, lowerHalfPowerDeg: 20, upperHalfPowerDeg: 74 }],
     azimuthBeamwidthDeg: 90,
-    frontToBackDb: 14,
+    frontToBackDb: ANTENNA_MODEL_CHOICES.minimumSheetFtbr,
     element: 'half-wave-dipole',
     endFire: 'axial',
-    sources: { gain: 'operator', takeoff: 'operator', beamwidth: 'operator', range: 'operator', frontToBack: 'manufacturer' },
+    sources: {
+      gain: 'operator',
+      takeoff: 'operator',
+      beamwidth: 'operator',
+      range: 'operator',
+      frontToBack: ANTENNA_MODEL_CHOICES.minimumSheetFtbr === 14 ? 'manufacturer' : 'assumption',
+    },
     notes: [
       'WRMI technical page: TCI 515-3, 3.9–18 MHz, 12 dBi, take-off angle 45°, azimuth beamwidth 90°.',
       'TCI data sheet: 12 dBi, half-power elevations 20°/45°/74°, azimuth beamwidth 86°, front-to-back ratio 14 dB minimum.',
+      minimumSheetFtbrNote(),
     ],
   };
 }
