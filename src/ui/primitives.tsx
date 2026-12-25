@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { ui } from '../i18n';
-import { qualityBars, type QualityLevel } from '../propagation/reception';
+import { QUALITY_THRESHOLDS_DB, qualityBars, type QualityLevel, type ReceptionEstimate } from '../propagation/reception';
 
 /**
  * Original logo: two ionospheric hops over the curve of the Earth.
@@ -27,6 +27,42 @@ export function SignalBars({ quality }: { quality: QualityLevel | null }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <span key={i} className={i <= n ? 'on' : ''} />
       ))}
+    </span>
+  );
+}
+
+/**
+ * The probability of reception under a quality label: VOACAP's reliability, the share of days with
+ * "fair" reception or better, as the technical details give it (their sentence is the title).
+ * Nothing without an estimate.
+ */
+export function Probability({ estimate }: { estimate: ReceptionEstimate | null | undefined }) {
+  const p = estimate?.reliabilityVoacap;
+  if (p === undefined || !Number.isFinite(p)) return null;
+  const percent = Math.round(p * 100);
+  return (
+    <span className="probability" title={ui.details.reliabilityValue(percent, ui.quality.fair, String(QUALITY_THRESHOLDS_DB.fair))}>
+      {ui.probability(percent)}
+    </span>
+  );
+}
+
+/**
+ * The estimated reception as the cards and the programme's frequencies show it: the signal bars,
+ * and beside them two lines with a common left edge, the quality and, under it, the probability.
+ */
+export function QualityBlock({ estimate }: { estimate: ReceptionEstimate | null | undefined }) {
+  const quality = estimate?.quality ?? null;
+  return (
+    <span className="quality-block" title={ui.estimatedReception}>
+      <SignalBars quality={quality} />
+      <span className="quality-lines">
+        <span className="quality-label">
+          <span className="visually-hidden">{ui.estimatedReception}: </span>
+          {qualityText(quality)}
+        </span>
+        <Probability estimate={estimate} />
+      </span>
     </span>
   );
 }

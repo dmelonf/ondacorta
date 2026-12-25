@@ -220,8 +220,12 @@ details.disclosure > summary, .more-link, .freq, .show-more, .map-tools button {
 .station-name { font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
 .quality { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .quality-label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--md-on-surface-variant); white-space: nowrap; }
-.quality-main { display: inline-flex; align-items: center; gap: 6px; }
-.quality .probability { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--probability); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Cards and the programme's frequencies: bars, then the quality and the probability on two lines
+   that start at the same place. */
+.quality-block { display: flex; align-items: center; gap: 8px; }
+/* The width of "Probabilidad < 1 %": bars and text then line up from one row to the next. */
+.quality-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 12px; min-width: 9.2em; }
+.probability { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--probability); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .freq-row { display: flex; align-items: baseline; margin: 2px 0 0 56px; }
 .freq {
@@ -454,7 +458,9 @@ details.disclosure > .disclosure-body { padding: 0 16px 16px; }
 .alt-list { list-style: none; padding: 0; margin: 0 -16px; }
 .alt-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 4px 16px; }
 .alt-list li + li { border-top: 1px solid var(--md-outline-variant); }
-.alt-list .freq { font-size: 24px; margin: 0; }
+.alt-list .freq { font-size: 24px; margin: 0; flex: none; }
+/* Badge, quality and probability; on a narrow screen the badge moves to a line of its own above. */
+.alt-list .alt-right { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 10px; min-width: 0; }
 .badge {
   display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 8px; white-space: nowrap;
   font-size: 12px; font-weight: 500; color: var(--md-on-tertiary-container); background: var(--md-tertiary-container);

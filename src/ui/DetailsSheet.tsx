@@ -14,7 +14,7 @@ import type { Programme, RankedTransmission } from '../ranking/rank';
 import { isSuspended } from '../data/suspensions';
 import { isContinuous, occurrenceAt, occurrencesBetween } from '../schedule/occurrence';
 import type { ForecastHour, ForecastResponse, RankResponse } from '../worker/protocol';
-import { Icon, InfoTip, Sheet, SignalBars, qualityText } from './primitives';
+import { Icon, InfoTip, QualityBlock, Sheet, SignalBars, qualityText } from './primitives';
 import { modeLabel, unconfirmedReason } from './StationCard';
 import { WorldMap, fitView } from './WorldMap';
 
@@ -174,10 +174,9 @@ export function DetailsSheet({
                   <span>{formatKhz(t.khz)}</span>
                   <span className="unit">kHz</span>
                 </button>
-                <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
+                <span className="alt-right">
                   {i === 0 && <span className="badge">{D.best}</span>}
-                  <SignalBars quality={t.estimate?.quality ?? null} />
-                  <span className="quality-label">{qualityText(t.estimate?.quality ?? null)}</span>
+                  <QualityBlock estimate={t.estimate} />
                 </span>
               </li>
             ))}
@@ -195,7 +194,7 @@ export function DetailsSheet({
                   <span>{formatKhz(t.khz)}</span>
                   <span className="unit">kHz</span>
                 </button>
-                <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
+                <span className="alt-right">
                   {data.entries[t.entryId].mode !== data.entries[programme.best.entryId].mode && (
                     <span className="chip">{modeLabel(data.entries[t.entryId].mode)}</span>
                   )}

@@ -4,10 +4,9 @@ import { flagForItu } from '../data/codes/countries';
 import { lang, ui } from '../i18n';
 import { endLabel, formatKhz, formatMonth, switchLabel } from '../i18n/format';
 import { countryName, languageList, stationDisplayName } from '../i18n/names';
-import { QUALITY_THRESHOLDS_DB } from '../propagation/reception';
 import { listingFlags, type OnAirStatus } from '../ranking/certainty';
 import type { Programme } from '../ranking/rank';
-import { Icon, InfoTip, SignalBars, qualityText } from './primitives';
+import { Icon, InfoTip, QualityBlock } from './primitives';
 
 export interface CardProps {
   programme: Programme;
@@ -47,10 +46,6 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
   const entry = data.entries[best.entryId];
   const station = data.stations[programme.stationId];
   const name = stationDisplayName(station.name);
-  const quality = best.estimate?.quality ?? null;
-  // VOACAP's reliability, as in the details: the share of days with "fair" reception or better.
-  const reliability = best.estimate?.reliabilityVoacap;
-  const percent = reliability !== undefined && Number.isFinite(reliability) ? Math.round(reliability * 100) : null;
   const langs = languageList(programme.languages, data.languages);
   // When the station continues on this frequency in another language, say so instead of the end time.
   const end = best.next
@@ -72,22 +67,8 @@ export const StationCard = memo(function StationCard({ programme, data, nowMs, t
             </span>
             <span className="station-name">{name}</span>
           </div>
-          <div className="quality" title={ui.estimatedReception}>
-            {/* Bars and label on one line, the probability under it: two lines that fit beside the
-                station's name, centred on it. */}
-            <span className="quality-main">
-              <SignalBars quality={quality} />
-              <span className="quality-label">
-                <span className="visually-hidden">{ui.estimatedReception}: </span>
-                {qualityText(quality)}
-              </span>
-            </span>
-            {percent !== null && (
-              <span className="probability" title={ui.details.reliabilityValue(percent, ui.quality.fair, String(QUALITY_THRESHOLDS_DB.fair))}>
-                {ui.probability(percent)}
-              </span>
-            )}
-          </div>
+          {/* Two lines (34 px) beside the station's name, centred on it. */}
+          <QualityBlock estimate={best.estimate} />
         </div>
 
         <div className="freq-row">
