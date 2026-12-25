@@ -153,6 +153,15 @@ export function DetailsSheet({
         {tx.onAir === 'irregular' && <p className="status-note">{D.statusIrregular}</p>}
         {unconfirmed && <p className="status-note">{unconfirmed}</p>}
         {!tx.locationKnown && <p className="status-note">{D.statusNoLocation}</p>}
+        {/* The coverage map, at the top where it is seen (it needs the transmitter's location). */}
+        {pathPts && site && (
+          <div className="button-row coverage-open">
+            <button type="button" className="tonal" onClick={() => setCoverageFor(tx.entryId)}>
+              <Icon name="map" size={18} />
+              {ui.coverage.button}
+            </button>
+          </div>
+        )}
       </div>
 
       {all.length > 1 && (
@@ -287,12 +296,6 @@ export function DetailsSheet({
               ]}
             />
             <p className="map-caption">{D.mapCaption}{est?.path === 'long' ? ` · ${D.longPath}` : ''}. {D.nightNote}</p>
-            <div className="button-row coverage-open">
-              <button type="button" className="secondary" onClick={() => setCoverageFor(tx.entryId)}>
-                <Icon name="map" size={18} />
-                {ui.coverage.button}
-              </button>
-            </div>
           </>
         )}
         <dl className="kv" style={{ marginTop: 12 }}>

@@ -346,7 +346,7 @@ dialog.sheet[open] { animation: sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
 }
 
 /* M3 buttons */
-.primary, .secondary {
+.primary, .secondary, .tonal {
   display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 40px; padding: 0 24px;
   border-radius: 20px; font-size: 14px; font-weight: 500; letter-spacing: 0.01em;
 }
@@ -355,6 +355,8 @@ dialog.sheet[open] { animation: sheet-in 0.25s cubic-bezier(0.2, 0, 0, 1); }
 .primary:disabled { background: rgba(226, 226, 233, 0.12); color: rgba(226, 226, 233, 0.38); cursor: not-allowed; box-shadow: none; filter: none; }
 .secondary { border: 1px solid var(--md-outline); background: transparent; color: var(--md-primary); }
 .secondary:hover { background: rgba(255, 185, 81, 0.08); }
+.tonal { border: 0; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.tonal:hover { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); filter: brightness(1.08); }
 .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .button-row > * { flex: 1 1 200px; }
 
@@ -422,6 +424,7 @@ details.disclosure > .disclosure-body { padding: 0 16px 16px; }
 .detail-top { display: grid; gap: 4px; margin-bottom: 24px; }
 .detail-top .freq { font-size: 45px; line-height: 52px; } /* display-medium */
 .detail-top .meta { margin-left: 0; }
+.detail-top .coverage-open { margin-top: 12px; }
 /* Listings that may not be on air, or that cannot be estimated (see src/ranking/certainty.ts). */
 .status-tag { color: var(--md-on-surface); font-weight: 500; }
 /* "i" button after a status, and its explanation: a popover that InfoTip places by the button.
