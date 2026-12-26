@@ -446,7 +446,7 @@ are included.
 | Source | Finding | Status |
 |---|---|---|
 | **AOKI / NDXC** (Nagoya DX Club) | No terms of use found (footer: "Copyright Nagoya DXers Circle"). | **Not used.** Nothing is copied or redistributed. In December 2026 its B26 file was read once, offline, to compare its powers and azimuths with HFCC's; only the aggregate result (they coincide in 89 % of its records) is reported, in docs/DATA.md. |
-| **ITURHFProp / ITU-R P.533** | The ITU-R grant covers implementations of the Recommendation. It does not clearly cover redistributing the large ITU-R data files in a public web app. A WASM build would also need large ionospheric map files. | **Not used.** The VOACAP/DVOACAP engine was chosen instead. No ITURHFProp code, data files or P.533 equations are used. |
+| **ITURHFProp / ITU-R P.533** | The ITU-R grant covers implementations of the Recommendation. It does not clearly cover redistributing the large ITU-R data files in a public web app. A WASM build would also need large ionospheric map files. | **Not used.** The VOACAP/DVOACAP engine was chosen instead. No ITURHFProp code, data files or P.533 equations are used. For validation only, `validation/p533-observations.ts` runs a separately built ITURHFProp offline, as `validation/` does with voacapl; nothing of it is included in this repository or bundled. |
 | Other shortwave websites | Restricted by the project's rules: no scraping or reproduction of their databases. | **Not used.** |
 
 No restricted dataset is committed to this repository. The workflows never download AOKI data.
