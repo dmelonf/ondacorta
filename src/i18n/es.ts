@@ -291,7 +291,6 @@ export const es = {
     forecast: 'Pronóstico para las próximas 24 horas',
     forecastHint: 'Cuanto más alta la barra, mejor se escucharía en esa hora. En las horas en gris oscuro, la altura indica cómo se escucharía si transmitiera.',
     forecastOn: 'Al aire',
-    forecastWeak: 'Al aire, señal débil o improbable',
     forecastOff: 'Fuera del aire',
     forecastOffTitle: 'fuera del aire',
     howEstimated: '¿Cómo se estima la recepción?',

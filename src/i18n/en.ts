@@ -266,7 +266,6 @@ export const en: Strings = {
     forecastHint:
       'Taller bars indicate better predicted reception. Dark gray bars show the predicted reception if the station were broadcasting at that time.',
     forecastOn: 'On air',
-    forecastWeak: 'On air, weak or unlikely signal',
     forecastOff: 'Off air',
     forecastOffTitle: 'off air',
     howEstimated: 'How is reception estimated?',

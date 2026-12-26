@@ -531,9 +531,7 @@ function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: stri
           return (
             <span
               key={x.timeMs}
-              className={`${x.quality === 'weak' || x.quality === 'unlikely' ? 'weak' : ''} ${
-                nowMs >= x.timeMs && nowMs < x.timeMs + 3600_000 ? 'now' : ''
-              }`}
+              className={nowMs >= x.timeMs && nowMs < x.timeMs + 3600_000 ? 'now' : undefined}
               style={{ height: h(x.snrDb), background: barFill(segs) }}
               title={title}
             />
@@ -547,7 +545,6 @@ function Forecast({ hours, tz, nowMs }: { hours: ForecastHour[] | null; tz: stri
       </div>
       <ul className="forecast-legend">
         <li><i className="on" />{D.forecastOn}</li>
-        <li><i className="weak" />{D.forecastWeak}</li>
         <li><i />{D.forecastOff}</li>
       </ul>
     </div>
