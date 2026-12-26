@@ -51,6 +51,8 @@ const POWER_CHOICES_KW = [1, 5, 10, 25, 50, 100, 250, 500];
 const DEBOUNCE_MS = 150;
 /** Time each hour stays on screen when playing, at least. */
 const PLAY_DWELL_MS = 800;
+/** Time a point's values stay on screen after a finger or pen leaves the map. */
+const TIP_TOUCH_MS = 4000;
 
 let pool: CoveragePool | null = null;
 function getPool(): CoveragePool {
@@ -110,6 +112,7 @@ export default function CoverageSheet({
   const [result, setResult] = useState<CoverageGridResult | null>(null);
   const [landD, setLandD] = useState('');
   const [tip, setTip] = useState<{ x: number; y: number; node: number } | null>(null);
+  const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [width, setWidth] = useState(0);
   const [tick, setTick] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -133,6 +136,14 @@ export default function CoverageSheet({
   }, [entryId, openedAtMs]);
 
   const grid = useMemo(() => gridSpec(region), [region]);
+
+  // A point's values belong to the grid they were read on.
+  const hideTip = () => {
+    if (tipTimer.current) clearTimeout(tipTimer.current);
+    tipTimer.current = null;
+    setTip(null);
+  };
+  useEffect(() => hideTip, [region]);
   const hourInfo = setup?.hours[hour] ?? null;
   // A chosen power is taken as given: no uncertainty (it only widens reliability_app in the CSV).
   const power = useMemo(
@@ -324,7 +335,7 @@ export default function CoverageSheet({
         ],
         legendTitle,
         legend,
-        notes: [captionText, ...(hypothetical ? [C.offAirNote] : [])],
+        notes: [captionText],
         credit: C.credit,
       },
     );
@@ -371,10 +382,19 @@ export default function CoverageSheet({
 
   const onPointer = (e: RPointerEvent<HTMLCanvasElement>) => {
     if (!result || !proj) return;
+    if (tipTimer.current) clearTimeout(tipTimer.current);
+    tipTimer.current = null;
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     const node = nodeAt(result, proj, x, y);
     setTip(node === null ? null : { x, y, node });
+  };
+  // With a mouse the values follow the pointer and go when it leaves the map. A finger or pen
+  // leaves them for a few seconds after a tap, and none after a drag that scrolled the sheet.
+  const onPointerEnd = (e: RPointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse') return;
+    if (tipTimer.current) clearTimeout(tipTimer.current);
+    tipTimer.current = setTimeout(hideTip, TIP_TOUCH_MS);
   };
 
   const tipText = (() => {
@@ -471,7 +491,9 @@ export default function CoverageSheet({
                 aria-label={`${C.title}: ${name}, ${formatKhz(entry.khz)} kHz, ${C.regions[region]}, ${whenText}`}
                 onPointerMove={onPointer}
                 onPointerDown={onPointer}
-                onPointerLeave={(e) => e.pointerType === 'mouse' && setTip(null)}
+                onPointerUp={onPointerEnd}
+                onPointerCancel={hideTip}
+                onPointerLeave={(e) => e.pointerType === 'mouse' && hideTip()}
               />
               {tip && tipText && proj && (
                 <div className="coverage-tip" style={{ left: Math.min(tip.x, proj.width - 8), top: tip.y }}>
@@ -480,8 +502,7 @@ export default function CoverageSheet({
               )}
               {hypothetical && (
                 <p className="coverage-offair" role="status">
-                  <Icon name="info" size={18} />
-                  <span>{C.offAirNote}</span>
+                  {C.offAir}
                 </p>
               )}
               {status.kind === 'computing' && (

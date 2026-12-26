@@ -27,7 +27,6 @@ export const coverageEn: CoverageStrings = {
   pause: 'Pause',
   onAir: 'On air',
   offAir: 'Off air',
-  offAirNote: 'This transmitter is off air at this time: the map shows how it would be received if it were on air.',
   computing: (percent: string) => `Calculating… ${percent}%`,
   failed: 'The map could not be calculated.',
   noMap: 'No map is possible: the transmitter’s location is unknown.',

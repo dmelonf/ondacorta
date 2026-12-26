@@ -61,6 +61,10 @@ export function DetailsSheet({
 
   const tx = selected ?? programme?.best ?? null;
   const timeMs = rank?.timeMs ?? Date.now();
+  // The coverage map opens at the listing's time, when the station is on the air. Details opened
+  // from the station search are about a broadcast that may come later: their map opens at the
+  // actual time, so that a station off the air now is shown off the air.
+  const mapTimeMs = when === undefined ? timeMs : Date.now();
 
   useEffect(() => {
     if (!tx) return;
@@ -472,7 +476,7 @@ export function DetailsSheet({
           onClose={() => setCoverageFor(null)}
           data={data}
           entryId={coverageFor}
-          timeMs={timeMs}
+          timeMs={mapTimeMs}
           location={location}
           noise={noise}
         />

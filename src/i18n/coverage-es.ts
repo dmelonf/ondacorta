@@ -29,7 +29,6 @@ export const coverageEs = {
   pause: 'Pausar',
   onAir: 'Al aire',
   offAir: 'Fuera del aire',
-  offAirNote: 'A esta hora este transmisor no está al aire: el mapa muestra cómo se escucharía si transmitiera.',
   computing: (percent: string) => `Calculando… ${percent} %`,
   failed: 'No se pudo calcular el mapa.',
   noMap: 'No se puede hacer el mapa: no se conoce la ubicación del transmisor.',
